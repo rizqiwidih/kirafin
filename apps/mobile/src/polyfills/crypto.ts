@@ -9,10 +9,10 @@ installCryptoPolyfillOn(
     }>;
   },
   {
-    getRandomValues: (array) =>
+    getRandomValues: <T extends ArrayBufferView>(array: T) =>
       ExpoCrypto.getRandomValues(
-        array as Parameters<typeof ExpoCrypto.getRandomValues>[0],
-      ) as unknown as typeof array,
+        array as unknown as Parameters<typeof ExpoCrypto.getRandomValues>[0],
+      ) as unknown as T,
     randomUUID: () => ExpoCrypto.randomUUID(),
   },
 );

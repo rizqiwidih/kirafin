@@ -74,7 +74,7 @@ export function WalletCardPreview({
   const badgeCode = iconKey.slice(0, 3).toUpperCase();
 
   return (
-    <View style={[styles.cardFrame, { backgroundColor: bgHex, borderRadius: radii.lg }]}>
+    <View style={[styles.cardFrame, { backgroundColor: bgHex, borderRadius: radii.card }]}>
       {cardImageUri ? (
         <Image source={{ uri: cardImageUri }} style={styles.bgImage} resizeMode="cover" />
       ) : null}

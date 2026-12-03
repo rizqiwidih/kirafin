@@ -1,3 +1,4 @@
+import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import {
   type BudgetBucket,
   calculateAllocationBuckets,
@@ -5,12 +6,15 @@ import {
   evaluateCategoryBudget,
   formatMoney,
   getPaydayCycleBounds,
+  getUiCopy,
   type TxType,
 } from '@kirafin/core';
-import { radii, spacing, TOUCH_TARGET_GAP_MIN_PX, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
+import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react-native';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { EmptyStateCard, ErrorStateCard, LoadingStateCard } from '../../src/components/StateViews';
+import { WhiteBottomSheet } from '../../src/components/WhiteBottomSheet';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import {
@@ -20,7 +24,8 @@ import {
   useInvalidateWorkspace,
   useTransactionsQuery,
 } from '../../src/hooks/useLedgerData';
-import { usePrivacyStore, useSessionStore } from '../../src/stores';
+import { usePreferencesStore, usePrivacyStore, useSessionStore } from '../../src/stores';
+import { triggerHaptic } from '../../src/utils/haptics';
 
 export default function BudgetScreen() {
   const { tokens } = useAppTheme();
@@ -28,7 +33,9 @@ export default function BudgetScreen() {
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const activeRole = useSessionStore((s) => s.activeRole);
   const isBalanceVisible = usePrivacyStore((s) => s.isBalanceVisible);
+  const locale = usePreferencesStore((s) => s.resolvedLocale);
   const invalidate = useInvalidateWorkspace();
+  const copy = getUiCopy(locale);
 
   const activeWs = workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0];
   const currencyCode = activeWs?.baseCurrency ?? 'IDR';
@@ -88,6 +95,7 @@ export default function BudgetScreen() {
 
   async function handleSaveBudgetLimit() {
     if (!activeWorkspaceId || !editingCategoryId) return;
+    void triggerHaptic('success');
     const limitMinor = Number.parseInt(limitInput.replace(/\D/g, ''), 10) || 0;
     mobileRepository.upsertBudgetWithOutbox({
       workspaceId: activeWorkspaceId,
@@ -104,6 +112,7 @@ export default function BudgetScreen() {
     if (!activeWorkspaceId || !rulePattern.trim()) return;
     const targetCategoryId = ruleCategoryId || expenseCategories[0]?.id;
     if (!targetCategoryId) return;
+    void triggerHaptic('success');
     mobileRepository.upsertAutoCategoryRuleWithOutbox({
       workspaceId: activeWorkspaceId,
       pattern: rulePattern.trim(),
@@ -133,54 +142,61 @@ export default function BudgetScreen() {
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Previous cycle"
-          onPress={() => setCycleOffsetMonths((c) => c - 1)}
+          accessibilityLabel="Siklus sebelumnya"
+          onPress={() => {
+            void triggerHaptic('light');
+            setCycleOffsetMonths((c) => c - 1);
+          }}
           style={[
             styles.cycleBtn,
             {
               backgroundColor: tokens.surfaceElevated,
-              borderColor: tokens.borderControl,
-              borderRadius: radii.sm,
+              borderColor: tokens.borderSubtle,
+              borderRadius: radii.full,
             },
           ]}
         >
-          <Text style={[styles.btnText, { color: tokens.textPrimary }]}>Prev</Text>
+          <ChevronLeft size={18} color={tokens.textPrimary} strokeWidth={2} />
         </Pressable>
         <View style={styles.cycleCenter}>
           <Text style={[styles.cycleTitle, { color: tokens.textPrimary }]}>
-            {cycleBounds.startDate} to {cycleBounds.endDate}
+            {cycleBounds.startDate} s/d {cycleBounds.endDate}
           </Text>
           <Text style={[styles.cycleSub, { color: tokens.textSecondary }]}>
-            Cycle {cycleBounds.cycleKey}
+            Siklus {cycleBounds.cycleKey}
           </Text>
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Next cycle"
-          onPress={() => setCycleOffsetMonths((c) => c + 1)}
+          accessibilityLabel="Siklus berikutnya"
+          onPress={() => {
+            void triggerHaptic('light');
+            setCycleOffsetMonths((c) => c + 1);
+          }}
           style={[
             styles.cycleBtn,
             {
               backgroundColor: tokens.surfaceElevated,
-              borderColor: tokens.borderControl,
-              borderRadius: radii.sm,
+              borderColor: tokens.borderSubtle,
+              borderRadius: radii.full,
             },
           ]}
         >
-          <Text style={[styles.btnText, { color: tokens.textPrimary }]}>Next</Text>
+          <ChevronRight size={18} color={tokens.textPrimary} strokeWidth={2} />
         </Pressable>
       </View>
 
       {budgetsQuery.isLoading || categoriesQuery.isLoading ? (
-        <LoadingStateCard label="Loading cycle budgets" />
+        <LoadingStateCard label={copy.common.loadingData} />
       ) : budgetsQuery.error ? (
         <ErrorStateCard
-          title="Unable to load budgets"
+          title="Gagal memuat anggaran"
           cause={
             budgetsQuery.error instanceof Error
               ? budgetsQuery.error.message
-              : 'Database error occurred'
+              : 'Kesalahan database lokal'
           }
+          retryLabel={copy.common.retry}
           onRetry={() => void budgetsQuery.refetch()}
         />
       ) : (
@@ -191,13 +207,13 @@ export default function BudgetScreen() {
               {
                 backgroundColor: tokens.surface,
                 borderColor: tokens.borderSubtle,
-                borderRadius: radii.md,
+                borderRadius: radii.card,
                 padding: spacing.md,
               },
             ]}
           >
             <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-              50 / 30 / 20 Allocation
+              Alokasi 50 / 30 / 20
             </Text>
             {allocationSummary.buckets.map((row) => (
               <View key={row.bucket} style={styles.bucketRow}>
@@ -218,7 +234,7 @@ export default function BudgetScreen() {
                       {
                         width: `${Math.min(100, row.actualPct)}%`,
                         backgroundColor:
-                          row.actualPct > row.targetPct ? tokens.warning : tokens.income,
+                          row.actualPct > row.targetPct ? tokens.warning : tokens.accent,
                       },
                     ]}
                   />
@@ -229,7 +245,7 @@ export default function BudgetScreen() {
 
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-              Category Budgets
+              Anggaran Kategori
             </Text>
           </View>
 
@@ -251,12 +267,12 @@ export default function BudgetScreen() {
                   : tokens.income;
             const statusLabel =
               limitMinor === 0
-                ? 'No limit set'
+                ? 'Belum diatur'
                 : evalResult.status === 'exceeded'
-                  ? `Over by ${formatMoney(evalResult.overMinor, currencyCode)}`
+                  ? `Lewat ${formatMoney(evalResult.overMinor, currencyCode)}`
                   : evalResult.status === 'warning'
-                    ? `${evalResult.usedPct}% Warning`
-                    : `${evalResult.usedPct}% On track`;
+                    ? `${evalResult.usedPct}% Hampir penuh`
+                    : `${evalResult.usedPct}% Aman`;
 
             return (
               <View
@@ -279,11 +295,11 @@ export default function BudgetScreen() {
                 </View>
                 <View style={styles.bucketHeader}>
                   <Text style={[styles.cycleSub, { color: tokens.textSecondary }]}>
-                    Spent:{' '}
+                    Terpakai:{' '}
                     {isBalanceVisible
                       ? formatMoney(spentMinor, currencyCode)
                       : DEFAULT_BALANCE_MASK}{' '}
-                    / Limit:{' '}
+                    / Batas:{' '}
                     {isBalanceVisible
                       ? formatMoney(limitMinor, currencyCode)
                       : DEFAULT_BALANCE_MASK}
@@ -292,6 +308,7 @@ export default function BudgetScreen() {
                     <Pressable
                       accessibilityRole="button"
                       onPress={() => {
+                        void triggerHaptic('light');
                         setEditingCategoryId(cat.id);
                         setLimitInput(String(limitMinor));
                       }}
@@ -299,12 +316,14 @@ export default function BudgetScreen() {
                         styles.smallBtn,
                         {
                           backgroundColor: tokens.surfaceElevated,
-                          borderColor: tokens.borderControl,
-                          borderRadius: radii.sm,
+                          borderColor: tokens.borderSubtle,
+                          borderRadius: radii.full,
                         },
                       ]}
                     >
-                      <Text style={[styles.btnText, { color: tokens.textPrimary }]}>Set Limit</Text>
+                      <Text style={[styles.btnText, { color: tokens.textPrimary }]}>
+                        Atur Batas
+                      </Text>
                     </Pressable>
                   ) : null}
                 </View>
@@ -314,12 +333,13 @@ export default function BudgetScreen() {
 
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-              Smart Auto-Categorization Rules
+              Aturan Kategori Otomatis
             </Text>
             {canEdit ? (
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
+                  void triggerHaptic('light');
                   setRuleCategoryId(expenseCategories[0]?.id ?? '');
                   setShowRuleModal(true);
                 }}
@@ -328,19 +348,20 @@ export default function BudgetScreen() {
                   {
                     backgroundColor: tokens.accent,
                     borderColor: tokens.accent,
-                    borderRadius: radii.sm,
+                    borderRadius: radii.full,
                   },
                 ]}
               >
-                <Text style={[styles.btnText, { color: tokens.onAccent }]}>Add Rule</Text>
+                <Plus size={14} color={tokens.onAccent} strokeWidth={2.4} />
+                <Text style={[styles.btnText, { color: tokens.onAccent }]}>Tambah Aturan</Text>
               </Pressable>
             ) : null}
           </View>
 
           {rules.length === 0 ? (
             <EmptyStateCard
-              title="No auto-categorization rules yet"
-              cause="Add a keyword rule (for example GRAB or PLN) to auto-tag matching merchants."
+              title="Belum ada aturan otomatis"
+              cause="Tambahkan kata kunci (misal: GRAB atau PLN) untuk mengelompokkan merchant secara otomatis."
             />
           ) : (
             rules.map((rule) => (
@@ -351,7 +372,7 @@ export default function BudgetScreen() {
                   {
                     backgroundColor: tokens.surface,
                     borderColor: tokens.borderSubtle,
-                    borderRadius: radii.sm,
+                    borderRadius: radii.md,
                     padding: spacing.md,
                   },
                 ]}
@@ -360,7 +381,7 @@ export default function BudgetScreen() {
                   "{rule.pattern}" ({rule.matchType})
                 </Text>
                 <Text style={[styles.cycleSub, { color: tokens.accentText }]}>
-                  {categories.find((c) => c.id === rule.categoryId)?.name ?? 'Category'}
+                  {categories.find((c) => c.id === rule.categoryId)?.name ?? 'Kategori'}
                 </Text>
               </View>
             ))
@@ -368,196 +389,132 @@ export default function BudgetScreen() {
         </>
       )}
 
-      <Modal
+      <WhiteBottomSheet
         visible={Boolean(editingCategoryId)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setEditingCategoryId(null)}
+        onClose={() => setEditingCategoryId(null)}
+        title={`Atur Batas Anggaran (${currencyCode})`}
+        subtitle="Masukkan batas pengeluaran maksimal untuk siklus ini."
+        snapPoints={['44%', '62%']}
+        scrollable={false}
       >
-        <View style={styles.modalBackdrop}>
-          <View
+        <View style={{ gap: spacing.md }}>
+          <BottomSheetTextInput
+            value={limitInput}
+            onChangeText={setLimitInput}
+            keyboardType="numeric"
+            placeholder="0"
+            placeholderTextColor="#787E78"
             style={[
-              styles.modalCard,
+              styles.sheetInput,
               {
-                backgroundColor: tokens.surfaceElevated,
-                borderColor: tokens.borderControl,
-                borderRadius: radii.lg,
-                padding: spacing.lg,
+                backgroundColor: tokens.sheetSurface,
+                borderColor: tokens.sheetBorder,
+                color: tokens.sheetTextPrimary,
+                borderRadius: radii.sm,
               },
             ]}
+          />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void handleSaveBudgetLimit()}
+            style={[styles.saveBtn, { backgroundColor: tokens.accent, borderRadius: radii.full }]}
           >
-            <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-              Set Cycle Budget Limit ({currencyCode})
-            </Text>
-            <TextInput
-              value={limitInput}
-              onChangeText={setLimitInput}
-              keyboardType="numeric"
-              style={[
-                styles.input,
-                {
-                  backgroundColor: tokens.surface,
-                  borderColor: tokens.borderControl,
-                  color: tokens.textPrimary,
-                  borderRadius: radii.sm,
-                },
-              ]}
-            />
-            <View style={styles.modalRow}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setEditingCategoryId(null)}
-                style={[
-                  styles.modalBtn,
-                  {
-                    backgroundColor: tokens.surface,
-                    borderColor: tokens.borderControl,
-                    borderWidth: 1,
-                    borderRadius: radii.sm,
-                  },
-                ]}
-              >
-                <Text style={[styles.btnText, { color: tokens.textPrimary }]}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void handleSaveBudgetLimit()}
-                style={[
-                  styles.modalBtn,
-                  { backgroundColor: tokens.accent, borderRadius: radii.sm },
-                ]}
-              >
-                <Text style={[styles.btnText, { color: tokens.onAccent }]}>Save Limit</Text>
-              </Pressable>
-            </View>
-          </View>
+            <Text style={[styles.saveBtnText, { color: tokens.onAccent }]}>{copy.common.save}</Text>
+          </Pressable>
         </View>
-      </Modal>
+      </WhiteBottomSheet>
 
-      <Modal
+      <WhiteBottomSheet
         visible={showRuleModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowRuleModal(false)}
+        onClose={() => setShowRuleModal(false)}
+        title="Tambah Aturan Kata Kunci"
+        subtitle="Cocokkan nama merchant atau catatan transaksi secara otomatis."
+        snapPoints={['58%', '80%']}
       >
-        <View style={styles.modalBackdrop}>
-          <View
+        <View style={{ gap: spacing.md }}>
+          <BottomSheetTextInput
+            value={rulePattern}
+            onChangeText={setRulePattern}
+            placeholder="Kata kunci (contoh: GRAB, PLN)"
+            placeholderTextColor="#787E78"
             style={[
-              styles.modalCard,
+              styles.sheetInput,
               {
-                backgroundColor: tokens.surfaceElevated,
-                borderColor: tokens.borderControl,
-                borderRadius: radii.lg,
-                padding: spacing.lg,
+                backgroundColor: tokens.sheetSurface,
+                borderColor: tokens.sheetBorder,
+                color: tokens.sheetTextPrimary,
+                borderRadius: radii.sm,
               },
             ]}
-          >
-            <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-              Add Keyword Rule
-            </Text>
-            <TextInput
-              value={rulePattern}
-              onChangeText={setRulePattern}
-              placeholder="e.g. GRAB or PLN"
-              placeholderTextColor={tokens.textMuted}
-              style={[
-                styles.input,
-                {
-                  backgroundColor: tokens.surface,
-                  borderColor: tokens.borderControl,
-                  color: tokens.textPrimary,
-                  borderRadius: radii.sm,
-                },
-              ]}
-            />
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.hChips}
-            >
-              {expenseCategories.map((cat) => (
+          />
+          <View style={styles.catChipsWrap}>
+            {expenseCategories.map((cat) => {
+              const selected = (ruleCategoryId || expenseCategories[0]?.id) === cat.id;
+              return (
                 <Pressable
                   key={cat.id}
                   accessibilityRole="button"
                   onPress={() => setRuleCategoryId(cat.id)}
                   style={[
-                    styles.smallBtn,
+                    styles.catChip,
                     {
-                      backgroundColor: ruleCategoryId === cat.id ? tokens.accent : tokens.surface,
-                      borderColor: ruleCategoryId === cat.id ? tokens.accent : tokens.borderControl,
-                      borderRadius: radii.sm,
+                      backgroundColor: selected ? tokens.accent : tokens.sheetSurface,
+                      borderRadius: radii.full,
                     },
                   ]}
                 >
                   <Text
-                    style={[
-                      styles.btnText,
-                      { color: ruleCategoryId === cat.id ? tokens.onAccent : tokens.textPrimary },
-                    ]}
+                    style={{
+                      color: selected ? tokens.onAccent : tokens.sheetTextPrimary,
+                      fontFamily: 'PlusJakartaSans_600SemiBold',
+                      fontSize: 12,
+                    }}
                   >
                     {cat.name}
                   </Text>
                 </Pressable>
-              ))}
-            </ScrollView>
-            <View style={styles.modalRow}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setShowRuleModal(false)}
-                style={[
-                  styles.modalBtn,
-                  {
-                    backgroundColor: tokens.surface,
-                    borderColor: tokens.borderControl,
-                    borderWidth: 1,
-                    borderRadius: radii.sm,
-                  },
-                ]}
-              >
-                <Text style={[styles.btnText, { color: tokens.textPrimary }]}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void handleSaveRule()}
-                style={[
-                  styles.modalBtn,
-                  { backgroundColor: tokens.accent, borderRadius: radii.sm },
-                ]}
-              >
-                <Text style={[styles.btnText, { color: tokens.onAccent }]}>Save Rule</Text>
-              </Pressable>
-            </View>
+              );
+            })}
           </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void handleSaveRule()}
+            style={[styles.saveBtn, { backgroundColor: tokens.accent, borderRadius: radii.full }]}
+          >
+            <Text style={[styles.saveBtnText, { color: tokens.onAccent }]}>{copy.common.save}</Text>
+          </Pressable>
         </View>
-      </Modal>
+      </WhiteBottomSheet>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { gap: spacing.md, paddingBottom: 40 },
-  cycleCard: {
-    borderWidth: 1,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-  },
+  content: { gap: spacing.md, paddingBottom: 96 },
+  cycleCard: { borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   cycleBtn: {
-    minWidth: TOUCH_TARGET_MIN_PX,
-    minHeight: TOUCH_TARGET_MIN_PX,
+    width: TOUCH_TARGET_MIN_PX,
+    height: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    paddingHorizontal: 12,
     justifyContent: 'center',
     alignItems: 'center',
   },
   cycleCenter: { flex: 1, alignItems: 'center' },
-  cycleTitle: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  cycleSub: { fontSize: 12 },
+  cycleTitle: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 14,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  cycleSub: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12 },
   card: { borderWidth: 1, gap: 12 },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  sectionTitle: { fontSize: 17, fontWeight: '700' },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  sectionTitle: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, fontWeight: '700' },
   bucketRow: { gap: 6 },
   bucketHeader: {
     flexDirection: 'row',
@@ -565,40 +522,44 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  bucketLabel: { fontSize: 14, fontWeight: '600' },
-  bucketAmount: { fontSize: 13, fontVariant: ['tabular-nums'] },
-  barTrack: { height: 8, borderRadius: 999, overflow: 'hidden' },
-  barFill: { height: '100%', borderRadius: 999 },
+  bucketLabel: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, fontWeight: '600' },
+  bucketAmount: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 13,
+    fontVariant: ['tabular-nums'],
+  },
+  barTrack: { height: 8, borderRadius: 9999, overflow: 'hidden' },
+  barFill: { height: 8, borderRadius: 9999 },
   catCard: { borderWidth: 1, gap: 8 },
-  statusText: { fontSize: 12, fontWeight: '700' },
+  statusText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, fontWeight: '700' },
   smallBtn: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
+    paddingHorizontal: 14,
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 4,
   },
-  btnText: { fontSize: 13, fontWeight: '600' },
+  btnText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, fontWeight: '700' },
   ruleRow: {
     borderWidth: 1,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  modalBackdrop: {
-    flex: 1,
-    justifyContent: 'center',
-    padding: spacing.lg,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-  },
-  modalCard: { borderWidth: 1, gap: 12 },
-  input: { minHeight: TOUCH_TARGET_MIN_PX, borderWidth: 1, paddingHorizontal: 12, fontSize: 15 },
-  hChips: { gap: TOUCH_TARGET_GAP_MIN_PX },
-  modalRow: { flexDirection: 'row', gap: TOUCH_TARGET_GAP_MIN_PX },
-  modalBtn: {
-    flex: 1,
+  sheetInput: {
     minHeight: TOUCH_TARGET_MIN_PX,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 15,
+  },
+  catChipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  catChip: { minHeight: 38, paddingHorizontal: 14, justifyContent: 'center' },
+  saveBtn: {
+    minHeight: TOUCH_TARGET_MIN_PX + 4,
     justifyContent: 'center',
     alignItems: 'center',
   },
+  saveBtnText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, fontWeight: '700' },
 });

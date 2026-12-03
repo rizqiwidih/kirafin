@@ -3,6 +3,7 @@ import {
   darkTheme,
   getThemeTokens,
   lightTheme,
+  radii,
   TOUCH_TARGET_GAP_MIN_PX,
   TOUCH_TARGET_MIN_PX,
 } from '../src/index';
@@ -51,9 +52,10 @@ describe('@kirafin/ui WCAG AA contrast and ergonomics', () => {
     expect(contrastRatio(darkTheme.warning, darkTheme.surface)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(darkTheme.borderControl, darkTheme.bg)).toBeGreaterThanOrEqual(3.0);
     expect(contrastRatio(darkTheme.borderControl, darkTheme.surface)).toBeGreaterThanOrEqual(3.0);
+    expect(contrastRatio(darkTheme.avatarText, darkTheme.avatarBg)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('enforces >= 4.5:1 text contrast and >= 3:1 control border contrast in light theme', () => {
+  it('enforces >= 4.5:1 text contrast and >= 3:1 control border contrast in light theme and white sheet', () => {
     expect(contrastRatio(lightTheme.textPrimary, lightTheme.bg)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(lightTheme.textPrimary, lightTheme.surface)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(lightTheme.textSecondary, lightTheme.bg)).toBeGreaterThanOrEqual(4.5);
@@ -66,11 +68,22 @@ describe('@kirafin/ui WCAG AA contrast and ergonomics', () => {
     expect(contrastRatio(lightTheme.warning, lightTheme.surface)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(lightTheme.borderControl, lightTheme.bg)).toBeGreaterThanOrEqual(3.0);
     expect(contrastRatio(lightTheme.borderControl, lightTheme.surface)).toBeGreaterThanOrEqual(3.0);
+
+    expect(contrastRatio(darkTheme.sheetTextPrimary, darkTheme.sheetBg)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+    expect(
+      contrastRatio(darkTheme.sheetTextSecondary, darkTheme.sheetSurface),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(darkTheme.sheetAccentText, darkTheme.sheetBg)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('resolves themes and locks minimum 44px touch targets', () => {
+  it('resolves themes, neobank radii, and locks minimum 44px touch targets', () => {
     expect(getThemeTokens('dark')).toEqual(darkTheme);
     expect(getThemeTokens('light')).toEqual(lightTheme);
+    expect(radii.card).toBe(20);
+    expect(radii.sheet).toBe(28);
+    expect(radii.full).toBe(9999);
     expect(TOUCH_TARGET_MIN_PX).toBe(44);
     expect(TOUCH_TARGET_GAP_MIN_PX).toBe(8);
   });

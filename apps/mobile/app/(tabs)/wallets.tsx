@@ -1,8 +1,10 @@
+import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import {
   computeReconciliationDelta,
   computeRecordedTotalBalanceMinor,
   DEFAULT_BALANCE_MASK,
   formatMoney,
+  getUiCopy,
   organizeWalletsForDisplay,
   type WalletEntity,
   type WalletGroupEntity,
@@ -11,19 +13,13 @@ import {
 } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_GAP_MIN_PX, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useRouter } from 'expo-router';
+import { ChevronDown, ChevronUp, CreditCard, Pencil, Plus, Scale } from 'lucide-react-native';
 import { useState } from 'react';
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { NestedCurrencyText } from '../../src/components/NestedCurrencyText';
 import { EmptyStateCard, ErrorStateCard, LoadingStateCard } from '../../src/components/StateViews';
 import { WalletCardPreview } from '../../src/components/WalletCardPreview';
+import { WhiteBottomSheet } from '../../src/components/WhiteBottomSheet';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import {
@@ -32,7 +28,8 @@ import {
   useWalletLocalMediaQuery,
   useWalletsQuery,
 } from '../../src/hooks/useLedgerData';
-import { usePrivacyStore, useSessionStore } from '../../src/stores';
+import { usePreferencesStore, usePrivacyStore, useSessionStore } from '../../src/stores';
+import { triggerHaptic } from '../../src/utils/haptics';
 
 export default function WalletsScreen() {
   const { tokens } = useAppTheme();
@@ -41,7 +38,9 @@ export default function WalletsScreen() {
   const activeRole = useSessionStore((s) => s.activeRole);
   const userId = useSessionStore((s) => s.user.id);
   const isBalanceVisible = usePrivacyStore((s) => s.isBalanceVisible);
+  const locale = usePreferencesStore((s) => s.resolvedLocale);
   const invalidate = useInvalidateWorkspace();
+  const copy = getUiCopy(locale);
 
   const walletsQuery = useWalletsQuery(activeWorkspaceId);
   const groupsQuery = useWalletGroupsQuery(activeWorkspaceId);
@@ -95,6 +94,7 @@ export default function WalletsScreen() {
 
   async function handleSaveReconcile() {
     if (!activeWorkspaceId || !reconcileTarget || parsedActualMinor === null) return;
+    void triggerHaptic('success');
     mobileRepository.reconcileWalletBalanceWithOutbox({
       workspaceId: activeWorkspaceId,
       walletId: reconcileTarget.id,
@@ -108,6 +108,7 @@ export default function WalletsScreen() {
 
   async function handleToggleInclude(walletId: string, nextVal: boolean) {
     if (!activeWorkspaceId || !canManage) return;
+    void triggerHaptic('light');
     mobileRepository.updateWalletWithOutbox({
       workspaceId: activeWorkspaceId,
       walletId,
@@ -147,7 +148,7 @@ export default function WalletsScreen() {
             {isBalanceVisible
               ? formatMoney(wallet.creditLimitMinor, wallet.currencyCode)
               : DEFAULT_BALANCE_MASK}
-            {wallet.dueDay ? ` · Due day ${wallet.dueDay}` : ''}
+            {wallet.dueDay ? ` · Jatuh tempo tgl ${wallet.dueDay}` : ''}
           </Text>
         ) : null}
 
@@ -156,23 +157,26 @@ export default function WalletsScreen() {
             <>
               <Pressable
                 accessibilityRole="button"
-                onPress={() =>
-                  router.push({ pathname: '/wallets/edit', params: { walletId: wallet.id } })
-                }
+                onPress={() => {
+                  void triggerHaptic('light');
+                  router.push({ pathname: '/wallets/edit', params: { walletId: wallet.id } });
+                }}
                 style={[
                   styles.actionBtn,
                   {
                     backgroundColor: tokens.surface,
-                    borderColor: tokens.borderControl,
-                    borderRadius: radii.sm,
+                    borderColor: tokens.borderSubtle,
+                    borderRadius: radii.full,
                   },
                 ]}
               >
-                <Text style={[styles.btnText, { color: tokens.textPrimary }]}>Edit Card</Text>
+                <Pencil size={13} color={tokens.textPrimary} strokeWidth={2} />
+                <Text style={[styles.btnText, { color: tokens.textPrimary }]}>Edit Kartu</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
+                  void triggerHaptic('light');
                   setReconcileWalletId(wallet.id);
                   setActualBalanceInput(String(wallet.cachedBalanceMinor));
                 }}
@@ -180,31 +184,34 @@ export default function WalletsScreen() {
                   styles.actionBtn,
                   {
                     backgroundColor: tokens.surfaceElevated,
-                    borderColor: tokens.borderControl,
-                    borderRadius: radii.sm,
+                    borderColor: tokens.borderSubtle,
+                    borderRadius: radii.full,
                   },
                 ]}
               >
-                <Text style={[styles.btnText, { color: tokens.textPrimary }]}>Adjust Balance</Text>
+                <Scale size={13} color={tokens.textPrimary} strokeWidth={2} />
+                <Text style={[styles.btnText, { color: tokens.textPrimary }]}>Sesuaikan</Text>
               </Pressable>
             </>
           ) : null}
           {wallet.type === 'e_money' && canScanEmoney ? (
             <Pressable
               accessibilityRole="button"
-              onPress={() =>
-                router.push({ pathname: '/wallets/scan-emoney', params: { walletId: wallet.id } })
-              }
+              onPress={() => {
+                void triggerHaptic('light');
+                router.push({ pathname: '/wallets/scan-emoney', params: { walletId: wallet.id } });
+              }}
               style={[
                 styles.actionBtn,
                 {
                   backgroundColor: tokens.accent,
                   borderColor: tokens.accent,
-                  borderRadius: radii.sm,
+                  borderRadius: radii.full,
                 },
               ]}
             >
-              <Text style={[styles.btnText, { color: tokens.onAccent }]}>Scan NFC</Text>
+              <CreditCard size={13} color={tokens.onAccent} strokeWidth={2} />
+              <Text style={[styles.btnText, { color: tokens.onAccent }]}>Pindai NFC</Text>
             </Pressable>
           ) : null}
         </View>
@@ -216,31 +223,42 @@ export default function WalletsScreen() {
     <View style={[styles.container, { backgroundColor: tokens.bg }]}>
       <ScrollView contentContainerStyle={[styles.content, { padding: spacing.md }]}>
         <View style={styles.headerRow}>
-          <Text style={[styles.title, { color: tokens.textPrimary }]}>Workspace Wallets</Text>
+          <Text style={[styles.title, { color: tokens.textPrimary }]}>Dompet &amp; Kartu</Text>
           <View style={styles.headerButtons}>
             {canScanEmoney ? (
               <Pressable
                 accessibilityRole="button"
-                onPress={() => router.push('/wallets/scan-emoney')}
+                onPress={() => {
+                  void triggerHaptic('light');
+                  router.push('/wallets/scan-emoney');
+                }}
                 style={[
                   styles.secondaryHeaderBtn,
                   {
                     backgroundColor: tokens.surfaceElevated,
-                    borderColor: tokens.borderControl,
-                    borderRadius: radii.sm,
+                    borderColor: tokens.borderSubtle,
+                    borderRadius: radii.full,
                   },
                 ]}
               >
-                <Text style={[styles.btnText, { color: tokens.textPrimary }]}>Scan E-Money</Text>
+                <CreditCard size={14} color={tokens.textPrimary} strokeWidth={2} />
+                <Text style={[styles.btnText, { color: tokens.textPrimary }]}>Pindai NFC</Text>
               </Pressable>
             ) : null}
             {canManage ? (
               <Pressable
                 accessibilityRole="button"
-                onPress={() => router.push('/wallets/add')}
-                style={[styles.addBtn, { backgroundColor: tokens.accent, borderRadius: radii.sm }]}
+                onPress={() => {
+                  void triggerHaptic('light');
+                  router.push('/wallets/add');
+                }}
+                style={[
+                  styles.addBtn,
+                  { backgroundColor: tokens.accent, borderRadius: radii.full },
+                ]}
               >
-                <Text style={[styles.btnText, { color: tokens.onAccent }]}>+ Add</Text>
+                <Plus size={14} color={tokens.onAccent} strokeWidth={2.4} />
+                <Text style={[styles.btnText, { color: tokens.onAccent }]}>Tambah</Text>
               </Pressable>
             ) : null}
           </View>
@@ -253,58 +271,67 @@ export default function WalletsScreen() {
               {
                 backgroundColor: tokens.surface,
                 borderColor: tokens.borderSubtle,
-                borderRadius: radii.md,
+                borderRadius: radii.card,
               },
             ]}
           >
             <View style={styles.summaryTopRow}>
-              <View>
+              <View style={{ gap: 2 }}>
                 <Text style={[styles.summaryLabel, { color: tokens.textSecondary }]}>
-                  Recorded Balance Total
+                  {copy.home.recordedBalance}
                 </Text>
-                <Text style={[styles.summaryAmount, { color: tokens.textPrimary }]}>
-                  {isBalanceVisible ? formatMoney(recordedTotalMinor, 'IDR') : DEFAULT_BALANCE_MASK}
-                </Text>
+                <NestedCurrencyText
+                  amountMinor={recordedTotalMinor}
+                  currencyCode="IDR"
+                  visible={isBalanceVisible}
+                  primarySize={24}
+                  prefixSize={14}
+                  tailSize={15}
+                />
               </View>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => setShowBreakdown(true)}
+                onPress={() => {
+                  void triggerHaptic('light');
+                  setShowBreakdown(true);
+                }}
                 style={[
                   styles.breakdownBtn,
                   {
                     backgroundColor: tokens.surfaceElevated,
-                    borderColor: tokens.borderControl,
-                    borderRadius: radii.sm,
+                    borderColor: tokens.borderSubtle,
+                    borderRadius: radii.full,
                   },
                 ]}
               >
-                <Text style={[styles.btnText, { color: tokens.textPrimary }]}>Breakdown</Text>
+                <Text style={[styles.btnText, { color: tokens.textPrimary }]}>Rincian</Text>
               </Pressable>
             </View>
           </View>
         ) : null}
 
         {walletsQuery.isLoading ? (
-          <LoadingStateCard label="Loading wallets" />
+          <LoadingStateCard label={copy.common.loadingData} />
         ) : walletsQuery.error ? (
           <ErrorStateCard
-            title="Could not load wallets"
+            title="Gagal memuat daftar dompet"
             cause={
               walletsQuery.error instanceof Error
                 ? walletsQuery.error.message
-                : 'Database query failed'
+                : 'Kesalahan database lokal'
             }
+            retryLabel={copy.common.retry}
             onRetry={() => void walletsQuery.refetch()}
           />
         ) : wallets.length === 0 ? (
           <EmptyStateCard
-            title="No wallets visible"
+            title="Belum ada dompet"
             cause={
               activeRole === 'child'
-                ? 'Ask your workspace admin to assign an allowance wallet or e-money card.'
-                : 'Create your first wallet or scan an NFC e-money card to start tracking.'
+                ? 'Minta Admin workspace untuk menugaskan dompet uang saku atau e-money.'
+                : 'Tambahkan dompet pertama atau pindai kartu e-money NFC Anda.'
             }
-            actionLabel={canManage ? 'Add Wallet' : undefined}
+            actionLabel={canManage ? 'Tambah Dompet' : undefined}
             onAction={canManage ? () => router.push('/wallets/add') : undefined}
           />
         ) : (
@@ -326,7 +353,7 @@ export default function WalletsScreen() {
               >
                 <View>
                   <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-                    E-Money Cards ({sections.emoneyCards.length})
+                    Kartu E-Money ({sections.emoneyCards.length})
                   </Text>
                   <Text style={[styles.creditMeta, { color: tokens.textSecondary }]}>
                     {isBalanceVisible
@@ -334,15 +361,18 @@ export default function WalletsScreen() {
                       : DEFAULT_BALANCE_MASK}
                   </Text>
                 </View>
-                <Text style={[styles.btnText, { color: tokens.accentText }]}>
-                  {emoneyStackExpanded ? 'Collapse' : 'Expand'}
-                </Text>
+                {emoneyStackExpanded ? (
+                  <ChevronUp size={18} color={tokens.accentText} strokeWidth={2.2} />
+                ) : (
+                  <ChevronDown size={18} color={tokens.accentText} strokeWidth={2.2} />
+                )}
               </Pressable>
+
               {emoneyStackExpanded ? (
                 sections.emoneyCards.length === 0 ? (
                   <View style={styles.emoneyEmptyRow}>
                     <Text style={[styles.creditMeta, { color: tokens.textSecondary }]}>
-                      No contactless e-money cards added yet.
+                      Belum ada kartu e-money terdaftar.
                     </Text>
                     {canScanEmoney ? (
                       <Pressable
@@ -353,12 +383,13 @@ export default function WalletsScreen() {
                           {
                             backgroundColor: tokens.accent,
                             borderColor: tokens.accent,
-                            borderRadius: radii.sm,
+                            borderRadius: radii.full,
+                            alignSelf: 'flex-start',
                           },
                         ]}
                       >
                         <Text style={[styles.btnText, { color: tokens.onAccent }]}>
-                          Tap E-Money Card Now
+                          Tempel Kartu e-money
                         </Text>
                       </Pressable>
                     ) : null}
@@ -390,7 +421,7 @@ export default function WalletsScreen() {
             {sections.ungroupedLiquid.length > 0 ? (
               <View style={styles.sectionList}>
                 <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-                  Cash, Bank &amp; E-Wallets
+                  Tunai, Bank &amp; E-Wallet
                 </Text>
                 {sections.ungroupedLiquid.map(renderWalletItem)}
               </View>
@@ -399,7 +430,7 @@ export default function WalletsScreen() {
             {sections.creditAndPaylater.length > 0 ? (
               <View style={styles.sectionList}>
                 <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-                  Credit Cards &amp; PayLater
+                  Kartu Kredit &amp; PayLater
                 </Text>
                 {sections.creditAndPaylater.map(renderWalletItem)}
               </View>
@@ -408,7 +439,7 @@ export default function WalletsScreen() {
             {sections.investmentWallets.length > 0 ? (
               <View style={styles.sectionList}>
                 <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-                  Investment Wallets
+                  Dompet Investasi
                 </Text>
                 {sections.investmentWallets.map(renderWalletItem)}
               </View>
@@ -417,148 +448,111 @@ export default function WalletsScreen() {
         )}
       </ScrollView>
 
-      <Modal
+      <WhiteBottomSheet
         visible={Boolean(reconcileTarget)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setReconcileWalletId(null)}
+        onClose={() => setReconcileWalletId(null)}
+        title={`Sesuaikan Saldo: ${reconcileTarget?.name ?? ''}`}
+        subtitle="Berapa saldo fisik atau rekening aktual saat ini?"
+        snapPoints={['50%', '72%']}
+        scrollable={false}
       >
-        <View style={styles.modalBackdrop}>
-          <View
+        <View style={{ gap: spacing.md }}>
+          <BottomSheetTextInput
+            value={actualBalanceInput}
+            onChangeText={setActualBalanceInput}
+            keyboardType="numeric"
+            placeholder="0"
+            placeholderTextColor="#787E78"
             style={[
-              styles.modalCard,
+              styles.sheetInput,
               {
-                backgroundColor: tokens.surfaceElevated,
-                borderColor: tokens.borderControl,
-                borderRadius: radii.lg,
-                padding: spacing.lg,
+                backgroundColor: tokens.sheetSurface,
+                borderColor: tokens.sheetBorder,
+                color: tokens.sheetTextPrimary,
+                borderRadius: radii.sm,
               },
             ]}
-          >
-            <Text style={[styles.modalTitle, { color: tokens.textPrimary }]}>
-              Adjust Balance: {reconcileTarget?.name}
-            </Text>
-            <Text style={[styles.label, { color: tokens.textSecondary }]}>
-              What is the actual balance right now?
-            </Text>
-            <TextInput
-              value={actualBalanceInput}
-              onChangeText={setActualBalanceInput}
-              keyboardType="numeric"
+          />
+          {deltaPreview && reconcileTarget ? (
+            <Text
               style={[
-                styles.input,
-                {
-                  backgroundColor: tokens.surface,
-                  borderColor: tokens.borderControl,
-                  color: tokens.textPrimary,
-                  borderRadius: radii.sm,
-                },
+                styles.deltaText,
+                { color: deltaPreview.deltaMinor >= 0 ? '#15803D' : '#BE123C' },
               ]}
-            />
-            {deltaPreview && reconcileTarget ? (
-              <Text
-                style={[
-                  styles.deltaText,
-                  { color: deltaPreview.deltaMinor >= 0 ? tokens.income : tokens.expense },
-                ]}
-              >
-                Adjustment:{' '}
-                {formatMoney(deltaPreview.deltaMinor, reconcileTarget.currencyCode, {
-                  showPlusSign: true,
-                })}
-              </Text>
-            ) : null}
-            <View style={styles.modalRow}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setReconcileWalletId(null)}
-                style={[
-                  styles.modalBtn,
-                  {
-                    backgroundColor: tokens.surface,
-                    borderColor: tokens.borderControl,
-                    borderWidth: 1,
-                    borderRadius: radii.sm,
-                  },
-                ]}
-              >
-                <Text style={[styles.btnText, { color: tokens.textPrimary }]}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void handleSaveReconcile()}
-                style={[
-                  styles.modalBtn,
-                  { backgroundColor: tokens.accent, borderRadius: radii.sm },
-                ]}
-              >
-                <Text style={[styles.btnText, { color: tokens.onAccent }]}>Save Adjustment</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      <Modal
-        visible={showBreakdown}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowBreakdown(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View
+            >
+              Penyesuaian:{' '}
+              {formatMoney(deltaPreview.deltaMinor, reconcileTarget.currencyCode, {
+                showPlusSign: true,
+              })}
+            </Text>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void handleSaveReconcile()}
             style={[
-              styles.modalCard,
-              {
-                backgroundColor: tokens.surfaceElevated,
-                borderColor: tokens.borderControl,
-                borderRadius: radii.lg,
-                padding: spacing.lg,
-              },
+              styles.sheetSaveBtn,
+              { backgroundColor: tokens.accent, borderRadius: radii.full },
             ]}
           >
-            <Text style={[styles.modalTitle, { color: tokens.textPrimary }]}>
-              Recorded Balance Breakdown
+            <Text style={[styles.sheetSaveText, { color: tokens.onAccent }]}>
+              {copy.common.save}
             </Text>
-            <Text style={[styles.label, { color: tokens.textSecondary }]}>
-              Choose which wallets are summed into the workspace recorded total balance.
-            </Text>
-            <ScrollView style={{ maxHeight: 300 }}>
-              {typedWallets.map((w) => (
-                <View key={w.id} style={styles.breakdownRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.walletName, { color: tokens.textPrimary }]}>{w.name}</Text>
-                    <Text style={[styles.creditMeta, { color: tokens.textSecondary }]}>
-                      {isBalanceVisible
-                        ? formatMoney(w.cachedBalanceMinor, w.currencyCode)
-                        : DEFAULT_BALANCE_MASK}
-                    </Text>
-                  </View>
-                  <Switch
-                    disabled={!canManage}
-                    value={w.includeInTotalBalance}
-                    onValueChange={(val) => void handleToggleInclude(w.id, val)}
-                  />
-                </View>
-              ))}
-            </ScrollView>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setShowBreakdown(false)}
-              style={[styles.modalBtn, { backgroundColor: tokens.accent, borderRadius: radii.sm }]}
-            >
-              <Text style={[styles.btnText, { color: tokens.onAccent }]}>Done</Text>
-            </Pressable>
-          </View>
+          </Pressable>
         </View>
-      </Modal>
+      </WhiteBottomSheet>
+
+      <WhiteBottomSheet
+        visible={showBreakdown}
+        onClose={() => setShowBreakdown(false)}
+        title="Rincian Saldo Tercatat"
+        subtitle="Pilih dompet yang dihitung ke dalam total saldo workspace."
+        snapPoints={['65%', '85%']}
+      >
+        <View style={{ gap: 8 }}>
+          {typedWallets.map((w) => (
+            <View
+              key={w.id}
+              style={[
+                styles.breakdownRow,
+                { backgroundColor: tokens.sheetSurface, borderRadius: radii.md, padding: 12 },
+              ]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.walletName, { color: tokens.sheetTextPrimary }]}>
+                  {w.name}
+                </Text>
+                <Text style={[styles.creditMeta, { color: tokens.sheetTextSecondary }]}>
+                  {isBalanceVisible
+                    ? formatMoney(w.cachedBalanceMinor, w.currencyCode)
+                    : DEFAULT_BALANCE_MASK}
+                </Text>
+              </View>
+              <Switch
+                disabled={!canManage}
+                value={w.includeInTotalBalance}
+                onValueChange={(val) => void handleToggleInclude(w.id, val)}
+              />
+            </View>
+          ))}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setShowBreakdown(false)}
+            style={[
+              styles.sheetSaveBtn,
+              { backgroundColor: tokens.accent, borderRadius: radii.full, marginTop: 8 },
+            ]}
+          >
+            <Text style={[styles.sheetSaveText, { color: tokens.onAccent }]}>Selesai</Text>
+          </Pressable>
+        </View>
+      </WhiteBottomSheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { gap: spacing.md, paddingBottom: 48 },
+  content: { gap: spacing.md, paddingBottom: 96 },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -566,23 +560,30 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   headerButtons: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { fontSize: 20, fontWeight: '700' },
+  title: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 20, fontWeight: '700' },
   secondaryHeaderBtn: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
-  addBtn: { minHeight: TOUCH_TARGET_MIN_PX, paddingHorizontal: 14, justifyContent: 'center' },
-  btnText: { fontSize: 13, fontWeight: '600' },
+  addBtn: {
+    minHeight: TOUCH_TARGET_MIN_PX,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  btnText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, fontWeight: '700' },
   summaryCard: { borderWidth: 1, padding: spacing.md },
   summaryTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  summaryLabel: { fontSize: 12, fontWeight: '600' },
-  summaryAmount: { fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'], marginTop: 2 },
+  summaryLabel: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, fontWeight: '600' },
   breakdownBtn: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     justifyContent: 'center',
   },
   emoneyStackCard: { borderWidth: 1, padding: spacing.md, gap: spacing.sm },
@@ -599,40 +600,44 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  sectionTitle: { fontSize: 15, fontWeight: '700' },
+  sectionTitle: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, fontWeight: '700' },
   walletCardBlock: { gap: 8 },
-  walletName: { fontSize: 15, fontWeight: '600' },
-  creditMeta: { fontSize: 12 },
+  walletName: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, fontWeight: '600' },
+  creditMeta: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12 },
   cardActionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: TOUCH_TARGET_GAP_MIN_PX },
   actionBtn: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
     paddingHorizontal: 14,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
-  modalBackdrop: {
-    flex: 1,
-    justifyContent: 'center',
-    padding: spacing.lg,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-  },
-  modalCard: { borderWidth: 1, gap: 12 },
-  modalTitle: { fontSize: 18, fontWeight: '700' },
-  label: { fontSize: 13 },
-  input: { minHeight: TOUCH_TARGET_MIN_PX, borderWidth: 1, paddingHorizontal: 12, fontSize: 15 },
-  deltaText: { fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  modalRow: { flexDirection: 'row', gap: TOUCH_TARGET_GAP_MIN_PX },
-  modalBtn: {
-    flex: 1,
+  sheetInput: {
     minHeight: TOUCH_TARGET_MIN_PX,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 16,
+    fontVariant: ['tabular-nums'],
+  },
+  deltaText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 14,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  sheetSaveBtn: {
+    minHeight: TOUCH_TARGET_MIN_PX + 4,
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: 20,
   },
+  sheetSaveText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, fontWeight: '700' },
   breakdownRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 8,
     gap: 12,
   },
 });

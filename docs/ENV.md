@@ -26,6 +26,10 @@ EXPO_PUBLIC_WEB_BASE_URL=https://kirafin.vercel.app
 
 # Environment label (development | preview | production)
 EXPO_PUBLIC_APP_ENV=development
+
+# GitHub Releases repository for Android in-app auto-updates
+EXPO_PUBLIC_GITHUB_OWNER=rizqiwidih
+EXPO_PUBLIC_GITHUB_REPO=kirafin
 ```
 
 ## 3. Web Companion (`apps/web/.env.local`)
@@ -69,6 +73,8 @@ Configure under GitHub Repository **Settings -> Secrets and variables -> Actions
 | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`     | `android-apk.yml`                | Google OAuth Web client ID                            |
 | `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` | `android-apk.yml`                | Google OAuth Android client ID matching release SHA-1 |
 | `EXPO_PUBLIC_WEB_BASE_URL`             | `android-apk.yml`                | Deployed web companion URL                            |
+| `EXPO_PUBLIC_GITHUB_OWNER`             | `android-apk.yml`                | GitHub repository owner for Android auto-updates      |
+| `EXPO_PUBLIC_GITHUB_REPO`              | `android-apk.yml`                | GitHub repository name for Android auto-updates       |
 | `ANDROID_KEYSTORE_BASE64`              | `android-apk.yml` (release tags) | Base64-encoded release `.keystore` file               |
 | `ANDROID_KEYSTORE_PASSWORD`            | `android-apk.yml` (release tags) | Keystore password                                     |
 | `ANDROID_KEY_ALIAS`                    | `android-apk.yml` (release tags) | Signing key alias                                     |

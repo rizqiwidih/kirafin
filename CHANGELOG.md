@@ -6,11 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Modern Fintech Minimalism UI/UX Redesign (`DESIGN.md`, `@kirafin/ui`, `apps/mobile`, `apps/web/src/app/globals.css`): Dark Charcoal (`#0E110E`) default canvas with WCAG AA Light Mode parity (`#F6F7F5`), Acid Lime (`#C8F71F`) CTAs, Olive (`#7A9A1E`) initials avatar, white interactive `@gorhom/bottom-sheet` sheets (`28px` top radius, `#D4D4D8` handle, `#F4F4F5` grouped options), `Plus Jakarta Sans` typography, `NestedCurrencyText`, `lucide-react-native` icons, custom `react-native-svg` illustrations, `expo-haptics`, `expo-image-manipulator` card crop, and dedicated Settings Hub (`apps/mobile/app/settings/index.tsx`).
+- First-Install Onboarding & Zero-Flicker Route Guard (`apps/mobile/app/onboarding/`): AsyncStorage-persisted `hasCompletedOnboarding` & `nickname` hydration gate (`resolveInitialRoute`), 4-slide Dark Canvas welcome carousel, nickname & quick first-wallet setup, optional cloud sign-in / 6-digit PIN step, and contextual notification permission bottom sheet before Home.
+- Android In-App Auto-Update (`apps/mobile/src/services/updateService.ts`, `UpdateAvailableSheet.tsx`): semantic version comparison against GitHub Releases `/releases/latest`, `createDownloadResumable` APK download with `0-100%` Acid Lime progress bar, `IntentLauncher` package installer flow, `REQUEST_INSTALL_PACKAGES` permission, startup check, and manual `"Cek Pembaruan"` button in Settings.
+
 ### Fixed
 
+- Android NFC E-Money `"Unrecognized"` Read Failure (`apps/mobile/modules/kirafin-nfc-emoney/`, `packages/core/src/parsers/emoney/decoder.ts`, `apps/mobile/app/wallets/scan-emoney.tsx`): added `EXTRA_READER_PRESENCE_CHECK_DELAY`, `TagLostException` stabilization retries, ISO 7816 `61xx` `GET RESPONSE` chaining, expanded multi-AID & FeliCa probing (Mandiri e-money, BCA Flazz Gen 1/2, BNI TapCash CEPAS, BRI BRIZZI DESFire, JakCard, MegaCash, KMT Commuter), and structured error codes mapped to actionable Bottom Sheet states.
 - Aligned `supabase/functions/deno.json` import mapping for `@supabase/supabase-js` to satisfy Deno 2.x `no-import-prefix` lint, updated `zod` (`^4.6.6`) with `tinypool` and `decode-uri-component` overrides to pass `pnpm audit --audit-level=high`, fixed `secrets` conditional syntax in `.github/workflows/android-apk.yml`, pinned `react-native-screens` (`~4.23.0`) and `react-native-safe-area-context` (`~5.6.2`) to Expo SDK 55 compatibility, configured `expo-module-gradle-plugin` in `kirafin-notif-listener` and `kirafin-nfc-emoney`, switched `.github/workflows/android-apk.yml` to build standalone bundled `assembleRelease` APKs with job-level `EXPO_PUBLIC_*` env vars so sideloaded builds run offline without Metro, and added `expo-crypto` `globalThis.crypto` Hermes polyfill (`apps/mobile/src/polyfills/crypto.ts`) loaded at app and widget boot.
 
-### Added
+### Added (Previous)
 
 - Milestone 6 Web Companion Responsive Shell & Ledger Parity: `WebAppShell.tsx` (`aria-expanded` collapsible desktop sidebar, `<640px` mobile bottom bar, focus-trapped & `Escape`-dismissable slide-over drawer, skip-to-main link, persisted Dark/Light theme switcher), `--danger` and `--positive` WCAG CSS variables in `globals.css`, plus `/transactions` and `/budget` Web routes and expanded Dexie v5 media/soft-delete tests.
 - Automated rolling GitHub Pre-release publishing (`latest-debug`) in `.github/workflows/android-apk.yml` so every `main` build publishes `kirafin-latest-debug.apk` and its `.sha256` checksum directly under GitHub Releases.

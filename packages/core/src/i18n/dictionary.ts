@@ -274,3 +274,359 @@ export function formatDynamicCopy(
     return replacement !== undefined ? String(replacement) : `{{${placeholder}}}`;
   });
 }
+
+export interface UiCopyCatalog {
+  readonly common: {
+    readonly skip: string;
+    readonly next: string;
+    readonly save: string;
+    readonly cancel: string;
+    readonly retry: string;
+    readonly addAction: string;
+    readonly later: string;
+    readonly settings: string;
+    readonly generalTab: string;
+    readonly appearanceTab: string;
+    readonly loadingData: string;
+  };
+  readonly onboarding: {
+    readonly slide1Title: string;
+    readonly slide1Desc: string;
+    readonly slide2Title: string;
+    readonly slide2Desc: string;
+    readonly slide3Title: string;
+    readonly slide3Desc: string;
+    readonly slide4Title: string;
+    readonly slide4Desc: string;
+    readonly startNow: string;
+    readonly setupTitle: string;
+    readonly setupSubtitle: string;
+    readonly nicknameLabel: string;
+    readonly nicknamePlaceholder: string;
+    readonly firstWalletLabel: string;
+    readonly openingBalanceLabel: string;
+    readonly skipAndSetupLater: string;
+    readonly securityTitle: string;
+    readonly securitySubtitle: string;
+    readonly signInCloud: string;
+    readonly setupPinNow: string;
+    readonly continueOffline: string;
+    readonly reminderTitle: string;
+    readonly reminderSubtitle: string;
+    readonly reminderItemBills: string;
+    readonly reminderItemBudget: string;
+    readonly reminderItemCredit: string;
+    readonly allowNotifications: string;
+    readonly notNow: string;
+  };
+  readonly home: {
+    readonly recordedBalance: string;
+    readonly balanceBreakdown: string;
+    readonly dailySafeToSpend: string;
+    readonly daysLeft: string;
+    readonly quickLog: string;
+    readonly quickVoice: string;
+    readonly quickScan: string;
+    readonly quickKira: string;
+    readonly recentTransactions: string;
+    readonly viewAll: string;
+    readonly reportsShortcut: string;
+    readonly planningShortcut: string;
+  };
+  readonly nfc: {
+    readonly sheetTitle: string;
+    readonly readyInstruction: string;
+    readonly supportedCards: string;
+    readonly readingCard: string;
+    readonly startScan: string;
+    readonly retryScan: string;
+    readonly openNfcSettings: string;
+    readonly nfcDisabledTitle: string;
+    readonly nfcDisabledDesc: string;
+    readonly nfcUnsupportedTitle: string;
+    readonly nfcUnsupportedDesc: string;
+    readonly tagLostError: string;
+    readonly unsupportedCardError: string;
+    readonly genericReadError: string;
+    readonly saveAndSync: string;
+    readonly addEmoneyCard: string;
+    readonly cardUpToDate: string;
+  };
+  readonly update: {
+    readonly sheetTitle: string;
+    readonly updateNow: string;
+    readonly later: string;
+    readonly checkUpdates: string;
+    readonly checking: string;
+    readonly upToDate: string;
+    readonly offlineOrUnavailable: string;
+    readonly downloading: string;
+    readonly downloadFailed: string;
+    readonly currentVersionLabel: string;
+  };
+  readonly settingsHub: {
+    readonly title: string;
+    readonly profileSection: string;
+    readonly preferencesSection: string;
+    readonly automationSection: string;
+    readonly workspaceSection: string;
+    readonly appSection: string;
+    readonly themeLabel: string;
+    readonly themeDark: string;
+    readonly themeLight: string;
+    readonly themeSystem: string;
+    readonly accountAndSync: string;
+    readonly pinAndBiometrics: string;
+    readonly remindersAndTicker: string;
+    readonly languageAndTone: string;
+    readonly bankNotifRules: string;
+    readonly kiraAiProvider: string;
+    readonly importAndExport: string;
+    readonly workspacesAndMembers: string;
+  };
+}
+
+export const UI_COPY_DICTIONARY: Record<Locale, UiCopyCatalog> = {
+  id: {
+    common: {
+      skip: 'Lewati',
+      next: 'Lanjut',
+      save: 'Simpan',
+      cancel: 'Batal',
+      retry: 'Coba Lagi',
+      addAction: '+ Tambah',
+      later: 'Nanti saja',
+      settings: 'Pengaturan',
+      generalTab: 'Umum',
+      appearanceTab: 'Tampilan',
+      loadingData: 'Memuat data',
+    },
+    onboarding: {
+      slide1Title: 'Satu tempat untuk semua dompet',
+      slide1Desc:
+        'Catat arus kas rekening bank, e-wallet, uang tunai, hingga kartu kredit dengan rapi.',
+      slide2Title: 'Cek saldo e-money lewat NFC',
+      slide2Desc:
+        'Tempelkan kartu Mandiri e-money, Flazz, TapCash, Brizzi, JakCard, atau KMT di belakang HP.',
+      slide3Title: 'Anggaran dan pengingat tagihan',
+      slide3Desc:
+        'Pantau batas Safe-to-Spend harian dan terima pengingat sebelum tagihan jatuh tempo.',
+      slide4Title: 'Offline-first, aman untuk keluarga',
+      slide4Desc:
+        'Data tersimpan lokal dengan cepat dan siap disinkronkan ke workspace pribadi atau keluarga.',
+      startNow: 'Mulai Sekarang',
+      setupTitle: 'Kenalan singkat dulu',
+      setupSubtitle: 'Atur nama panggilan untuk avatar profil dan pilih dompet pertama Anda.',
+      nicknameLabel: 'Nama panggilan',
+      nicknamePlaceholder: 'Contoh: Rizqi',
+      firstWalletLabel: 'Dompet pertama (opsional)',
+      openingBalanceLabel: 'Saldo awal (opsional)',
+      skipAndSetupLater: 'Lewati & atur nanti',
+      securityTitle: 'Sinkronisasi & kunci PIN',
+      securitySubtitle:
+        'Masuk untuk cadangan cloud atau pasang PIN 6-digit. Bisa diatur nanti kapan saja.',
+      signInCloud: 'Masuk Akun Cloud',
+      setupPinNow: 'Atur PIN 6-Digit',
+      continueOffline: 'Lanjut mode lokal saja',
+      reminderTitle: 'Mau diingatkan sebelum tagihan jatuh tempo?',
+      reminderSubtitle:
+        'Aktifkan pengingat lokal agar jadwal pembayaran dan batas anggaran tidak terlewat.',
+      reminderItemBills: 'Tagihan rutin dan cicilan H-1 sebelum jatuh tempo',
+      reminderItemBudget: 'Peringatan saat kategori anggaran menyentuh 80%',
+      reminderItemCredit: 'Pengingat jatuh tempo kartu kredit dan PayLater H-3',
+      allowNotifications: 'Izinkan notifikasi',
+      notNow: 'Nanti saja',
+    },
+    home: {
+      recordedBalance: 'Saldo Tercatat',
+      balanceBreakdown: 'Rincian saldo tercatat',
+      dailySafeToSpend: 'Aman Harian',
+      daysLeft: 'hari tersisa',
+      quickLog: 'Catat',
+      quickVoice: 'Suara',
+      quickScan: 'Scan',
+      quickKira: 'Tanya Kira',
+      recentTransactions: 'Transaksi Terbaru',
+      viewAll: 'Lihat Semua',
+      reportsShortcut: 'Laporan & Skor',
+      planningShortcut: 'Target & Aset',
+    },
+    nfc: {
+      sheetTitle: 'Pindai e-money',
+      readyInstruction: 'Tempelkan kartu di bagian belakang HP, dekat kamera, lalu tahan 2 detik',
+      supportedCards:
+        'Mendukung Mandiri e-money, BCA Flazz, BNI TapCash, BRI Brizzi, JakCard, MegaCash, dan KMT.',
+      readingCard: 'Sedang membaca chip kartu...',
+      startScan: 'Mulai Pindai NFC',
+      retryScan: 'Coba Lagi',
+      openNfcSettings: 'Buka Pengaturan NFC',
+      nfcDisabledTitle: 'NFC HP belum aktif',
+      nfcDisabledDesc:
+        'Aktifkan fitur NFC di pengaturan perangkat untuk membaca saldo kartu e-money.',
+      nfcUnsupportedTitle: 'Perangkat tidak mendukung NFC',
+      nfcUnsupportedDesc: 'Anda tetap dapat memperbarui saldo kartu e-money secara manual.',
+      tagLostError: 'Kartu terlepas terlalu cepat, tempel dan tahan kembali',
+      unsupportedCardError:
+        'Kartu belum didukung. Gunakan Mandiri e-money, Flazz, TapCash, Brizzi, JakCard, atau KMT',
+      genericReadError:
+        'Gagal membaca chip kartu. Tempelkan kartu lebih stabil di belakang HP lalu coba lagi',
+      saveAndSync: 'Simpan & Sinkronkan',
+      addEmoneyCard: 'Tambah Kartu e-money',
+      cardUpToDate: 'Saldo dan riwayat kartu sudah sinkron.',
+    },
+    update: {
+      sheetTitle: 'Pembaruan Aplikasi Tersedia',
+      updateNow: 'Update Sekarang',
+      later: 'Nanti saja',
+      checkUpdates: 'Cek Pembaruan',
+      checking: 'Memeriksa rilis terbaru...',
+      upToDate: 'Aplikasi sudah menggunakan versi terbaru.',
+      offlineOrUnavailable: 'Belum dapat memeriksa pembaruan saat ini. Coba lagi saat online.',
+      downloading: 'Mengunduh pembaruan APK',
+      downloadFailed: 'Unduhan pembaruan gagal. Periksa koneksi lalu coba lagi.',
+      currentVersionLabel: 'Versi terpasang',
+    },
+    settingsHub: {
+      title: 'Pengaturan',
+      profileSection: 'Akun & Keamanan',
+      preferencesSection: 'Tampilan & Bahasa',
+      automationSection: 'Otomatisasi & AI',
+      workspaceSection: 'Workspace & Data',
+      appSection: 'Aplikasi',
+      themeLabel: 'Tema Aplikasi',
+      themeDark: 'Gelap',
+      themeLight: 'Terang',
+      themeSystem: 'Sistem',
+      accountAndSync: 'Akun & Sinkronisasi Cloud',
+      pinAndBiometrics: 'Kunci PIN & Biometrik',
+      remindersAndTicker: 'Pengingat & Ticker Kurs',
+      languageAndTone: 'Bahasa & Gaya Bicara Kira',
+      bankNotifRules: 'Aturan Notifikasi Bank',
+      kiraAiProvider: 'Pengaturan Provider AI Kira',
+      importAndExport: 'Impor & Ekspor Mutasi',
+      workspacesAndMembers: 'Kelola Workspace & Anggota',
+    },
+  },
+  en: {
+    common: {
+      skip: 'Skip',
+      next: 'Continue',
+      save: 'Save',
+      cancel: 'Cancel',
+      retry: 'Try Again',
+      addAction: '+ Add',
+      later: 'Not now',
+      settings: 'Settings',
+      generalTab: 'General',
+      appearanceTab: 'Appearance',
+      loadingData: 'Loading data',
+    },
+    onboarding: {
+      slide1Title: 'All your wallets in one view',
+      slide1Desc: 'Track bank accounts, e-wallets, cash, and credit cards from a single ledger.',
+      slide2Title: 'Instant NFC e-money balance check',
+      slide2Desc: 'Tap Mandiri e-money, Flazz, TapCash, Brizzi, JakCard, or KMT behind your phone.',
+      slide3Title: 'Daily budgets and bill alerts',
+      slide3Desc:
+        'Monitor your daily Safe-to-Spend limit and receive timely reminders before due dates.',
+      slide4Title: 'Offline-first for you and family',
+      slide4Desc: 'Entries save locally at once and sync cleanly to personal or family workspaces.',
+      startNow: 'Start Now',
+      setupTitle: 'Quick setup',
+      setupSubtitle:
+        'Add a nickname for your profile avatar and optionally pick your first wallet.',
+      nicknameLabel: 'Nickname',
+      nicknamePlaceholder: 'Example: Rizqi',
+      firstWalletLabel: 'First wallet (optional)',
+      openingBalanceLabel: 'Opening balance (optional)',
+      skipAndSetupLater: 'Skip and set up later',
+      securityTitle: 'Cloud sync & PIN lock',
+      securitySubtitle:
+        'Sign in for cloud backup or set a 6-digit PIN. You can always do this later.',
+      signInCloud: 'Sign in to Cloud',
+      setupPinNow: 'Set 6-Digit PIN',
+      continueOffline: 'Continue offline locally',
+      reminderTitle: 'Want reminders before bills are due?',
+      reminderSubtitle:
+        'Enable local alerts so recurring payments and budget thresholds stay visible.',
+      reminderItemBills: 'Recurring bills and installments 1 day before due date',
+      reminderItemBudget: 'Warning when a category budget reaches 80%',
+      reminderItemCredit: 'Credit card and PayLater reminders 3 days before due date',
+      allowNotifications: 'Allow notifications',
+      notNow: 'Not now',
+    },
+    home: {
+      recordedBalance: 'Recorded Balance',
+      balanceBreakdown: 'Recorded balance breakdown',
+      dailySafeToSpend: 'Safe to Spend',
+      daysLeft: 'days left',
+      quickLog: 'Log',
+      quickVoice: 'Voice',
+      quickScan: 'Scan',
+      quickKira: 'Ask Kira',
+      recentTransactions: 'Recent Transactions',
+      viewAll: 'View All',
+      reportsShortcut: 'Reports & Score',
+      planningShortcut: 'Goals & Assets',
+    },
+    nfc: {
+      sheetTitle: 'Scan e-money',
+      readyInstruction:
+        'Hold your card behind the phone near the camera and keep steady for 2 seconds',
+      supportedCards:
+        'Supports Mandiri e-money, BCA Flazz, BNI TapCash, BRI Brizzi, JakCard, MegaCash, and KMT.',
+      readingCard: 'Reading card chip...',
+      startScan: 'Start NFC Scan',
+      retryScan: 'Try Again',
+      openNfcSettings: 'Open NFC Settings',
+      nfcDisabledTitle: 'Phone NFC is off',
+      nfcDisabledDesc: 'Turn on NFC in device settings to read e-money card balances.',
+      nfcUnsupportedTitle: 'NFC hardware unavailable',
+      nfcUnsupportedDesc: 'You can still update your e-money card balance manually.',
+      tagLostError: 'Card moved away too quickly. Hold it flat and steady again',
+      unsupportedCardError:
+        'Card not supported yet. Use Mandiri e-money, Flazz, TapCash, Brizzi, JakCard, or KMT',
+      genericReadError:
+        'Could not read card chip. Hold the card steady behind your phone and try again',
+      saveAndSync: 'Save & Sync',
+      addEmoneyCard: 'Add E-Money Card',
+      cardUpToDate: 'Card balance and history are already up to date.',
+    },
+    update: {
+      sheetTitle: 'App Update Available',
+      updateNow: 'Update Now',
+      later: 'Not now',
+      checkUpdates: 'Check for Updates',
+      checking: 'Checking latest release...',
+      upToDate: 'You are already running the latest version.',
+      offlineOrUnavailable: 'Unable to check for updates right now. Try again when online.',
+      downloading: 'Downloading APK update',
+      downloadFailed: 'Update download failed. Check your connection and try again.',
+      currentVersionLabel: 'Installed version',
+    },
+    settingsHub: {
+      title: 'Settings',
+      profileSection: 'Account & Security',
+      preferencesSection: 'Appearance & Language',
+      automationSection: 'Automation & AI',
+      workspaceSection: 'Workspace & Data',
+      appSection: 'App',
+      themeLabel: 'App Theme',
+      themeDark: 'Dark',
+      themeLight: 'Light',
+      themeSystem: 'System',
+      accountAndSync: 'Account & Cloud Sync',
+      pinAndBiometrics: 'PIN Lock & Biometrics',
+      remindersAndTicker: 'Reminders & FX Ticker',
+      languageAndTone: 'Language & Kira Tone',
+      bankNotifRules: 'Bank Notification Rules',
+      kiraAiProvider: 'Kira AI Provider Settings',
+      importAndExport: 'Import & Export Statements',
+      workspacesAndMembers: 'Workspaces & Members',
+    },
+  },
+};
+
+export function getUiCopy(locale: Locale): UiCopyCatalog {
+  return UI_COPY_DICTIONARY[locale];
+}

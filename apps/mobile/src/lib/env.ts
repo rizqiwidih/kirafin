@@ -9,6 +9,8 @@ export const MobileEnvSchema = z.object({
   EXPO_PUBLIC_APP_SCHEME: z.string().min(1).default('kirafin'),
   EXPO_PUBLIC_WEB_BASE_URL: z.string().url().default('https://kirafin.vercel.app'),
   EXPO_PUBLIC_APP_ENV: z.enum(['development', 'preview', 'production']).default('development'),
+  EXPO_PUBLIC_GITHUB_OWNER: z.string().min(1).default('rizqiwidih'),
+  EXPO_PUBLIC_GITHUB_REPO: z.string().min(1).default('kirafin'),
 });
 
 export type MobileEnv = z.infer<typeof MobileEnvSchema>;
@@ -34,5 +36,7 @@ export function getMobileEnv(): MobileEnv {
     EXPO_PUBLIC_APP_SCHEME: process.env.EXPO_PUBLIC_APP_SCHEME,
     EXPO_PUBLIC_WEB_BASE_URL: process.env.EXPO_PUBLIC_WEB_BASE_URL,
     EXPO_PUBLIC_APP_ENV: process.env.EXPO_PUBLIC_APP_ENV,
+    EXPO_PUBLIC_GITHUB_OWNER: process.env.EXPO_PUBLIC_GITHUB_OWNER,
+    EXPO_PUBLIC_GITHUB_REPO: process.env.EXPO_PUBLIC_GITHUB_REPO,
   });
 }

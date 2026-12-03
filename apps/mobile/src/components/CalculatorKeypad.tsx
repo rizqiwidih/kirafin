@@ -2,11 +2,13 @@ import { evaluateCalculatorExpression, formatMoney } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_GAP_MIN_PX, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../hooks/useAppTheme';
+import { triggerHaptic } from '../utils/haptics';
 
 interface CalculatorKeypadProps {
   readonly expression: string;
   readonly currencyCode: string;
   readonly onChangeExpression: (next: string) => void;
+  readonly surfaceVariant?: 'theme' | 'sheet';
 }
 
 const KEY_ROWS: readonly (readonly string[])[] = [
@@ -20,8 +22,18 @@ export function CalculatorKeypad({
   expression,
   currencyCode,
   onChangeExpression,
+  surfaceVariant = 'theme',
 }: CalculatorKeypadProps) {
   const { tokens } = useAppTheme();
+  const isSheet = surfaceVariant === 'sheet';
+
+  const cardBg = isSheet ? tokens.sheetSurface : tokens.surfaceElevated;
+  const keyBg = isSheet ? tokens.sheetBg : tokens.surfaceElevated;
+  const opBg = isSheet ? tokens.sheetSurface : tokens.surface;
+  const borderCol = isSheet ? tokens.sheetBorder : tokens.borderControl;
+  const textCol = isSheet ? tokens.sheetTextPrimary : tokens.textPrimary;
+  const mutedCol = isSheet ? tokens.sheetTextSecondary : tokens.textSecondary;
+  const opTextCol = isSheet ? tokens.sheetAccentText : tokens.accentText;
 
   let evaluatedValue = 0;
   let hasParseError = false;
@@ -32,6 +44,7 @@ export function CalculatorKeypad({
   }
 
   function handleKeyPress(key: string) {
+    void triggerHaptic('light');
     if (key === '⌫') {
       onChangeExpression(expression.slice(0, -1));
       return;
@@ -64,46 +77,46 @@ export function CalculatorKeypad({
         style={[
           styles.displayBox,
           {
-            backgroundColor: tokens.surfaceElevated,
-            borderColor: hasParseError ? tokens.expense : tokens.borderControl,
+            backgroundColor: cardBg,
+            borderColor: hasParseError ? tokens.expense : borderCol,
             borderRadius: radii.md,
             padding: spacing.md,
           },
         ]}
       >
-        <Text style={[styles.expressionText, { color: tokens.textSecondary }]} numberOfLines={1}>
+        <Text style={[styles.expressionText, { color: mutedCol }]} numberOfLines={1}>
           {expression || '0'}
         </Text>
         <View style={styles.previewRow}>
-          <Text style={[styles.evaluatedText, { color: tokens.textPrimary }]}>
+          <Text style={[styles.evaluatedText, { color: textCol }]}>
             {formatMoney(Math.max(0, evaluatedValue), currencyCode)}
           </Text>
           <View style={styles.utilityActions}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Clear expression"
+              accessibilityLabel="Hapus hitungan"
               onPress={() => handleKeyPress('C')}
               style={[
                 styles.utilityButton,
                 {
-                  backgroundColor: tokens.surface,
-                  borderColor: tokens.borderControl,
-                  borderRadius: radii.sm,
+                  backgroundColor: keyBg,
+                  borderColor: borderCol,
+                  borderRadius: radii.full,
                 },
               ]}
             >
-              <Text style={[styles.utilityLabel, { color: tokens.textPrimary }]}>C</Text>
+              <Text style={[styles.utilityLabel, { color: textCol }]}>C</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Evaluate expression"
+              accessibilityLabel="Hitung hasil"
               onPress={() => handleKeyPress('=')}
               style={[
                 styles.utilityButton,
                 {
                   backgroundColor: tokens.accent,
                   borderColor: tokens.accent,
-                  borderRadius: radii.sm,
+                  borderRadius: radii.full,
                 },
               ]}
             >
@@ -122,24 +135,19 @@ export function CalculatorKeypad({
                 <Pressable
                   key={key}
                   accessibilityRole="button"
-                  accessibilityLabel={`Key ${key}`}
+                  accessibilityLabel={`Tombol ${key}`}
                   onPress={() => handleKeyPress(key)}
                   style={({ pressed }) => [
                     styles.keyButton,
                     {
-                      backgroundColor: isOperator ? tokens.surface : tokens.surfaceElevated,
-                      borderColor: tokens.borderControl,
+                      backgroundColor: isOperator ? opBg : keyBg,
+                      borderColor: borderCol,
                       borderRadius: radii.sm,
                       opacity: pressed ? 0.75 : 1,
                     },
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.keyText,
-                      { color: isOperator ? tokens.accentText : tokens.textPrimary },
-                    ]}
-                  >
+                  <Text style={[styles.keyText, { color: isOperator ? opTextCol : textCol }]}>
                     {key}
                   </Text>
                 </Pressable>
@@ -161,6 +169,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   expressionText: {
+    fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 13,
     fontVariant: ['tabular-nums'],
   },
@@ -171,6 +180,7 @@ const styles = StyleSheet.create({
     gap: TOUCH_TARGET_GAP_MIN_PX,
   },
   evaluatedText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 28,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
@@ -186,9 +196,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
   },
   utilityLabel: {
+    fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 16,
     fontWeight: '700',
   },
@@ -201,12 +212,13 @@ const styles = StyleSheet.create({
   },
   keyButton: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 46,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   keyText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 18,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],

@@ -14,7 +14,8 @@ import {
   setBiometricPreference,
   verifyStoredPin,
 } from '../../src/services/pinSecurity';
-import { useLockStore, usePrivacyStore } from '../../src/stores';
+import { useLockStore, usePreferencesStore, usePrivacyStore } from '../../src/stores';
+import { triggerHaptic } from '../../src/utils/haptics';
 
 const PIN_DOT_KEYS = ['dot-0', 'dot-1', 'dot-2', 'dot-3', 'dot-4', 'dot-5'] as const;
 
@@ -61,21 +62,26 @@ export default function PinLockScreen() {
     : 0;
   const isSetupMode = !hasConfiguredPin;
 
+  const hasCompletedOnboarding = usePreferencesStore((s) => s.hasCompletedOnboarding);
+  const nextRoute = hasCompletedOnboarding ? '/(tabs)' : '/onboarding/security';
+
   async function handleBiometricUnlock() {
     if (!hasConfiguredPin || !biometricsEnabled || cooldownSeconds > 0 || requiresFullReauth) {
       return;
     }
-    const passed = await authenticateBiometric('Unlock Kirafin');
+    const passed = await authenticateBiometric('Buka kunci Kirafin');
     if (passed) {
+      void triggerHaptic('success');
       hideBalance();
       unlock();
-      router.replace('/(tabs)');
+      router.replace(nextRoute);
     }
   }
 
   async function handleCompletePin(completedPin: string) {
     if (isSetupMode) {
       if (!setupFirstPin) {
+        void triggerHaptic('light');
         setSetupFirstPin(completedPin);
         setPinEntry('');
         setErrorMsg(null);
@@ -83,9 +89,10 @@ export default function PinLockScreen() {
       }
 
       if (setupFirstPin !== completedPin) {
+        void triggerHaptic('error');
         setSetupFirstPin(null);
         setPinEntry('');
-        setErrorMsg('PIN entries did not match. Enter a new 6-digit PIN.');
+        setErrorMsg('PIN tidak cocok. Masukkan PIN 6-digit baru.');
         return;
       }
 
@@ -94,10 +101,11 @@ export default function PinLockScreen() {
         await setBiometricPreference(true);
         setBiometricsEnabled(true);
       }
+      void triggerHaptic('success');
       setPinConfigured(true);
       hideBalance();
       unlock();
-      router.replace('/(tabs)');
+      router.replace(nextRoute);
       return;
     }
 
@@ -107,15 +115,17 @@ export default function PinLockScreen() {
 
     const valid = await verifyStoredPin(completedPin);
     if (valid) {
+      void triggerHaptic('success');
       hideBalance();
       unlock();
-      router.replace('/(tabs)');
+      router.replace(nextRoute);
       return;
     }
 
+    void triggerHaptic('error');
     recordFailedAttempt();
     setPinEntry('');
-    setErrorMsg('Incorrect PIN. Check your digits and try again.');
+    setErrorMsg('PIN salah. Periksa kembali lalu coba lagi.');
   }
 
   async function handleResetPin() {
@@ -129,6 +139,7 @@ export default function PinLockScreen() {
   }
 
   function handlePadPress(key: string) {
+    void triggerHaptic('light');
     if (key === 'BIO') {
       void handleBiometricUnlock();
       return;

@@ -1,16 +1,21 @@
+import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import {
   buildEmoneySyncPreview,
+  classifyNfcError,
   DEFAULT_BALANCE_MASK,
   type DecodedEmoneyScanResult,
   decodeIndonesianEmoneyScan,
+  type EmoneyNfcErrorCode,
   type EmoneySyncPreview,
   formatMoney,
   getEmoneyIssuerLabel,
+  getUiCopy,
 } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { AlertCircle, CheckCircle2, CreditCard, RotateCw, Settings } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   cancelEmoneyScan,
   isNativeNfcModuleLinked,
@@ -19,6 +24,8 @@ import {
   openNfcSettings,
   scanSingleEmoneyCard,
 } from '../../modules/kirafin-nfc-emoney/src';
+import { NfcTapIllustration } from '../../src/components/KirafinIllustrations';
+import { WhiteBottomSheet } from '../../src/components/WhiteBottomSheet';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import {
@@ -26,7 +33,8 @@ import {
   useTransactionsQuery,
   useWalletsQuery,
 } from '../../src/hooks/useLedgerData';
-import { usePrivacyStore, useSessionStore } from '../../src/stores';
+import { usePreferencesStore, usePrivacyStore, useSessionStore } from '../../src/stores';
+import { triggerHaptic } from '../../src/utils/haptics';
 
 export default function ScanEmoneyScreen() {
   const { tokens } = useAppTheme();
@@ -36,7 +44,9 @@ export default function ScanEmoneyScreen() {
   const activeRole = useSessionStore((s) => s.activeRole);
   const userId = useSessionStore((s) => s.user.id);
   const isBalanceVisible = usePrivacyStore((s) => s.isBalanceVisible);
+  const locale = usePreferencesStore((s) => s.resolvedLocale);
   const invalidate = useInvalidateWorkspace();
+  const copy = getUiCopy(locale);
 
   const walletsQuery = useWalletsQuery(activeWorkspaceId);
   const txQuery = useTransactionsQuery(activeWorkspaceId);
@@ -51,6 +61,7 @@ export default function ScanEmoneyScreen() {
   const [syncPreview, setSyncPreview] = useState<EmoneySyncPreview | null>(null);
   const [matchedWalletId, setMatchedWalletId] = useState<string | null>(paramWalletId ?? null);
   const [manualBalanceText, setManualBalanceText] = useState('');
+  const [errorCode, setErrorCode] = useState<EmoneyNfcErrorCode | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const canManage = activeRole === 'admin' || activeRole === 'co_admin';
@@ -73,14 +84,39 @@ export default function ScanEmoneyScreen() {
     };
   }, []);
 
+  function closeSheet() {
+    void cancelEmoneyScan();
+    router.back();
+  }
+
+  function mapErrorCopy(code: EmoneyNfcErrorCode): string {
+    switch (code) {
+      case 'ERR_NFC_DISABLED':
+        return copy.nfc.nfcDisabledDesc;
+      case 'ERR_NFC_UNSUPPORTED':
+        return copy.nfc.nfcUnsupportedDesc;
+      case 'ERR_TAG_LOST':
+        return copy.nfc.tagLostError;
+      case 'ERR_UNSUPPORTED_CARD':
+        return copy.nfc.unsupportedCardError;
+      default:
+        return copy.nfc.genericReadError;
+    }
+  }
+
   async function handleStartScan() {
+    void triggerHaptic('light');
+    setErrorCode(null);
     setStatusMessage(null);
     setDecodedScan(null);
     setSyncPreview(null);
+
     const enabled = await isNfcEnabled();
     setNfcEnabled(enabled);
     if (!enabled) {
-      setStatusMessage('Turn on Android NFC first, then tap Start NFC Scan.');
+      setErrorCode('ERR_NFC_DISABLED');
+      setStatusMessage(copy.nfc.nfcDisabledDesc);
+      void triggerHaptic('warning');
       return;
     }
 
@@ -108,12 +144,12 @@ export default function ScanEmoneyScreen() {
         existingDedupeHashes: dedupeSet,
       });
       setSyncPreview(preview);
+      void triggerHaptic('success');
     } catch (err) {
-      setStatusMessage(
-        err instanceof Error
-          ? err.message
-          : 'Could not read card. Hold it flat near the back camera NFC sensor.',
-      );
+      const code = classifyNfcError(err);
+      setErrorCode(code);
+      setStatusMessage(mapErrorCopy(code));
+      void triggerHaptic('error');
     } finally {
       setIsScanning(false);
     }
@@ -121,11 +157,12 @@ export default function ScanEmoneyScreen() {
 
   async function handleSaveAndSync() {
     if (!activeWorkspaceId || !decodedScan || !syncPreview || !canRecord) return;
+    void triggerHaptic('medium');
     const nowIso = decodedScan.scannedAtIso;
 
     if (!matchedWalletId) {
       if (!canManage) {
-        setStatusMessage('Only workspace Admins or Co-Admins can register new e-money cards.');
+        setStatusMessage('Hanya Admin atau Co-Admin yang dapat mendaftarkan kartu e-money baru.');
         return;
       }
       mobileRepository.createWallet({
@@ -142,7 +179,7 @@ export default function ScanEmoneyScreen() {
         lastNfcSyncedAt: nowIso,
       });
       await invalidate(activeWorkspaceId);
-      router.back();
+      closeSheet();
       return;
     }
 
@@ -174,16 +211,17 @@ export default function ScanEmoneyScreen() {
     }
 
     await invalidate(activeWorkspaceId);
-    router.back();
+    closeSheet();
   }
 
   async function handleManualFallbackSave() {
     if (!activeWorkspaceId || !paramWallet || !canManage) return;
     const targetMinor = Number.parseInt(manualBalanceText.replace(/[^0-9-]/g, ''), 10);
     if (Number.isNaN(targetMinor) || targetMinor < 0) {
-      setStatusMessage('Enter a valid non-negative rupiah amount.');
+      setStatusMessage('Masukkan nominal saldo Rupiah yang valid.');
       return;
     }
+    void triggerHaptic('success');
     mobileRepository.reconcileWalletBalanceWithOutbox({
       workspaceId: activeWorkspaceId,
       walletId: paramWallet.id,
@@ -191,90 +229,84 @@ export default function ScanEmoneyScreen() {
       createdBy: userId,
     });
     await invalidate(activeWorkspaceId);
-    router.back();
+    closeSheet();
   }
 
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: tokens.bg }]}
-      contentContainerStyle={styles.content}
+    <WhiteBottomSheet
+      visible
+      onClose={closeSheet}
+      title={copy.nfc.sheetTitle}
+      subtitle={copy.nfc.supportedCards}
+      snapPoints={['72%', '92%']}
     >
       <View
         style={[
-          styles.illustrationBox,
-          {
-            backgroundColor: tokens.surface,
-            borderColor: tokens.borderSubtle,
-            borderRadius: radii.lg,
-          },
+          styles.guideCard,
+          { backgroundColor: tokens.sheetSurface, borderRadius: radii.md, padding: spacing.md },
         ]}
       >
-        <View style={[styles.phoneOutline, { borderColor: tokens.borderControl }]}>
-          <View style={[styles.cameraBump, { backgroundColor: tokens.borderControl }]} />
-          <View style={[styles.emoneyCardGraphic, { backgroundColor: tokens.accent }]}>
-            <Text style={[styles.graphicTitle, { color: tokens.onAccent }]}>e-money</Text>
-            <Text style={[styles.graphicSub, { color: tokens.onAccent }]}>NFC Chip</Text>
+        <NfcTapIllustration active={isScanning} />
+        <Text style={[styles.guideText, { color: tokens.sheetTextPrimary }]}>
+          {isScanning ? copy.nfc.readingCard : copy.nfc.readyInstruction}
+        </Text>
+        {isScanning ? (
+          <View style={styles.loadingRow}>
+            <ActivityIndicator color={tokens.sheetAccentText} />
+            <Text style={[styles.loadingCaption, { color: tokens.sheetTextSecondary }]}>
+              {copy.nfc.readingCard}
+            </Text>
           </View>
-        </View>
-        <Text style={[styles.heroTitle, { color: tokens.textPrimary }]}>Hold Your Card</Text>
-        <Text style={[styles.heroDesc, { color: tokens.textSecondary }]}>
-          Place the card behind your phone near the camera sensor and keep it steady until the read
-          completes.
-        </Text>
-        <Text style={[styles.supportedText, { color: tokens.textMuted }]}>
-          Supported: Mandiri e-money, BCA Flazz, BNI TapCash, BRI BRIZZI, JakCard, MegaCash, and KMT
-          Commuter.
-        </Text>
+        ) : null}
       </View>
 
       {statusMessage ? (
         <View
           style={[
-            styles.noticeBox,
+            styles.alertBox,
             {
-              backgroundColor: tokens.surfaceElevated,
-              borderColor: tokens.warning,
+              backgroundColor: '#FEF2F2',
+              borderColor: '#FCA5A5',
               borderRadius: radii.md,
             },
           ]}
         >
-          <Text style={[styles.helper, { color: tokens.textPrimary }]}>{statusMessage}</Text>
+          <AlertCircle size={18} color="#B91C1C" strokeWidth={2} />
+          <View style={styles.alertCopy}>
+            <Text style={[styles.alertText, { color: '#991B1B' }]}>{statusMessage}</Text>
+          </View>
         </View>
       ) : null}
 
       {!nfcLinked || nfcSupported === false ? (
         <View
           style={[
-            styles.card,
-            {
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderSubtle,
-              borderRadius: radii.md,
-            },
+            styles.groupCard,
+            { backgroundColor: tokens.sheetSurface, borderRadius: radii.md, padding: spacing.md },
           ]}
         >
-          <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-            NFC Reader Unavailable on This Build/Device
+          <Text style={[styles.cardTitle, { color: tokens.sheetTextPrimary }]}>
+            {copy.nfc.nfcUnsupportedTitle}
           </Text>
-          <Text style={[styles.helper, { color: tokens.textSecondary }]}>
+          <Text style={[styles.cardBody, { color: tokens.sheetTextSecondary }]}>
             {!nfcLinked
-              ? 'Native Android NFC scanning runs in the compiled APK build.'
-              : 'This device does not report NFC hardware support.'}
+              ? 'Pemindaian NFC aktif pada build APK Android resmi.'
+              : copy.nfc.nfcUnsupportedDesc}
           </Text>
           {paramWallet && canManage ? (
             <>
-              <TextInput
+              <BottomSheetTextInput
                 value={manualBalanceText}
                 onChangeText={setManualBalanceText}
                 keyboardType="numeric"
-                placeholder="Manual latest card balance (IDR)"
-                placeholderTextColor={tokens.textMuted}
+                placeholder="Saldo kartu terbaru (IDR)"
+                placeholderTextColor="#787E78"
                 style={[
-                  styles.input,
+                  styles.sheetInput,
                   {
-                    backgroundColor: tokens.bg,
-                    borderColor: tokens.borderControl,
-                    color: tokens.textPrimary,
+                    backgroundColor: tokens.sheetBg,
+                    borderColor: tokens.sheetBorder,
+                    color: tokens.sheetTextPrimary,
                     borderRadius: radii.sm,
                   },
                 ]}
@@ -284,113 +316,150 @@ export default function ScanEmoneyScreen() {
                 onPress={() => void handleManualFallbackSave()}
                 style={[
                   styles.primaryBtn,
-                  { backgroundColor: tokens.accent, borderRadius: radii.sm },
+                  { backgroundColor: tokens.accent, borderRadius: radii.full },
                 ]}
               >
-                <Text style={[styles.btnText, { color: tokens.onAccent }]}>
-                  Update Balance Manually
+                <Text style={[styles.primaryBtnText, { color: tokens.onAccent }]}>
+                  {copy.common.save}
                 </Text>
               </Pressable>
             </>
           ) : null}
         </View>
-      ) : nfcEnabled === false ? (
+      ) : nfcEnabled === false || errorCode === 'ERR_NFC_DISABLED' ? (
         <View
           style={[
-            styles.card,
-            {
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderSubtle,
-              borderRadius: radii.md,
-            },
+            styles.groupCard,
+            { backgroundColor: tokens.sheetSurface, borderRadius: radii.md, padding: spacing.md },
           ]}
         >
-          <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-            Android NFC is Off
+          <Text style={[styles.cardTitle, { color: tokens.sheetTextPrimary }]}>
+            {copy.nfc.nfcDisabledTitle}
           </Text>
-          <Text style={[styles.helper, { color: tokens.textSecondary }]}>
-            Enable NFC in Android settings to scan card balances and readable chip history.
+          <Text style={[styles.cardBody, { color: tokens.sheetTextSecondary }]}>
+            {copy.nfc.nfcDisabledDesc}
           </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void openNfcSettings()}
-            style={[styles.primaryBtn, { backgroundColor: tokens.accent, borderRadius: radii.sm }]}
-          >
-            <Text style={[styles.btnText, { color: tokens.onAccent }]}>Open NFC Settings</Text>
-          </Pressable>
+          <View style={styles.buttonRow}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void openNfcSettings()}
+              style={[
+                styles.primaryBtn,
+                { backgroundColor: tokens.accent, borderRadius: radii.full, flex: 1 },
+              ]}
+            >
+              <Settings size={16} color={tokens.onAccent} strokeWidth={2} />
+              <Text style={[styles.primaryBtnText, { color: tokens.onAccent }]}>
+                {copy.nfc.openNfcSettings}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void handleStartScan()}
+              style={[
+                styles.secondaryBtn,
+                {
+                  backgroundColor: tokens.sheetBg,
+                  borderColor: tokens.sheetBorder,
+                  borderRadius: radii.full,
+                },
+              ]}
+            >
+              <RotateCw size={15} color={tokens.sheetTextPrimary} strokeWidth={2} />
+              <Text style={[styles.secondaryBtnText, { color: tokens.sheetTextPrimary }]}>
+                {copy.nfc.retryScan}
+              </Text>
+            </Pressable>
+          </View>
         </View>
-      ) : (
+      ) : !decodedScan ? (
         <Pressable
           accessibilityRole="button"
           disabled={isScanning}
           onPress={() => void handleStartScan()}
-          style={[
+          style={({ pressed }) => [
             styles.primaryBtn,
             {
-              backgroundColor: isScanning ? tokens.surfaceElevated : tokens.accent,
+              backgroundColor: isScanning ? tokens.sheetSurface : tokens.accent,
               borderRadius: radii.full,
+              opacity: pressed ? 0.88 : 1,
             },
           ]}
         >
+          <CreditCard
+            size={18}
+            color={isScanning ? tokens.sheetTextPrimary : tokens.onAccent}
+            strokeWidth={2}
+          />
           <Text
-            style={[styles.btnText, { color: isScanning ? tokens.textPrimary : tokens.onAccent }]}
+            style={[
+              styles.primaryBtnText,
+              { color: isScanning ? tokens.sheetTextPrimary : tokens.onAccent },
+            ]}
           >
-            {isScanning ? 'Waiting for Card...' : 'Start NFC Scan'}
+            {isScanning
+              ? copy.nfc.readingCard
+              : errorCode
+                ? copy.nfc.retryScan
+                : copy.nfc.startScan}
           </Text>
         </Pressable>
-      )}
+      ) : null}
 
       {decodedScan && syncPreview ? (
         <View
           style={[
-            styles.card,
+            styles.resultCard,
             {
-              backgroundColor: tokens.surface,
-              borderColor: tokens.accent,
+              backgroundColor: tokens.sheetSurface,
+              borderColor: tokens.sheetBorder,
               borderRadius: radii.md,
+              padding: spacing.md,
             },
           ]}
         >
-          <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-            Scan Result Preview
-          </Text>
-          <Text style={[styles.helper, { color: tokens.textSecondary }]}>
-            {getEmoneyIssuerLabel(decodedScan.issuer)}
-            {decodedScan.cardLast4 ? ` · ••${decodedScan.cardLast4}` : ''}
-          </Text>
-          <Text style={[styles.previewBalance, { color: tokens.textPrimary }]}>
-            {isBalanceVisible ? formatMoney(decodedScan.balanceMinor, 'IDR') : DEFAULT_BALANCE_MASK}
-          </Text>
+          <View style={styles.resultHeader}>
+            <View>
+              <Text style={[styles.issuerLabel, { color: tokens.sheetTextSecondary }]}>
+                {getEmoneyIssuerLabel(decodedScan.issuer)}
+                {decodedScan.cardLast4 ? ` · ••${decodedScan.cardLast4}` : ''}
+              </Text>
+              <Text style={[styles.resultBalance, { color: tokens.sheetTextPrimary }]}>
+                {isBalanceVisible
+                  ? formatMoney(decodedScan.balanceMinor, 'IDR')
+                  : DEFAULT_BALANCE_MASK}
+              </Text>
+            </View>
+            <CheckCircle2 size={24} color="#16A34A" strokeWidth={2.2} />
+          </View>
 
           {!matchedWalletId ? (
-            <Text style={[styles.helper, { color: tokens.textSecondary }]}>
+            <Text style={[styles.cardBody, { color: tokens.sheetTextSecondary }]}>
               {canManage
-                ? 'Unregistered card detected. Tap below to add it to your E-Money Cards stack.'
-                : 'This card is not assigned to you. Only Admins or Co-Admins can add new cards.'}
+                ? 'Kartu baru terdeteksi. Ketuk tombol di bawah untuk menyimpan ke daftar e-money.'
+                : 'Kartu ini belum terdaftar pada akun Anda.'}
             </Text>
           ) : syncPreview.transactionsToRecord.length === 0 ? (
-            <Text style={[styles.helper, { color: tokens.income }]}>
-              Card balance and history are already up to date.
-            </Text>
+            <Text style={[styles.cardBody, { color: '#15803D' }]}>{copy.nfc.cardUpToDate}</Text>
           ) : (
             <View style={{ gap: 6 }}>
-              <Text style={[styles.helper, { color: tokens.textSecondary }]}>
+              <Text style={[styles.cardBody, { color: tokens.sheetTextSecondary }]}>
                 {syncPreview.usedBalanceDeltaFallback
-                  ? 'Chip locked history reads. Recording automatic balance difference:'
-                  : `New chip history entries (${syncPreview.transactionsToRecord.length}):`}
+                  ? 'Selisih saldo terdeteksi:'
+                  : `Riwayat transaksi baru (${syncPreview.transactionsToRecord.length}):`}
               </Text>
               {syncPreview.transactionsToRecord.map((row) => (
                 <View
                   key={row.dedupeHash}
-                  style={[styles.previewRow, { borderTopColor: tokens.borderSubtle }]}
+                  style={[styles.previewRow, { borderTopColor: tokens.sheetBorder }]}
                 >
-                  <Text style={[styles.rowLabel, { color: tokens.textPrimary }]}>
+                  <Text style={[styles.rowLabel, { color: tokens.sheetTextPrimary }]}>
                     {row.merchantName}
                   </Text>
                   <Text
                     style={[
                       styles.rowLabel,
-                      { color: row.type === 'income' ? tokens.income : tokens.expense },
+                      { color: row.type === 'income' ? '#15803D' : '#BE123C' },
                     ]}
                   >
                     {isBalanceVisible
@@ -402,90 +471,168 @@ export default function ScanEmoneyScreen() {
             </View>
           )}
 
-          {canRecord && (matchedWalletId || canManage) ? (
+          <View style={styles.actionsStack}>
+            {canRecord && (matchedWalletId || canManage) ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void handleSaveAndSync()}
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  {
+                    backgroundColor: tokens.accent,
+                    borderRadius: radii.full,
+                    opacity: pressed ? 0.9 : 1,
+                  },
+                ]}
+              >
+                <Text style={[styles.primaryBtnText, { color: tokens.onAccent }]}>
+                  {matchedWalletId ? copy.nfc.saveAndSync : copy.nfc.addEmoneyCard}
+                </Text>
+              </Pressable>
+            ) : null}
             <Pressable
               accessibilityRole="button"
-              onPress={() => void handleSaveAndSync()}
+              onPress={() => void handleStartScan()}
               style={[
-                styles.primaryBtn,
-                { backgroundColor: tokens.accent, borderRadius: radii.sm },
+                styles.secondaryBtn,
+                {
+                  backgroundColor: tokens.sheetBg,
+                  borderColor: tokens.sheetBorder,
+                  borderRadius: radii.full,
+                },
               ]}
             >
-              <Text style={[styles.btnText, { color: tokens.onAccent }]}>
-                {matchedWalletId ? 'Save & Sync' : 'Add E-Money Card'}
+              <RotateCw size={15} color={tokens.sheetTextPrimary} strokeWidth={2} />
+              <Text style={[styles.secondaryBtnText, { color: tokens.sheetTextPrimary }]}>
+                {copy.nfc.retryScan}
               </Text>
             </Pressable>
-          ) : null}
+          </View>
         </View>
       ) : null}
-    </ScrollView>
+    </WhiteBottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { padding: spacing.md, gap: spacing.md, paddingBottom: 48 },
-  illustrationBox: {
+  guideCard: {
+    alignItems: 'center',
+    gap: 10,
+  },
+  guideText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  loadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  loadingCaption: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 12,
+  },
+  alertBox: {
     borderWidth: 1,
-    padding: spacing.lg,
+    padding: 12,
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: 10,
   },
-  phoneOutline: {
-    width: 120,
-    height: 158,
-    borderWidth: 2,
-    borderRadius: 18,
-    padding: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative',
-    marginBottom: 4,
+  alertCopy: { flex: 1 },
+  alertText: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 13,
+    lineHeight: 19,
   },
-  cameraBump: {
-    width: 28,
-    height: 10,
-    borderRadius: 5,
-    position: 'absolute',
-    top: 10,
-    alignSelf: 'center',
+  groupCard: {
+    gap: 10,
   },
-  emoneyCardGraphic: {
-    width: 118,
-    height: 74,
-    borderRadius: 10,
-    padding: 10,
-    justifyContent: 'space-between',
-    marginLeft: 32,
+  cardTitle: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 15,
+    fontWeight: '700',
   },
-  graphicTitle: { fontSize: 13, fontWeight: '700' },
-  graphicSub: { fontSize: 10, fontWeight: '600' },
-  heroTitle: { fontSize: 20, fontWeight: '700' },
-  heroDesc: { fontSize: 13, textAlign: 'center' },
-  supportedText: { fontSize: 12, textAlign: 'center' },
-  noticeBox: { borderWidth: 1, padding: spacing.md },
-  card: { borderWidth: 1, padding: spacing.md, gap: spacing.sm },
-  sectionTitle: { fontSize: 15, fontWeight: '700' },
-  helper: { fontSize: 12 },
-  input: {
+  cardBody: {
+    fontFamily: 'PlusJakartaSans_400Regular',
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  sheetInput: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
+    fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 15,
   },
+  buttonRow: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+  },
   primaryBtn: {
-    minHeight: TOUCH_TARGET_MIN_PX,
+    minHeight: TOUCH_TARGET_MIN_PX + 4,
+    flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 18,
+  },
+  primaryBtnText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  secondaryBtn: {
+    minHeight: TOUCH_TARGET_MIN_PX,
+    borderWidth: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
     paddingHorizontal: 16,
   },
-  btnText: { fontSize: 14, fontWeight: '700' },
-  previewBalance: { fontSize: 26, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  secondaryBtnText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  resultCard: {
+    borderWidth: 1,
+    gap: 12,
+  },
+  resultHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  issuerLabel: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 13,
+  },
+  resultBalance: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 28,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    marginTop: 2,
+  },
   previewRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingTop: 8,
     borderTopWidth: 1,
   },
-  rowLabel: { fontSize: 13, fontWeight: '600' },
+  rowLabel: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  actionsStack: {
+    gap: 8,
+    marginTop: 4,
+  },
 });

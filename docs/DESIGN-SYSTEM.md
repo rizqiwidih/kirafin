@@ -14,12 +14,12 @@ Kirafin follows a clean, thumb-friendly personal finance visual direction inspir
 
 ### Written Rationale for Every Major Decision
 
-- **Palette:** Deep charcoal (`#0F1215`) in Dark Mode avoids OLED pure-black harshness during nighttime budget checks, while warm off-white (`#F7F8FA`) in Light Mode reduces glare. Emerald (`#10B981` dark / `#047857` light) carries positive wealth momentum, coral-rose (`#FB7185` / `#BE123C`) flags outflows and overruns, and amber (`#FBBF24` / `#92400E`) marks approaching limits.
-- **Typography:** **Plus Jakarta Sans** gives Indonesian and English labels warm geometric legibility without falling into generic Inter/Geist defaults. All monetary figures apply `tabular-nums` so columns of Rupiah and foreign currency align vertically down to the last digit.
-- **Iconography:** **Phosphor Icons** (`regular` weight for inactive states, `fill` weight for active tabs and indicators) replaces generic thin-stroke icons and strictly excludes AI clichés (no sparkles, magic wands, orbs, or robots for Kira; use a clean chat/ledger glyph).
+- **Palette:** Dark Charcoal (`#0E110E`) in Dark Mode establishes a clean, high-contrast Neobank canvas, paired with crisp white (`#FFFFFF`) interactive Bottom Sheets (`#F4F4F5` grouped surfaces, `#D4D4D8` drag handle) on mobile. Light Mode (`#F6F7F5` canvas, `#FFFFFF` surface) remains first-class and mathematically passes WCAG AA across all controls. Acid Lime (`#C8F71F` with `#111111` foreground) marks primary CTA actions, Olive Lime (`#7A9A1E` with `#111111` initials) accents the header profile avatar, `#4ADE80` / `#15803D` carries income, `#FB7185` / `#BE123C` marks outflows, and `#FBBF24` / `#92400E` flags budget warnings.
+- **Typography:** **Plus Jakarta Sans** (`400`, `500`, `600`, `700`, loaded via `expo-font`) gives Indonesian and English labels warm geometric legibility. Hero balances apply **Nested Currency Typography** (`Rp` prefix and bold main integer digits paired with smaller muted `.xxx` trailing digits) and mandatory `tabular-nums` alignment.
+- **Iconography & Illustrations:** **Lucide** (`lucide-react-native`, `1.75px` geometric stroke) harmonizes with Plus Jakarta Sans while strictly excluding AI cliché glyphs (no sparkles, magic wands, orbs, or robots for Kira), paired with custom `react-native-svg` vector diagrams for onboarding and NFC card placement.
 - **Spacing & Tap Targets:** 4px base grid with 16px screen margins on mobile and 24px gutters on desktop; every interactive control enforces a minimum 44x44px hit target with at least 8px spacing between adjacent buttons.
-- **Elevation & Radius:** Flat bordered surfaces handle 90% of cards; drop shadows apply only to the central Quick-Add FAB and floating modal sheets so elevation communicates interactivity. Radii distinguish component roles (`8px` inputs/chips, `14px` cards, `20px` bottom sheets, `999px` circular FAB only).
-- **Glassmorphism & Glow Caps:** Zero decorative glows anywhere. Optional subtle backdrop blur is capped to at most 1 element (the Quick-Add bottom sheet scrim overlay).
+- **Elevation & Radius:** Flat bordered surfaces handle most cards; drop shadows apply selectively to the central Quick-Add FAB and floating bottom sheets. Radii distinguish component roles (`10px` inputs, `16px` grouped containers, `20px` ISO `1.586:1` wallet cards, `28px` top radius on bottom sheets, `9999px` pill CTAs, header `+ Tambah`, close `×`, and segmented `Umum`/`Tampilan` tabs).
+- **Glassmorphism & Glow Caps:** Zero decorative glows anywhere. Bottom sheet backdrop uses a simple semi-transparent dark overlay (`rgba(14, 17, 14, 0.72)`).
 
 ---
 
@@ -31,39 +31,43 @@ All contrast pairings below were mathematically computed using the WCAG 2.x lumi
 
 | Token             | Hex       | Usage                                             | Verified Contrast                                                                |
 | ----------------- | --------- | ------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `bg`              | `#0F1215` | App canvas background                             | Base                                                                             |
-| `surface`         | `#171C21` | Primary cards, bottom nav bar                     | Base elevated                                                                    |
-| `surfaceElevated` | `#1F262D` | Modals, bottom sheets, keypad keys                | Base high                                                                        |
-| `textPrimary`     | `#F3F5F7` | Headings, balances, primary values                | `17.19:1` on `bg`, `15.69:1` on `surface`, `13.99:1` on `surfaceElevated` (PASS) |
-| `textSecondary`   | `#9CA7B4` | Dates, wallet names, subtitles                    | `7.69:1` on `bg`, `7.02:1` on `surface`, `6.26:1` on `surfaceElevated` (PASS)    |
-| `textMuted`       | `#8D9AA8` | Helper labels, axis captions                      | `6.55:1` on `bg`, `5.33:1` on `surfaceElevated` (PASS)                           |
-| `accent`          | `#10B981` | Primary CTA fill, active FAB                      | `7.10:1` with `onAccent` (`#071A13`) (PASS)                                      |
-| `accentText`      | `#22D399` | Links, active tab label/icon, focus ring          | `8.86:1` on `surface` (PASS)                                                     |
-| `onAccent`        | `#071A13` | Text/icon directly on `accent` fill               | `7.10:1` on `accent` (PASS)                                                      |
-| `income`          | `#34D399` | Inflow amounts, on-track budget bar               | `8.92:1` on `surface` (PASS)                                                     |
-| `expense`         | `#FB7185` | Outflow amounts, overspent alert, destructive CTA | `6.37:1` on `surface` (PASS)                                                     |
-| `warning`         | `#FBBF24` | 80% budget warning, upcoming bill alert           | `10.27:1` on `surface` (PASS)                                                    |
-| `borderControl`   | `#5E6E80` | Input borders, outlined buttons, checkboxes       | `3.60:1` on `bg`, `3.28:1` on `surface` (PASS 3:1)                               |
-| `borderSubtle`    | `#262F38` | Non-interactive list dividers only                | Structural divider                                                               |
+| `bg`              | `#0E110E` | App canvas background                             | Base                                                                             |
+| `surface`         | `#161A16` | Primary cards, bottom nav bar                     | Base elevated                                                                    |
+| `surfaceElevated` | `#1D221D` | Secondary panels, keypad keys                     | Base high                                                                        |
+| `textPrimary`     | `#FFFFFF` | Headings, balances, primary values                | `18.87:1` on `bg`, `17.34:1` on `surface`, `15.72:1` on `surfaceElevated` (PASS) |
+| `textSecondary`   | `#9CA19C` | Dates, wallet names, subtitles                    | `7.38:1` on `bg`, `6.78:1` on `surface`, `6.15:1` on `surfaceElevated` (PASS)    |
+| `textMuted`       | `#8E928E` | Helper labels, trailing `.xxx` currency tail      | `6.15:1` on `bg`, `5.12:1` on `surfaceElevated` (PASS)                           |
+| `accent`          | `#C8F71F` | Primary CTA fill, active FAB, progress fill       | `15.09:1` with `onAccent` (`#111111`) (PASS)                                     |
+| `accentText`      | `#C8F71F` | Links, active tab label/icon                      | `15.50:1` on `surface` (PASS)                                                    |
+| `onAccent`        | `#111111` | Text/icon directly on `accent` fill               | `15.09:1` on `accent` (PASS)                                                     |
+| `avatarBg`        | `#7A9A1E` | Profile initials avatar fill in header            | `5.82:1` with `avatarText` (`#111111`) (PASS)                                    |
+| `sheetBg`         | `#FFFFFF` | Interactive bottom sheet surface (`@gorhom`)      | `18.87:1` with `sheetTextPrimary` (`#111111`) (PASS)                             |
+| `sheetSurface`    | `#F4F4F5` | Grouped option cards inside bottom sheets         | `17.24:1` with `sheetTextPrimary` (`#111111`) (PASS)                             |
+| `sheetHandle`     | `#D4D4D8` | Centered bottom sheet drag handle                 | Decorative handle                                                                |
+| `income`          | `#4ADE80` | Inflow amounts, on-track status                   | `10.10:1` on `surface` (PASS)                                                    |
+| `expense`         | `#FB7185` | Outflow amounts, overspent alert, destructive CTA | `6.54:1` on `surface` (PASS)                                                     |
+| `warning`         | `#FBBF24` | 80% budget warning, upcoming bill alert           | `10.54:1` on `surface` (PASS)                                                    |
+| `borderControl`   | `#646D64` | Input borders, outlined buttons, checkboxes       | `3.57:1` on `bg`, `3.28:1` on `surface` (PASS 3:1)                               |
+| `borderSubtle`    | `#252B25` | Non-interactive list dividers only                | Structural divider                                                               |
 
 ### 2.2 Light Theme Tokens
 
 | Token             | Hex       | Usage                                       | Verified Contrast                                      |
 | ----------------- | --------- | ------------------------------------------- | ------------------------------------------------------ |
-| `bg`              | `#F7F8FA` | App canvas background                       | Base                                                   |
+| `bg`              | `#F6F7F5` | App canvas background                       | Base                                                   |
 | `surface`         | `#FFFFFF` | Primary cards, bottom nav bar               | Base elevated                                          |
-| `surfaceElevated` | `#EEF1F5` | Secondary panels, keypad keys, pills        | Base high                                              |
-| `textPrimary`     | `#11161B` | Headings, balances, primary values          | `17.12:1` on `bg`, `18.19:1` on `surface` (PASS)       |
-| `textSecondary`   | `#4B5663` | Dates, wallet names, subtitles              | `7.03:1` on `bg`, `7.47:1` on `surface` (PASS)         |
-| `textMuted`       | `#566370` | Helper labels, axis captions                | `5.79:1` on `bg` (PASS)                                |
-| `accent`          | `#047857` | Primary CTA fill, active FAB, focus ring    | `5.48:1` on `surface`, `5.48:1` with `onAccent` (PASS) |
-| `accentText`      | `#047857` | Links, active tab label/icon                | `5.48:1` on `surface` (PASS)                           |
-| `onAccent`        | `#FFFFFF` | Text/icon directly on `accent` fill         | `5.48:1` on `accent` (PASS)                            |
-| `income`          | `#047857` | Inflow amounts, on-track status             | `5.48:1` on `surface` (PASS)                           |
+| `surfaceElevated` | `#F4F4F5` | Secondary panels, keypad keys, pills        | Base high                                              |
+| `textPrimary`     | `#111111` | Headings, balances, primary values          | `17.56:1` on `bg`, `18.87:1` on `surface` (PASS)       |
+| `textSecondary`   | `#525852` | Dates, wallet names, subtitles              | `6.79:1` on `bg`, `7.29:1` on `surface` (PASS)         |
+| `textMuted`       | `#5C635C` | Helper labels, axis captions                | `5.76:1` on `bg` (PASS)                                |
+| `accent`          | `#C8F71F` | Primary CTA fill, active FAB                | `15.09:1` with `onAccent` (`#111111`) (PASS)           |
+| `accentText`      | `#3F6212` | Links, active tab label/icon, focus ring    | `7.08:1` on `surface` (PASS)                           |
+| `onAccent`        | `#111111` | Text/icon directly on `accent` fill         | `15.09:1` on `accent` (PASS)                           |
+| `income`          | `#15803D` | Inflow amounts, on-track status             | `5.02:1` on `surface` (PASS)                           |
 | `expense`         | `#BE123C` | Outflow amounts, overspent alert            | `6.29:1` on `surface` (PASS)                           |
 | `warning`         | `#92400E` | 80% budget warning, upcoming bill alert     | `7.09:1` on `surface` (PASS)                           |
-| `borderControl`   | `#7D8896` | Input borders, outlined buttons, checkboxes | `3.39:1` on `bg`, `3.60:1` on `surface` (PASS 3:1)     |
-| `borderSubtle`    | `#E2E7EE` | Non-interactive list dividers only          | Structural divider                                     |
+| `borderControl`   | `#787E78` | Input borders, outlined buttons, checkboxes | `3.86:1` on `bg`, `4.15:1` on `surface` (PASS 3:1)     |
+| `borderSubtle`    | `#E4E6E3` | Non-interactive list dividers only          | Structural divider                                     |
 
 ### 2.3 Non-Color Redundancy Rule
 
@@ -102,10 +106,11 @@ All web font sizes scale cleanly up to 200% browser zoom without clipping (`over
 
 ### Border Radii
 
-- `radiusSm`: `8px` (text inputs, filter chips, calculator buttons, badges)
-- `radiusMd`: `14px` (cards, transaction group containers, wallet tiles)
-- `radiusLg`: `20px` (bottom sheets, dialogs)
-- `radiusFull`: `999px` (circular central Quick-Add FAB, circular avatars, eye toggle)
+- `radiusSm`: `10px` (text inputs, calculator buttons, badges)
+- `radiusMd`: `16px` (cards, transaction group containers, grouped options)
+- `radiusCard`: `20px` (ISO `1.586:1` wallet cards)
+- `radiusSheet`: `28px` (top corners on `@gorhom/bottom-sheet` interactive sheets)
+- `radiusFull`: `9999px` (pill CTA buttons, `+ Tambah` header action, close `×`, segmented `Umum`/`Tampilan` tabs, circular FAB, avatars)
 
 ### Responsive Web Breakpoints (Three Distinct States)
 

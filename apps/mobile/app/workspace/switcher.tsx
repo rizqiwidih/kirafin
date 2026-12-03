@@ -1,9 +1,11 @@
+import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import type { WorkspaceType } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_GAP_MIN_PX, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { WhiteBottomSheet } from '../../src/components/WhiteBottomSheet';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { useInvalidateWorkspace } from '../../src/hooks/useLedgerData';
@@ -199,96 +201,65 @@ export default function WorkspaceSwitcherScreen() {
         </Pressable>
       </View>
 
-      <Modal
+      <WhiteBottomSheet
         visible={showCreateModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowCreateModal(false)}
+        onClose={() => setShowCreateModal(false)}
+        title="Buat Workspace Baru"
+        subtitle="Kelola anggaran pribadi, pasangan, atau keluarga."
+        snapPoints={['50%', '72%']}
+        scrollable={false}
       >
-        <View style={styles.modalBackdrop}>
-          <View
+        <View style={{ gap: spacing.md }}>
+          <BottomSheetTextInput
+            value={wsName}
+            onChangeText={setWsName}
+            placeholder="Contoh: Keuangan Keluarga"
+            placeholderTextColor="#787E78"
             style={[
-              styles.modalCard,
+              styles.input,
               {
-                backgroundColor: tokens.surfaceElevated,
-                borderColor: tokens.borderControl,
-                borderRadius: radii.lg,
-                padding: spacing.lg,
+                backgroundColor: tokens.sheetSurface,
+                borderColor: tokens.sheetBorder,
+                color: tokens.sheetTextPrimary,
+                borderRadius: radii.sm,
               },
             ]}
-          >
-            <Text style={[styles.title, { color: tokens.textPrimary }]}>Create Workspace</Text>
-            <TextInput
-              value={wsName}
-              onChangeText={setWsName}
-              placeholder="e.g. Family Budget"
-              placeholderTextColor={tokens.textMuted}
-              style={[
-                styles.input,
-                {
-                  backgroundColor: tokens.surface,
-                  borderColor: tokens.borderControl,
-                  color: tokens.textPrimary,
-                  borderRadius: radii.sm,
-                },
-              ]}
-            />
-            <View style={styles.typeRow}>
-              {(['personal', 'couple', 'family'] as const).map((t) => (
-                <Pressable
-                  key={t}
-                  accessibilityRole="button"
-                  onPress={() => setWsType(t)}
-                  style={[
-                    styles.typeChip,
-                    {
-                      backgroundColor: wsType === t ? tokens.accent : tokens.surface,
-                      borderColor: wsType === t ? tokens.accent : tokens.borderControl,
-                      borderRadius: radii.sm,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.btnText,
-                      { color: wsType === t ? tokens.onAccent : tokens.textPrimary },
-                    ]}
-                  >
-                    {t.charAt(0).toUpperCase() + t.slice(1)}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <View style={styles.typeRow}>
+          />
+          <View style={styles.typeRow}>
+            {(['personal', 'couple', 'family'] as const).map((t) => (
               <Pressable
+                key={t}
                 accessibilityRole="button"
-                onPress={() => setShowCreateModal(false)}
+                onPress={() => setWsType(t)}
                 style={[
-                  styles.modalBtn,
+                  styles.typeChip,
                   {
-                    backgroundColor: tokens.surface,
-                    borderColor: tokens.borderControl,
-                    borderWidth: 1,
-                    borderRadius: radii.sm,
+                    backgroundColor: wsType === t ? tokens.accent : tokens.sheetSurface,
+                    borderColor: wsType === t ? tokens.accent : tokens.sheetBorder,
+                    borderRadius: radii.full,
                   },
                 ]}
               >
-                <Text style={[styles.btnText, { color: tokens.textPrimary }]}>Cancel</Text>
+                <Text
+                  style={[
+                    styles.btnText,
+                    { color: wsType === t ? tokens.onAccent : tokens.sheetTextPrimary },
+                  ]}
+                >
+                  {t === 'personal' ? 'Pribadi' : t === 'couple' ? 'Pasangan' : 'Keluarga'}
+                </Text>
               </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void handleCreateWorkspace()}
-                style={[
-                  styles.modalBtn,
-                  { backgroundColor: tokens.accent, borderRadius: radii.sm },
-                ]}
-              >
-                <Text style={[styles.btnText, { color: tokens.onAccent }]}>Create</Text>
-              </Pressable>
-            </View>
+            ))}
           </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void handleCreateWorkspace()}
+            style={[styles.modalBtn, { backgroundColor: tokens.accent, borderRadius: radii.full }]}
+          >
+            <Text style={[styles.btnText, { color: tokens.onAccent }]}>Buat Workspace</Text>
+          </Pressable>
         </View>
-      </Modal>
+      </WhiteBottomSheet>
     </ScrollView>
   );
 }

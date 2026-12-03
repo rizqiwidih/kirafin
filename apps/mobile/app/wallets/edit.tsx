@@ -1,5 +1,6 @@
+import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import {
-  getDefaultIncludeInTotalBalance,
+  getUiCopy,
   resolveCardTextContrast,
   WALLET_CARD_COLOR_PALETTE,
   WALLET_CARD_MIN_HEIGHT_PX,
@@ -8,23 +9,17 @@ import {
   type WalletTextColorMode,
   type WalletType,
 } from '@kirafin/core';
-import { radii, spacing, TOUCH_TARGET_GAP_MIN_PX, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
+import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { Directory, File, Paths } from 'expo-file-system';
+import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { ImagePlus, Trash2 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { EmptyStateCard } from '../../src/components/StateViews';
 import { WalletCardPreview } from '../../src/components/WalletCardPreview';
+import { WhiteBottomSheet } from '../../src/components/WhiteBottomSheet';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import {
@@ -33,7 +28,8 @@ import {
   useWalletLocalMediaQuery,
   useWalletsQuery,
 } from '../../src/hooks/useLedgerData';
-import { usePrivacyStore, useSessionStore } from '../../src/stores';
+import { usePreferencesStore, usePrivacyStore, useSessionStore } from '../../src/stores';
+import { triggerHaptic } from '../../src/utils/haptics';
 
 const ICON_FALLBACKS = ['wallet', 'bank', 'card', 'coin', 'bolt', 'phone', 'bus'] as const;
 
@@ -44,7 +40,9 @@ export default function EditWalletScreen() {
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const activeRole = useSessionStore((s) => s.activeRole);
   const isBalanceVisible = usePrivacyStore((s) => s.isBalanceVisible);
+  const locale = usePreferencesStore((s) => s.resolvedLocale);
   const invalidate = useInvalidateWorkspace();
+  const copy = getUiCopy(locale);
 
   const walletsQuery = useWalletsQuery(activeWorkspaceId);
   const groupsQuery = useWalletGroupsQuery(activeWorkspaceId);
@@ -89,30 +87,6 @@ export default function EditWalletScreen() {
     setComputedLuminance(localMedia?.computedLuminance ?? null);
   }, [localMedia, wallet]);
 
-  if (activeRole !== 'admin' && activeRole !== 'co_admin') {
-    return (
-      <View style={[styles.container, { backgroundColor: tokens.bg, padding: spacing.md }]}>
-        <EmptyStateCard
-          title="Admin or Co-Admin Required"
-          cause="Only workspace Admins or Co-Admins can customize or delete wallets."
-        />
-      </View>
-    );
-  }
-
-  if (!wallet) {
-    return (
-      <View style={[styles.container, { backgroundColor: tokens.bg, padding: spacing.md }]}>
-        <EmptyStateCard
-          title="Wallet Not Found"
-          cause="The selected wallet may have been deleted or unassigned."
-          actionLabel="Go Back"
-          onAction={() => router.back()}
-        />
-      </View>
-    );
-  }
-
   async function persistPickedLocalFile(sourceUri: string, suffix: string): Promise<string> {
     if (!wallet) return sourceUri;
     try {
@@ -133,7 +107,7 @@ export default function EditWalletScreen() {
     setStatusMessage(null);
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      setStatusMessage('Photo library permission is needed to pick a card image.');
+      setStatusMessage('Izin galeri diperlukan untuk memilih foto kartu.');
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -146,22 +120,27 @@ export default function EditWalletScreen() {
     if (result.canceled || !asset) return;
     if (asset.width < WALLET_CARD_MIN_WIDTH_PX || asset.height < WALLET_CARD_MIN_HEIGHT_PX) {
       setStatusMessage(
-        `Card image too small. Minimum size is ${WALLET_CARD_MIN_WIDTH_PX} x ${WALLET_CARD_MIN_HEIGHT_PX} px.`,
+        `Ukuran gambar terlalu kecil. Minimal ${WALLET_CARD_MIN_WIDTH_PX} x ${WALLET_CARD_MIN_HEIGHT_PX} px.`,
       );
       return;
     }
-    const savedUri = await persistPickedLocalFile(asset.uri, 'card');
+    const manipulated = await ImageManipulator.manipulateAsync(
+      asset.uri,
+      [{ resize: { width: 1260, height: 794 } }],
+      { compress: 0.88, format: ImageManipulator.SaveFormat.JPEG },
+    ).catch(() => ({ uri: asset.uri }));
+    const savedUri = await persistPickedLocalFile(manipulated.uri, 'card');
     setCardImageUri(savedUri);
-    // Keep neutral midpoint luminance hint so Auto applies readability scrim over custom photos.
     setComputedLuminance(0.32);
-    setStatusMessage('Card image cropped locally (1260 x 794 target). Not uploaded to cloud.');
+    void triggerHaptic('success');
+    setStatusMessage('Foto kartu disimpan lokal (1260 x 794 px), tidak diunggah ke cloud.');
   }
 
   async function handlePickLogoImage() {
     setStatusMessage(null);
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      setStatusMessage('Photo library permission is needed to pick a logo.');
+      setStatusMessage('Izin galeri diperlukan untuk memilih logo.');
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -174,21 +153,29 @@ export default function EditWalletScreen() {
     if (result.canceled || !asset) return;
     if (asset.width < WALLET_LOGO_MIN_SIZE_PX || asset.height < WALLET_LOGO_MIN_SIZE_PX) {
       setStatusMessage(
-        `Logo image too small. Minimum size is ${WALLET_LOGO_MIN_SIZE_PX} x ${WALLET_LOGO_MIN_SIZE_PX} px.`,
+        `Ukuran logo minimal ${WALLET_LOGO_MIN_SIZE_PX} x ${WALLET_LOGO_MIN_SIZE_PX} px.`,
       );
       return;
     }
-    const savedUri = await persistPickedLocalFile(asset.uri, 'logo');
+    const manipulated = await ImageManipulator.manipulateAsync(
+      asset.uri,
+      [{ resize: { width: 256, height: 256 } }],
+      { compress: 0.9, format: ImageManipulator.SaveFormat.PNG },
+    ).catch(() => ({ uri: asset.uri }));
+    const savedUri = await persistPickedLocalFile(manipulated.uri, 'logo');
     setLogoImageUri(savedUri);
     setShowLogoOnCard(true);
-    setStatusMessage('Square logo stored on this device only (256 x 256 recommended).');
+    void triggerHaptic('success');
+    setStatusMessage('Logo persegi disimpan di perangkat ini.');
   }
 
   async function handleSave() {
     if (!activeWorkspaceId || !wallet || !name.trim()) {
-      setStatusMessage('Wallet name cannot be empty.');
+      void triggerHaptic('warning');
+      setStatusMessage('Nama dompet tidak boleh kosong.');
       return;
     }
+    void triggerHaptic('success');
     const creditLimitMinor = creditLimitText.trim()
       ? Number.parseInt(creditLimitText.replace(/\D/g, ''), 10) || null
       : null;
@@ -229,14 +216,15 @@ export default function EditWalletScreen() {
   function handleConfirmDelete() {
     if (!activeWorkspaceId || !wallet) return;
     Alert.alert(
-      'Delete Wallet',
-      `Archive and remove "${wallet.name}" from active workspace totals? Local card photos will also be removed.`,
+      'Hapus Dompet',
+      `Arsipkan dan hapus "${wallet.name}" dari saldo aktif workspace? Foto kartu lokal juga akan dihapus.`,
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: copy.common.cancel, style: 'cancel' },
         {
-          text: 'Delete',
+          text: 'Hapus',
           style: 'destructive',
           onPress: () => {
+            void triggerHaptic('warning');
             mobileRepository.deleteWalletWithOutbox({
               workspaceId: activeWorkspaceId,
               walletId: wallet.id,
@@ -255,308 +243,336 @@ export default function EditWalletScreen() {
   });
 
   return (
-    <View style={[styles.container, { backgroundColor: tokens.bg }]}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <View
-          style={[
-            styles.tabSegment,
-            { backgroundColor: tokens.surfaceElevated, borderRadius: radii.full },
-          ]}
-        >
-          {(['general', 'appearance'] as const).map((item) => (
-            <Pressable
-              key={item}
-              accessibilityRole="button"
-              onPress={() => setTab(item)}
-              style={[
-                styles.segmentBtn,
-                {
-                  backgroundColor: tab === item ? tokens.textPrimary : 'transparent',
-                  borderRadius: radii.full,
-                },
-              ]}
-            >
-              <Text
-                style={{
-                  color: tab === item ? tokens.bg : tokens.textSecondary,
-                  fontWeight: '700',
-                  fontSize: 13,
-                }}
-              >
-                {item === 'general' ? 'General' : 'Appearance'}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-
-        <WalletCardPreview
-          name={name}
-          type={walletType}
-          currencyCode={wallet.currencyCode}
-          balanceMinor={wallet.cachedBalanceMinor}
-          isBalanceVisible={isBalanceVisible}
-          colorToken={colorToken}
-          iconKey={iconKey}
-          textColorMode={textColorMode}
-          showNameOnCard={showNameOnCard}
-          showLogoOnCard={showLogoOnCard}
-          cardImageUri={cardImageUri}
-          logoImageUri={logoImageUri}
-          computedLuminance={computedLuminance}
-          cardLast4={wallet.cardLast4}
+    <WhiteBottomSheet
+      visible
+      onClose={() => router.back()}
+      title="Edit Dompet"
+      subtitle={wallet?.name ?? ''}
+      snapPoints={['82%', '95%']}
+    >
+      {activeRole !== 'admin' && activeRole !== 'co_admin' ? (
+        <EmptyStateCard
+          title="Akses Admin atau Co-Admin Diperlukan"
+          cause="Hanya Admin atau Co-Admin yang dapat mengubah atau menghapus dompet."
         />
-
-        {statusMessage ? (
-          <Text style={[styles.helper, { color: tokens.accentText }]}>{statusMessage}</Text>
-        ) : null}
-
-        {tab === 'appearance' ? (
-          <View style={styles.sectionBlock}>
-            <Text style={[styles.sectionLabel, { color: tokens.textPrimary }]}>
-              Card Image (On-Device Only)
-            </Text>
-            <View style={styles.mediaActionRow}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void handlePickCardImage()}
-                style={[
-                  styles.uploadTile,
-                  {
-                    backgroundColor: tokens.surface,
-                    borderColor: tokens.borderControl,
-                    borderRadius: radii.md,
-                  },
-                ]}
-              >
-                <Text style={[styles.btnLabel, { color: tokens.textPrimary }]}>
-                  Upload &amp; Crop Card Photo
-                </Text>
-              </Pressable>
-              {cardImageUri ? (
+      ) : !wallet ? (
+        <EmptyStateCard
+          title="Dompet Tidak Ditemukan"
+          cause="Dompet yang dipilih sudah dihapus atau belum ditugaskan."
+          actionLabel="Kembali"
+          onAction={() => router.back()}
+        />
+      ) : (
+        <View style={styles.container}>
+          <View
+            style={[
+              styles.tabSegment,
+              { backgroundColor: tokens.sheetSurface, borderRadius: radii.full },
+            ]}
+          >
+            {(['general', 'appearance'] as const).map((item) => {
+              const active = tab === item;
+              return (
                 <Pressable
-                  accessibilityRole="button"
+                  key={item}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
                   onPress={() => {
-                    setCardImageUri(null);
-                    setComputedLuminance(null);
+                    void triggerHaptic('light');
+                    setTab(item);
                   }}
-                  style={[
-                    styles.removeChip,
-                    { borderColor: tokens.expense, borderRadius: radii.sm },
-                  ]}
-                >
-                  <Text style={{ color: tokens.expense, fontSize: 12, fontWeight: '600' }}>
-                    Remove
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-            <Text style={[styles.helper, { color: tokens.textSecondary }]}>
-              Standard bank card ratio (1.586:1). Minimum 632 x 398 px, saved locally at 1260 x 794
-              px. Pan and zoom while cropping. Stored on this device only.
-            </Text>
-
-            <Text style={[styles.sectionLabel, { color: tokens.textPrimary }]}>
-              Logo (On-Device Upload or Icon)
-            </Text>
-            <View style={styles.mediaActionRow}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void handlePickLogoImage()}
-                style={[
-                  styles.uploadTile,
-                  {
-                    backgroundColor: tokens.surface,
-                    borderColor: tokens.borderControl,
-                    borderRadius: radii.md,
-                  },
-                ]}
-              >
-                <Text style={[styles.btnLabel, { color: tokens.textPrimary }]}>
-                  Upload Square Logo
-                </Text>
-              </Pressable>
-              {logoImageUri ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setLogoImageUri(null)}
-                  style={[
-                    styles.removeChip,
-                    { borderColor: tokens.expense, borderRadius: radii.sm },
-                  ]}
-                >
-                  <Text style={{ color: tokens.expense, fontSize: 12, fontWeight: '600' }}>
-                    Reset Logo
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-            <View style={styles.swatchRow}>
-              {ICON_FALLBACKS.map((key) => (
-                <Pressable
-                  key={key}
-                  accessibilityRole="button"
-                  onPress={() => setIconKey(key)}
-                  style={[
-                    styles.iconChip,
-                    {
-                      backgroundColor: iconKey === key ? tokens.accent : tokens.surface,
-                      borderColor: iconKey === key ? tokens.accent : tokens.borderControl,
-                      borderRadius: radii.sm,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={{
-                      color: iconKey === key ? tokens.onAccent : tokens.textPrimary,
-                      fontSize: 12,
-                      fontWeight: '600',
-                    }}
-                  >
-                    {key}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <Text style={[styles.helper, { color: tokens.textSecondary }]}>
-              Square. Minimum 128 x 128 px, recommended 256 x 256 px.
-            </Text>
-
-            <Text style={[styles.sectionLabel, { color: tokens.textPrimary }]}>Card Color</Text>
-            <View style={styles.swatchRow}>
-              {WALLET_CARD_COLOR_PALETTE.map((swatch) => {
-                const selected = colorToken === swatch.token;
-                return (
-                  <Pressable
-                    key={swatch.token}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Card color ${swatch.label}`}
-                    onPress={() => setColorToken(swatch.token)}
-                    style={[
-                      styles.colorCircle,
-                      {
-                        backgroundColor: swatch.hex,
-                        borderColor: selected ? tokens.textPrimary : tokens.borderControl,
-                        borderWidth: selected ? 3 : 1,
-                      },
-                    ]}
-                  />
-                );
-              })}
-            </View>
-
-            <Text style={[styles.sectionLabel, { color: tokens.textPrimary }]}>Text Color</Text>
-            <View
-              style={[
-                styles.tabSegment,
-                { backgroundColor: tokens.surfaceElevated, borderRadius: radii.full },
-              ]}
-            >
-              {(['auto', 'light', 'dark'] as const).map((mode) => (
-                <Pressable
-                  key={mode}
-                  accessibilityRole="button"
-                  onPress={() => setTextColorMode(mode)}
                   style={[
                     styles.segmentBtn,
                     {
-                      backgroundColor: textColorMode === mode ? tokens.textPrimary : 'transparent',
+                      backgroundColor: active ? tokens.accent : 'transparent',
                       borderRadius: radii.full,
                     },
                   ]}
                 >
                   <Text
                     style={{
-                      color: textColorMode === mode ? tokens.bg : tokens.textSecondary,
+                      color: active ? tokens.onAccent : tokens.sheetTextSecondary,
+                      fontFamily: 'PlusJakartaSans_700Bold',
                       fontWeight: '700',
                       fontSize: 13,
                     }}
                   >
-                    {mode === 'auto' ? 'Auto' : mode === 'light' ? 'Light' : 'Dark'}
+                    {item === 'general' ? copy.common.generalTab : copy.common.appearanceTab}
                   </Text>
                 </Pressable>
-              ))}
-            </View>
-            <Text style={[styles.helper, { color: tokens.textSecondary }]}>
-              Auto selects the highest contrast (currently:{' '}
-              {contrast.resolvedMode === 'light' ? 'Light' : 'Dark'}, ratio {contrast.contrastRatio}
-              :1).
-            </Text>
-
-            <View style={styles.switchRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.rowTitle, { color: tokens.textPrimary }]}>
-                  Show name on card
-                </Text>
-                <Text style={[styles.helper, { color: tokens.textSecondary }]}>
-                  Name and logo still appear in lists and transactions.
-                </Text>
-              </View>
-              <Switch value={showNameOnCard} onValueChange={setShowNameOnCard} />
-            </View>
-
-            <View style={styles.switchRow}>
-              <Text style={[styles.rowTitle, { color: tokens.textPrimary }]}>
-                Show logo on card
-              </Text>
-              <Switch value={showLogoOnCard} onValueChange={setShowLogoOnCard} />
-            </View>
+              );
+            })}
           </View>
-        ) : (
-          <View style={styles.sectionBlock}>
-            <Text style={[styles.sectionLabel, { color: tokens.textPrimary }]}>Wallet Name</Text>
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              style={[
-                styles.input,
-                {
-                  backgroundColor: tokens.surface,
-                  borderColor: tokens.borderControl,
-                  color: tokens.textPrimary,
-                  borderRadius: radii.sm,
-                },
-              ]}
-            />
 
-            <Text style={[styles.sectionLabel, { color: tokens.textPrimary }]}>Wallet Type</Text>
-            <View style={styles.swatchRow}>
-              {(['cash', 'bank', 'e_wallet', 'credit_card', 'paylater', 'e_money'] as const).map(
-                (t) => (
+          <WalletCardPreview
+            name={name}
+            type={walletType}
+            currencyCode={wallet.currencyCode}
+            balanceMinor={wallet.cachedBalanceMinor}
+            isBalanceVisible={isBalanceVisible}
+            colorToken={colorToken}
+            iconKey={iconKey}
+            textColorMode={textColorMode}
+            showNameOnCard={showNameOnCard}
+            showLogoOnCard={showLogoOnCard}
+            cardImageUri={cardImageUri}
+            logoImageUri={logoImageUri}
+            computedLuminance={computedLuminance}
+            cardLast4={wallet.cardLast4}
+          />
+
+          {statusMessage ? (
+            <Text style={[styles.helper, { color: tokens.sheetAccentText }]}>{statusMessage}</Text>
+          ) : null}
+
+          {tab === 'appearance' ? (
+            <View style={styles.sectionBlock}>
+              <Text style={[styles.sectionLabel, { color: tokens.sheetTextPrimary }]}>
+                Foto Kartu (Lokal di Perangkat)
+              </Text>
+              <View style={styles.mediaActionRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void handlePickCardImage()}
+                  style={[
+                    styles.uploadTile,
+                    {
+                      backgroundColor: tokens.sheetSurface,
+                      borderColor: tokens.sheetBorder,
+                      borderRadius: radii.md,
+                    },
+                  ]}
+                >
+                  <ImagePlus size={16} color={tokens.sheetTextPrimary} strokeWidth={2} />
+                  <Text style={[styles.btnLabel, { color: tokens.sheetTextPrimary }]}>
+                    Pilih &amp; Potong Foto Kartu
+                  </Text>
+                </Pressable>
+                {cardImageUri ? (
                   <Pressable
-                    key={t}
                     accessibilityRole="button"
                     onPress={() => {
-                      setWalletType(t);
-                      setIncludeInTotal(getDefaultIncludeInTotalBalance(t));
+                      setCardImageUri(null);
+                      setComputedLuminance(null);
                     }}
+                    style={[
+                      styles.removeChip,
+                      { borderColor: '#BE123C', borderRadius: radii.full },
+                    ]}
+                  >
+                    <Text style={{ color: '#BE123C', fontSize: 12, fontWeight: '600' }}>Hapus</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+
+              <Text style={[styles.sectionLabel, { color: tokens.sheetTextPrimary }]}>
+                Logo Kartu
+              </Text>
+              <View style={styles.mediaActionRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void handlePickLogoImage()}
+                  style={[
+                    styles.uploadTile,
+                    {
+                      backgroundColor: tokens.sheetSurface,
+                      borderColor: tokens.sheetBorder,
+                      borderRadius: radii.md,
+                    },
+                  ]}
+                >
+                  <ImagePlus size={16} color={tokens.sheetTextPrimary} strokeWidth={2} />
+                  <Text style={[styles.btnLabel, { color: tokens.sheetTextPrimary }]}>
+                    Unggah Logo Persegi
+                  </Text>
+                </Pressable>
+                {logoImageUri ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setLogoImageUri(null)}
+                    style={[
+                      styles.removeChip,
+                      { borderColor: '#BE123C', borderRadius: radii.full },
+                    ]}
+                  >
+                    <Text style={{ color: '#BE123C', fontSize: 12, fontWeight: '600' }}>Reset</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+
+              <View style={styles.swatchRow}>
+                {ICON_FALLBACKS.map((key) => (
+                  <Pressable
+                    key={key}
+                    accessibilityRole="button"
+                    onPress={() => setIconKey(key)}
                     style={[
                       styles.iconChip,
                       {
-                        backgroundColor: walletType === t ? tokens.accent : tokens.surface,
-                        borderColor: walletType === t ? tokens.accent : tokens.borderControl,
-                        borderRadius: radii.sm,
+                        backgroundColor: iconKey === key ? tokens.accent : tokens.sheetSurface,
+                        borderRadius: radii.full,
                       },
                     ]}
                   >
                     <Text
                       style={{
-                        color: walletType === t ? tokens.onAccent : tokens.textPrimary,
+                        color: iconKey === key ? tokens.onAccent : tokens.sheetTextPrimary,
                         fontSize: 12,
                         fontWeight: '600',
                       }}
                     >
-                      {t.replace('_', ' ')}
+                      {key}
                     </Text>
                   </Pressable>
-                ),
-              )}
-            </View>
+                ))}
+              </View>
 
-            {groups.length > 0 ? (
-              <>
-                <Text style={[styles.sectionLabel, { color: tokens.textPrimary }]}>
-                  Wallet Group
+              <Text style={[styles.sectionLabel, { color: tokens.sheetTextPrimary }]}>
+                Warna Kartu
+              </Text>
+              <View style={styles.swatchRow}>
+                {WALLET_CARD_COLOR_PALETTE.map((swatch) => {
+                  const selected = colorToken === swatch.token;
+                  return (
+                    <Pressable
+                      key={swatch.token}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Warna ${swatch.label}`}
+                      onPress={() => setColorToken(swatch.token)}
+                      style={[
+                        styles.colorCircle,
+                        {
+                          backgroundColor: swatch.hex,
+                          borderColor: selected ? tokens.sheetTextPrimary : tokens.sheetBorder,
+                          borderWidth: selected ? 3 : 1,
+                        },
+                      ]}
+                    />
+                  );
+                })}
+              </View>
+
+              <Text style={[styles.sectionLabel, { color: tokens.sheetTextPrimary }]}>
+                Warna Teks ({contrast.resolvedMode})
+              </Text>
+              <View
+                style={[
+                  styles.tabSegment,
+                  { backgroundColor: tokens.sheetSurface, borderRadius: radii.full },
+                ]}
+              >
+                {(['auto', 'light', 'dark'] as const).map((mode) => (
+                  <Pressable
+                    key={mode}
+                    accessibilityRole="button"
+                    onPress={() => setTextColorMode(mode)}
+                    style={[
+                      styles.segmentBtn,
+                      {
+                        backgroundColor: textColorMode === mode ? tokens.accent : 'transparent',
+                        borderRadius: radii.full,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: textColorMode === mode ? tokens.onAccent : tokens.sheetTextSecondary,
+                        fontWeight: '700',
+                        fontSize: 12,
+                      }}
+                    >
+                      {mode.toUpperCase()}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              <View
+                style={[
+                  styles.switchRow,
+                  { backgroundColor: tokens.sheetSurface, borderRadius: radii.md },
+                ]}
+              >
+                <Text style={[styles.switchLabel, { color: tokens.sheetTextPrimary }]}>
+                  Tampilkan nama di kartu
                 </Text>
+                <Switch value={showNameOnCard} onValueChange={setShowNameOnCard} />
+              </View>
+              <View
+                style={[
+                  styles.switchRow,
+                  { backgroundColor: tokens.sheetSurface, borderRadius: radii.md },
+                ]}
+              >
+                <Text style={[styles.switchLabel, { color: tokens.sheetTextPrimary }]}>
+                  Tampilkan logo di kartu
+                </Text>
+                <Switch value={showLogoOnCard} onValueChange={setShowLogoOnCard} />
+              </View>
+            </View>
+          ) : (
+            <View style={styles.sectionBlock}>
+              <Text style={[styles.sectionLabel, { color: tokens.sheetTextPrimary }]}>
+                Nama Dompet
+              </Text>
+              <BottomSheetTextInput
+                value={name}
+                onChangeText={setName}
+                placeholder="Nama dompet"
+                placeholderTextColor="#787E78"
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: tokens.sheetSurface,
+                    borderColor: tokens.sheetBorder,
+                    color: tokens.sheetTextPrimary,
+                    borderRadius: radii.sm,
+                  },
+                ]}
+              />
+
+              {walletType === 'credit_card' || walletType === 'paylater' ? (
+                <View style={styles.mediaActionRow}>
+                  <View style={{ flex: 1, gap: 6 }}>
+                    <Text style={[styles.helper, { color: tokens.sheetTextSecondary }]}>Limit</Text>
+                    <BottomSheetTextInput
+                      value={creditLimitText}
+                      onChangeText={setCreditLimitText}
+                      keyboardType="numeric"
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: tokens.sheetSurface,
+                          borderColor: tokens.sheetBorder,
+                          color: tokens.sheetTextPrimary,
+                          borderRadius: radii.sm,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <View style={{ flex: 1, gap: 6 }}>
+                    <Text style={[styles.helper, { color: tokens.sheetTextSecondary }]}>
+                      Jatuh Tempo
+                    </Text>
+                    <BottomSheetTextInput
+                      value={dueDayText}
+                      onChangeText={setDueDayText}
+                      keyboardType="numeric"
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: tokens.sheetSurface,
+                          borderColor: tokens.sheetBorder,
+                          color: tokens.sheetTextPrimary,
+                          borderRadius: radii.sm,
+                        },
+                      ]}
+                    />
+                  </View>
+                </View>
+              ) : null}
+
+              {groups.length > 0 ? (
                 <View style={styles.swatchRow}>
                   <Pressable
                     accessibilityRole="button"
@@ -564,19 +580,19 @@ export default function EditWalletScreen() {
                     style={[
                       styles.iconChip,
                       {
-                        backgroundColor: walletGroupId === null ? tokens.accent : tokens.surface,
-                        borderColor: walletGroupId === null ? tokens.accent : tokens.borderControl,
-                        borderRadius: radii.sm,
+                        backgroundColor: !walletGroupId ? tokens.accent : tokens.sheetSurface,
+                        borderRadius: radii.full,
                       },
                     ]}
                   >
                     <Text
                       style={{
-                        color: walletGroupId === null ? tokens.onAccent : tokens.textPrimary,
+                        color: !walletGroupId ? tokens.onAccent : tokens.sheetTextPrimary,
                         fontSize: 12,
+                        fontWeight: '600',
                       }}
                     >
-                      None
+                      Tanpa Grup
                     </Text>
                   </Pressable>
                   {groups.map((g) => (
@@ -587,17 +603,17 @@ export default function EditWalletScreen() {
                       style={[
                         styles.iconChip,
                         {
-                          backgroundColor: walletGroupId === g.id ? tokens.accent : tokens.surface,
-                          borderColor:
-                            walletGroupId === g.id ? tokens.accent : tokens.borderControl,
-                          borderRadius: radii.sm,
+                          backgroundColor:
+                            walletGroupId === g.id ? tokens.accent : tokens.sheetSurface,
+                          borderRadius: radii.full,
                         },
                       ]}
                     >
                       <Text
                         style={{
-                          color: walletGroupId === g.id ? tokens.onAccent : tokens.textPrimary,
+                          color: walletGroupId === g.id ? tokens.onAccent : tokens.sheetTextPrimary,
                           fontSize: 12,
+                          fontWeight: '600',
                         }}
                       >
                         {g.name}
@@ -605,168 +621,123 @@ export default function EditWalletScreen() {
                     </Pressable>
                   ))}
                 </View>
-              </>
-            ) : null}
+              ) : null}
 
-            {walletType === 'credit_card' || walletType === 'paylater' ? (
-              <>
-                <Text style={[styles.sectionLabel, { color: tokens.textPrimary }]}>
-                  Credit / PayLater Limit &amp; Due Day
+              <View
+                style={[
+                  styles.switchRow,
+                  { backgroundColor: tokens.sheetSurface, borderRadius: radii.md },
+                ]}
+              >
+                <Text style={[styles.switchLabel, { color: tokens.sheetTextPrimary }]}>
+                  Sertakan dalam Saldo Total
                 </Text>
-                <TextInput
-                  value={creditLimitText}
-                  onChangeText={setCreditLimitText}
-                  keyboardType="numeric"
-                  placeholder="Limit"
-                  placeholderTextColor={tokens.textMuted}
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: tokens.surface,
-                      borderColor: tokens.borderControl,
-                      color: tokens.textPrimary,
-                      borderRadius: radii.sm,
-                    },
-                  ]}
-                />
-                <TextInput
-                  value={dueDayText}
-                  onChangeText={setDueDayText}
-                  keyboardType="numeric"
-                  placeholder="Due day (1 to 31)"
-                  placeholderTextColor={tokens.textMuted}
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: tokens.surface,
-                      borderColor: tokens.borderControl,
-                      color: tokens.textPrimary,
-                      borderRadius: radii.sm,
-                    },
-                  ]}
-                />
-              </>
-            ) : null}
-
-            <View style={styles.switchRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.rowTitle, { color: tokens.textPrimary }]}>
-                  Include in recorded total balance
-                </Text>
-                <Text style={[styles.helper, { color: tokens.textSecondary }]}>
-                  Controls whether this wallet counts in Home total balance.
-                </Text>
+                <Switch value={includeInTotal} onValueChange={setIncludeInTotal} />
               </View>
-              <Switch value={includeInTotal} onValueChange={setIncludeInTotal} />
             </View>
-          </View>
-        )}
-      </ScrollView>
+          )}
 
-      <View
-        style={[
-          styles.footerBar,
-          { backgroundColor: tokens.surface, borderTopColor: tokens.borderSubtle },
-        ]}
-      >
-        <Pressable
-          accessibilityRole="button"
-          onPress={handleConfirmDelete}
-          style={[styles.deleteBtn, { borderRadius: radii.sm }]}
-        >
-          <Text style={[styles.deleteText, { color: tokens.expense }]}>Delete</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => void handleSave()}
-          style={[styles.saveBtn, { backgroundColor: tokens.accent, borderRadius: radii.full }]}
-        >
-          <Text style={[styles.saveText, { color: tokens.onAccent }]}>Save</Text>
-        </Pressable>
-      </View>
-    </View>
+          <View style={styles.footerRow}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={handleConfirmDelete}
+              style={[
+                styles.deleteBtn,
+                { borderColor: '#FCA5A5', backgroundColor: '#FEF2F2', borderRadius: radii.full },
+              ]}
+            >
+              <Trash2 size={16} color="#B91C1C" strokeWidth={2} />
+              <Text
+                style={{ color: '#B91C1C', fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14 }}
+              >
+                Hapus
+              </Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void handleSave()}
+              style={[styles.saveBtn, { backgroundColor: tokens.accent, borderRadius: radii.full }]}
+            >
+              <Text
+                style={{
+                  color: tokens.onAccent,
+                  fontFamily: 'PlusJakartaSans_700Bold',
+                  fontSize: 15,
+                }}
+              >
+                {copy.common.save}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+    </WhiteBottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { padding: spacing.md, gap: spacing.md, paddingBottom: 110 },
-  tabSegment: {
-    flexDirection: 'row',
-    padding: 4,
-    gap: 4,
-  },
+  container: { gap: spacing.md },
+  tabSegment: { flexDirection: 'row', padding: 4, gap: 4 },
   segmentBtn: {
     flex: 1,
     minHeight: TOUCH_TARGET_MIN_PX,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sectionBlock: { gap: spacing.sm },
-  sectionLabel: { fontSize: 13, fontWeight: '700', marginTop: 4 },
-  helper: { fontSize: 12 },
-  mediaActionRow: { flexDirection: 'row', alignItems: 'center', gap: TOUCH_TARGET_GAP_MIN_PX },
+  sectionBlock: { gap: 12 },
+  sectionLabel: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, fontWeight: '700' },
+  helper: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, lineHeight: 17 },
+  mediaActionRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   uploadTile: {
     flex: 1,
-    minHeight: TOUCH_TARGET_MIN_PX,
+    minHeight: TOUCH_TARGET_MIN_PX + 2,
     borderWidth: 1,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 12,
+    gap: 8,
+    paddingHorizontal: 14,
   },
+  btnLabel: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, fontWeight: '600' },
   removeChip: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     justifyContent: 'center',
   },
-  btnLabel: { fontSize: 13, fontWeight: '600' },
-  swatchRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  iconChip: {
-    minHeight: TOUCH_TARGET_MIN_PX,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
-  },
-  colorCircle: {
-    width: TOUCH_TARGET_MIN_PX,
-    height: TOUCH_TARGET_MIN_PX,
-    borderRadius: TOUCH_TARGET_MIN_PX / 2,
-  },
+  swatchRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  iconChip: { minHeight: 38, paddingHorizontal: 14, justifyContent: 'center' },
+  colorCircle: { width: 38, height: 38, borderRadius: 9999 },
   switchRow: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
-    paddingVertical: 4,
   },
-  rowTitle: { fontSize: 14, fontWeight: '600' },
+  switchLabel: { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 14 },
   input: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
+    fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 15,
   },
-  footerBar: {
+  footerRow: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  deleteBtn: {
+    minHeight: TOUCH_TARGET_MIN_PX + 4,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    borderTopWidth: 1,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 12,
-  },
-  deleteBtn: {
-    minHeight: TOUCH_TARGET_MIN_PX,
-    paddingHorizontal: 16,
     justifyContent: 'center',
-    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 18,
   },
-  deleteText: { fontSize: 14, fontWeight: '700' },
   saveBtn: {
     flex: 1,
-    minHeight: TOUCH_TARGET_MIN_PX,
-    justifyContent: 'center',
+    minHeight: TOUCH_TARGET_MIN_PX + 4,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  saveText: { fontSize: 15, fontWeight: '700' },
 });

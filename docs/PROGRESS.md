@@ -58,6 +58,25 @@ Do not revisit these settled decisions unless the project owner explicitly reque
 
 ## 4. Session Log (Append Newest Entry at Top)
 
+### Session 012 (2026-12-03, Modern Fintech Minimalism Redesign, First-Install Onboarding, NFC Fix & In-App Auto-Update)
+
+- **Completed:**
+  - Updated `@kirafin/ui` (`packages/ui/src/tokens/colors.ts`, `radii.ts`, `themes/dark.ts`, `themes/light.ts`, `tests/tokens.test.ts`), `DESIGN.md`, and `apps/web/src/app/globals.css` to Modern Fintech Minimalism: Dark Charcoal (`#0E110E`) default canvas, Acid Lime (`#C8F71F`) CTAs with `#111111` foreground, Olive (`#7A9A1E`) initials avatar, white interactive Bottom Sheet tokens (`#FFFFFF` / `#F4F4F5` / `#D4D4D8`), and WCAG AA Light Mode parity (`#3F6212` `accentText`).
+  - Added `@kirafin/core` `splitNestedCurrencyParts` (`src/math/nestedCurrency.ts`), `parseSemver`/`compareSemver`/`isUpdateAvailable` (`src/sync/semver.ts`), and `UI_COPY_DICTIONARY` (`src/i18n/dictionary.ts`) with automated Vitest tests (`nestedCurrency.test.ts`, `semver.test.ts`, `i18n.test.ts`).
+  - Fixed Indonesian NFC e-money `"Unrecognized"` failures in `apps/mobile/modules/kirafin-nfc-emoney/android/src/main/java/app/kirafin/nfcemoney/KirafinNfcEmoneyModule.kt`, `src/index.ts`, and `packages/core/src/parsers/emoney/decoder.ts` (`EXTRA_READER_PRESENCE_CHECK_DELAY = 5000`, stabilization retries, ISO 7816 `61xx` `GET RESPONSE` chaining, multi-AID & FeliCa probes for Mandiri e-money, BCA Flazz Gen 1/2, BNI TapCash CEPAS, BRI BRIZZI DESFire, JakCard, MegaCash, KMT Commuter, plus structured `EmoneyNfcErrorCode` diagnostics).
+  - Built First-Install Onboarding (`apps/mobile/app/onboarding/index.tsx`, `setup.tsx`, `security.tsx`, `src/services/onboardingGate.ts`) with `@react-native-async-storage/async-storage` persistence, zero-flicker Splash/Route Guard in `app/_layout.tsx`, and contextual notification permission Bottom Sheet (`ReminderOptInModal.tsx`).
+  - Redesigned mobile navigation & screens around `@gorhom/bottom-sheet` (`WhiteBottomSheet.tsx`), `Plus Jakarta Sans` (`expo-font`), `NestedCurrencyText.tsx`, `lucide-react-native`, `react-native-svg` (`KirafinIllustrations.tsx`), `expo-haptics`, `expo-image-manipulator`, concise 4-block Home (`(tabs)/index.tsx`), `#7A9A1E` avatar + `+ Tambah` pill header (`(tabs)/_layout.tsx`), and dedicated Settings Hub (`app/settings/index.tsx`).
+  - Implemented Android GitHub Releases in-app auto-update (`apps/mobile/src/services/updateChecker.ts`, `updateService.ts`, `UpdateAvailableSheet.tsx`, `REQUEST_INSTALL_PACKAGES` + `version: '1.0.0'` in `app.config.ts`, `EXPO_PUBLIC_GITHUB_OWNER`/`REPO` in `.env.example`, `env.ts`, and `.github/workflows/android-apk.yml`).
+  - Synced documentation (`DESIGN.md`, `docs/DESIGN-SYSTEM.md`, `docs/UI-SPEC.md`, `docs/USER-FLOW.md`, `docs/ENV.md`, `docs/LESSONS.md`, `docs/TASKS.md`, `docs/PROGRESS.md`, `CHANGELOG.md`).
+- **Verification Observed:**
+  - `pnpm turbo typecheck --force` -> PASS (`4/4` packages, 0 errors).
+  - `pnpm turbo lint --force` -> PASS (`4/4` packages, `203` files checked via Biome, 0 errors, 0 warnings).
+  - `pnpm turbo test --force` -> PASS (`@kirafin/core`: 16 files / 77 tests; `@kirafin/ui`: 1 file / 3 tests; `@kirafin/mobile`: 7 files / 17 tests; `@kirafin/web`: 4 files / 11 tests; 28 files / 108 tests total).
+  - `pnpm --filter @kirafin/web build` (`next build --webpack`) -> PASS (`18/18` routes built).
+  - Note: Kotlin native compilation (`KirafinNfcEmoneyModule.kt`) and physical Android APK sideload / device NFC tap walkthrough remain delegated to `.github/workflows/android-apk.yml` and physical device QA per `AGENTS.md` / `KI-01`.
+- **Next Immediate Action:**
+  - Push branch/commits to trigger `.github/workflows/android-apk.yml` and run physical Android device QA (onboarding, bottom sheets, NFC tap across Indonesian e-money cards, and auto-update prompt).
+
 ### Session 011 (2026-12-03, External Infrastructure, CI/CD & Android APK Verification)
 
 - **Completed:**

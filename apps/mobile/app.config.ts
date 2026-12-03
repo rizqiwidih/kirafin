@@ -4,15 +4,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'Kirafin',
   slug: 'kirafin',
-  version: '0.0.1',
+  version: '1.0.0',
   scheme: process.env.EXPO_PUBLIC_APP_SCHEME ?? 'kirafin',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   android: {
     package: 'app.kirafin.mobile',
-    permissions: ['android.permission.NFC'],
+    permissions: ['android.permission.NFC', 'android.permission.REQUEST_INSTALL_PACKAGES'],
     adaptiveIcon: {
-      backgroundColor: '#0F1215',
+      backgroundColor: '#0E110E',
     },
   },
   ios: {
@@ -21,6 +21,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   plugins: [
     'expo-router',
+    'expo-font',
     'expo-notifications',
     [
       'expo-speech-recognition',

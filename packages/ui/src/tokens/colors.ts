@@ -13,4 +13,14 @@ export interface KirafinColorTokens {
   readonly warning: string;
   readonly borderControl: string;
   readonly borderSubtle: string;
+  readonly avatarBg: string;
+  readonly avatarText: string;
+  readonly sheetBg: string;
+  readonly sheetSurface: string;
+  readonly sheetHandle: string;
+  readonly sheetTextPrimary: string;
+  readonly sheetTextSecondary: string;
+  readonly sheetAccentText: string;
+  readonly sheetBorder: string;
+  readonly autoCaptureDot: string;
 }

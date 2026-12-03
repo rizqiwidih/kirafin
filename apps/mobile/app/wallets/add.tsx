@@ -1,5 +1,7 @@
+import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import {
   getDefaultIncludeInTotalBalance,
+  getUiCopy,
   getWalletCardHex,
   INDONESIAN_WALLET_PRESETS,
   PAYLATER_PROVIDER_PRESETS,
@@ -8,12 +10,15 @@ import {
 } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_GAP_MIN_PX, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useRouter } from 'expo-router';
+import { ChevronLeft, CreditCard, FolderPlus, Plus, TrendingUp } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { WhiteBottomSheet } from '../../src/components/WhiteBottomSheet';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { useInvalidateWorkspace, useWalletGroupsQuery } from '../../src/hooks/useLedgerData';
-import { useSessionStore } from '../../src/stores';
+import { usePreferencesStore, useSessionStore } from '../../src/stores';
+import { triggerHaptic } from '../../src/utils/haptics';
 
 const CURRENCIES = ['IDR', 'USD', 'SGD', 'EUR', 'JPY', 'MYR', 'AUD'] as const;
 
@@ -22,9 +27,11 @@ export default function AddWalletWizardScreen() {
   const router = useRouter();
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const activeRole = useSessionStore((s) => s.activeRole);
+  const locale = usePreferencesStore((s) => s.resolvedLocale);
   const invalidate = useInvalidateWorkspace();
   const groupsQuery = useWalletGroupsQuery(activeWorkspaceId);
   const groups = groupsQuery.data ?? [];
+  const copy = getUiCopy(locale);
 
   const [step, setStep] = useState<1 | 2>(1);
   const [name, setName] = useState('');
@@ -45,6 +52,7 @@ export default function AddWalletWizardScreen() {
   const canManage = activeRole === 'admin' || activeRole === 'co_admin';
 
   function selectPreset(preset: WalletPresetDefinition) {
+    void triggerHaptic('light');
     setName(preset.label);
     setWalletType(preset.walletType);
     setInstitutionCode(preset.institutionCode);
@@ -55,6 +63,7 @@ export default function AddWalletWizardScreen() {
   }
 
   function selectCustomType(type: WalletType, defaultLabel: string, defaultColor: string) {
+    void triggerHaptic('light');
     setName(defaultLabel);
     setWalletType(type);
     setInstitutionCode(null);
@@ -66,6 +75,7 @@ export default function AddWalletWizardScreen() {
 
   async function handleCreateGroup() {
     if (!activeWorkspaceId || !newGroupName.trim()) return;
+    void triggerHaptic('success');
     const created = mobileRepository.upsertWalletGroupWithOutbox({
       workspaceId: activeWorkspaceId,
       name: newGroupName.trim(),
@@ -78,9 +88,11 @@ export default function AddWalletWizardScreen() {
 
   async function handleSaveWallet() {
     if (!activeWorkspaceId || !name.trim()) {
-      setStatusError('Wallet name is required.');
+      void triggerHaptic('warning');
+      setStatusError('Nama dompet wajib diisi.');
       return;
     }
+    void triggerHaptic('success');
     setStatusError(null);
     const openingMinor = Number.parseInt(openingBalanceText.replace(/[^0-9-]/g, ''), 10) || 0;
     const creditLimitMinor =
@@ -113,28 +125,30 @@ export default function AddWalletWizardScreen() {
     router.back();
   }
 
-  if (!canManage) {
-    return (
-      <View style={[styles.container, { backgroundColor: tokens.bg, padding: spacing.lg }]}>
-        <Text style={[styles.title, { color: tokens.textPrimary }]}>Restricted Access</Text>
-        <Text style={[styles.helper, { color: tokens.textSecondary }]}>
-          Only workspace Admins or Co-Admins can create wallets or wallet groups.
-        </Text>
-      </View>
-    );
-  }
-
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: tokens.bg }]}
-      contentContainerStyle={styles.content}
+    <WhiteBottomSheet
+      visible
+      onClose={() => router.back()}
+      title={step === 1 ? 'Tambah Dompet' : 'Detail Dompet'}
+      subtitle={`Langkah ${step} dari 2`}
+      snapPoints={['80%', '94%']}
     >
-      <Text style={[styles.stepTag, { color: tokens.textSecondary }]}>Step {step} / 2</Text>
-
-      {step === 1 ? (
-        <>
-          <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-            Indonesian Banks &amp; E-Wallets
+      {!canManage ? (
+        <View
+          style={[
+            styles.groupBox,
+            { backgroundColor: tokens.sheetSurface, borderRadius: radii.md },
+          ]}
+        >
+          <Text style={[styles.rowTitle, { color: tokens.sheetTextPrimary }]}>Akses Terbatas</Text>
+          <Text style={[styles.helper, { color: tokens.sheetTextSecondary }]}>
+            Hanya Admin atau Co-Admin yang dapat menambahkan dompet baru.
+          </Text>
+        </View>
+      ) : step === 1 ? (
+        <View style={styles.sectionStack}>
+          <Text style={[styles.sectionTitle, { color: tokens.sheetTextPrimary }]}>
+            Bank &amp; E-Wallet Indonesia
           </Text>
           <View style={styles.grid}>
             {INDONESIAN_WALLET_PRESETS.map((preset) => (
@@ -145,8 +159,8 @@ export default function AddWalletWizardScreen() {
                 style={[
                   styles.presetTile,
                   {
-                    backgroundColor: tokens.surface,
-                    borderColor: tokens.borderSubtle,
+                    backgroundColor: tokens.sheetSurface,
+                    borderColor: tokens.sheetBorder,
                     borderRadius: radii.md,
                   },
                 ]}
@@ -162,11 +176,14 @@ export default function AddWalletWizardScreen() {
                 >
                   <Text style={styles.presetCode}>{preset.shortCode}</Text>
                 </View>
-                <Text numberOfLines={1} style={[styles.presetLabel, { color: tokens.textPrimary }]}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.presetLabel, { color: tokens.sheetTextPrimary }]}
+                >
                   {preset.label}
                 </Text>
                 {preset.hasAutoNotification ? (
-                  <View style={[styles.autoDot, { backgroundColor: tokens.income }]} />
+                  <View style={[styles.autoDot, { backgroundColor: tokens.autoCaptureDot }]} />
                 ) : null}
               </Pressable>
             ))}
@@ -176,43 +193,48 @@ export default function AddWalletWizardScreen() {
               style={[
                 styles.presetTile,
                 {
-                  backgroundColor: tokens.surface,
-                  borderColor: tokens.borderControl,
+                  backgroundColor: tokens.sheetSurface,
+                  borderColor: '#A1A6A1',
                   borderStyle: 'dashed',
                   borderRadius: radii.md,
                 },
               ]}
             >
-              <Text style={[styles.plusSymbol, { color: tokens.textPrimary }]}>+</Text>
-              <Text style={[styles.presetLabel, { color: tokens.textPrimary }]}>Other</Text>
+              <Plus size={18} color={tokens.sheetTextPrimary} strokeWidth={2.2} />
+              <Text style={[styles.presetLabel, { color: tokens.sheetTextPrimary }]}>Lainnya</Text>
             </Pressable>
           </View>
 
           <View style={styles.legendRow}>
-            <View style={[styles.legendDot, { backgroundColor: tokens.income }]} />
-            <Text style={[styles.helper, { color: tokens.textSecondary }]}>
-              Transactions can be auto-logged from Android notifications.
+            <View style={[styles.legendDot, { backgroundColor: tokens.autoCaptureDot }]} />
+            <Text style={[styles.helper, { color: tokens.sheetTextSecondary }]}>
+              Titik hijau mendukung pencatatan otomatis dari notifikasi Android.
             </Text>
           </View>
 
-          <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>Other Types</Text>
-          <View style={styles.rowCardList}>
+          <Text style={[styles.sectionTitle, { color: tokens.sheetTextPrimary }]}>
+            Tipe Lainnya
+          </Text>
+          <View
+            style={[
+              styles.listGroup,
+              { backgroundColor: tokens.sheetSurface, borderRadius: radii.md },
+            ]}
+          >
             <Pressable
               accessibilityRole="button"
-              onPress={() => selectCustomType('credit_card', 'Credit Card', 'slate')}
-              style={[
-                styles.typeListRow,
-                {
-                  backgroundColor: tokens.surface,
-                  borderColor: tokens.borderSubtle,
-                  borderRadius: radii.md,
-                },
-              ]}
+              onPress={() => selectCustomType('credit_card', 'Kartu Kredit', 'slate')}
+              style={styles.typeListRow}
             >
-              <Text style={[styles.rowTitle, { color: tokens.textPrimary }]}>Credit Card</Text>
-              <Text style={[styles.helper, { color: tokens.textSecondary }]}>
-                Limit, due date, installments
-              </Text>
+              <CreditCard size={18} color={tokens.sheetAccentText} strokeWidth={2} />
+              <View style={styles.rowTextCol}>
+                <Text style={[styles.rowTitle, { color: tokens.sheetTextPrimary }]}>
+                  Kartu Kredit
+                </Text>
+                <Text style={[styles.helper, { color: tokens.sheetTextSecondary }]}>
+                  Limit, tanggal jatuh tempo, dan cicilan
+                </Text>
+              </View>
             </Pressable>
 
             <Pressable
@@ -233,17 +255,16 @@ export default function AddWalletWizardScreen() {
               }
               style={[
                 styles.typeListRow,
-                {
-                  backgroundColor: tokens.surface,
-                  borderColor: tokens.borderSubtle,
-                  borderRadius: radii.md,
-                },
+                { borderTopWidth: 1, borderTopColor: tokens.sheetBorder },
               ]}
             >
-              <Text style={[styles.rowTitle, { color: tokens.textPrimary }]}>PayLater</Text>
-              <Text style={[styles.helper, { color: tokens.textSecondary }]}>
-                GoPay Later, Kredivo, SPayLater
-              </Text>
+              <CreditCard size={18} color={tokens.sheetAccentText} strokeWidth={2} />
+              <View style={styles.rowTextCol}>
+                <Text style={[styles.rowTitle, { color: tokens.sheetTextPrimary }]}>PayLater</Text>
+                <Text style={[styles.helper, { color: tokens.sheetTextSecondary }]}>
+                  GoPay Later, Kredivo, SPayLater
+                </Text>
+              </View>
             </Pressable>
 
             <Pressable
@@ -251,19 +272,18 @@ export default function AddWalletWizardScreen() {
               onPress={() => router.replace('/wallets/scan-emoney')}
               style={[
                 styles.typeListRow,
-                {
-                  backgroundColor: tokens.surface,
-                  borderColor: tokens.borderSubtle,
-                  borderRadius: radii.md,
-                },
+                { borderTopWidth: 1, borderTopColor: tokens.sheetBorder },
               ]}
             >
-              <Text style={[styles.rowTitle, { color: tokens.textPrimary }]}>
-                E-Money Card (NFC Scan)
-              </Text>
-              <Text style={[styles.helper, { color: tokens.textSecondary }]}>
-                Mandiri e-money, BCA Flazz, TapCash, BRIZZI, JakCard, KMT
-              </Text>
+              <CreditCard size={18} color={tokens.sheetAccentText} strokeWidth={2} />
+              <View style={styles.rowTextCol}>
+                <Text style={[styles.rowTitle, { color: tokens.sheetTextPrimary }]}>
+                  Kartu e-money (Scan NFC)
+                </Text>
+                <Text style={[styles.helper, { color: tokens.sheetTextSecondary }]}>
+                  Mandiri e-money, Flazz, TapCash, BRIZZI, JakCard, KMT
+                </Text>
+              </View>
             </Pressable>
 
             <Pressable
@@ -271,17 +291,18 @@ export default function AddWalletWizardScreen() {
               onPress={() => setShowGroupCreator((prev) => !prev)}
               style={[
                 styles.typeListRow,
-                {
-                  backgroundColor: tokens.surface,
-                  borderColor: tokens.borderSubtle,
-                  borderRadius: radii.md,
-                },
+                { borderTopWidth: 1, borderTopColor: tokens.sheetBorder },
               ]}
             >
-              <Text style={[styles.rowTitle, { color: tokens.textPrimary }]}>Wallet Group</Text>
-              <Text style={[styles.helper, { color: tokens.textSecondary }]}>
-                Combine multiple wallets into one display group
-              </Text>
+              <FolderPlus size={18} color={tokens.sheetAccentText} strokeWidth={2} />
+              <View style={styles.rowTextCol}>
+                <Text style={[styles.rowTitle, { color: tokens.sheetTextPrimary }]}>
+                  Grup Dompet
+                </Text>
+                <Text style={[styles.helper, { color: tokens.sheetTextSecondary }]}>
+                  Kelompokkan beberapa dompet dalam satu grup
+                </Text>
+              </View>
             </Pressable>
           </View>
 
@@ -289,24 +310,20 @@ export default function AddWalletWizardScreen() {
             <View
               style={[
                 styles.groupBox,
-                {
-                  backgroundColor: tokens.surfaceElevated,
-                  borderColor: tokens.borderControl,
-                  borderRadius: radii.md,
-                },
+                { backgroundColor: tokens.sheetSurface, borderRadius: radii.md },
               ]}
             >
-              <TextInput
+              <BottomSheetTextInput
                 value={newGroupName}
                 onChangeText={setNewGroupName}
-                placeholder="Group name (e.g. Daily Banks)"
-                placeholderTextColor={tokens.textMuted}
+                placeholder="Nama grup (misal: Bank Harian)"
+                placeholderTextColor="#787E78"
                 style={[
                   styles.input,
                   {
-                    backgroundColor: tokens.surface,
-                    borderColor: tokens.borderControl,
-                    color: tokens.textPrimary,
+                    backgroundColor: tokens.sheetBg,
+                    borderColor: tokens.sheetBorder,
+                    color: tokens.sheetTextPrimary,
                     borderRadius: radii.sm,
                   },
                 ]}
@@ -316,78 +333,60 @@ export default function AddWalletWizardScreen() {
                 onPress={() => void handleCreateGroup()}
                 style={[
                   styles.primaryBtn,
-                  { backgroundColor: tokens.accent, borderRadius: radii.sm },
+                  { backgroundColor: tokens.accent, borderRadius: radii.full },
                 ]}
               >
-                <Text style={[styles.btnText, { color: tokens.onAccent }]}>Create Group</Text>
+                <Text style={[styles.primaryBtnText, { color: tokens.onAccent }]}>Buat Grup</Text>
               </Pressable>
             </View>
           ) : null}
 
-          <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-            Not a Wallet? Track in Assets
-          </Text>
-          <View style={styles.rowCardList}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.replace('/planning/investments')}
-              style={[
-                styles.typeListRow,
-                {
-                  backgroundColor: tokens.surface,
-                  borderColor: tokens.borderSubtle,
-                  borderRadius: radii.md,
-                },
-              ]}
-            >
-              <Text style={[styles.rowTitle, { color: tokens.textPrimary }]}>
-                Crypto, Stocks &amp; ETFs
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.replace('/planning/investments')}
+            style={[
+              styles.typeListRow,
+              { backgroundColor: tokens.sheetSurface, borderRadius: radii.md },
+            ]}
+          >
+            <TrendingUp size={18} color={tokens.sheetAccentText} strokeWidth={2} />
+            <View style={styles.rowTextCol}>
+              <Text style={[styles.rowTitle, { color: tokens.sheetTextPrimary }]}>
+                Aset &amp; Investasi (Emas, Saham, ETF, Kripto, Obligasi)
               </Text>
-              <Text style={[styles.helper, { color: tokens.textSecondary }]}>
-                Free spot rate refresh and manual price override
+              <Text style={[styles.helper, { color: tokens.sheetTextSecondary }]}>
+                Pantau portofolio dan nilai tukar tanpa batas dompet
               </Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.replace('/planning/investments')}
-              style={[
-                styles.typeListRow,
-                {
-                  backgroundColor: tokens.surface,
-                  borderColor: tokens.borderSubtle,
-                  borderRadius: radii.md,
-                },
-              ]}
-            >
-              <Text style={[styles.rowTitle, { color: tokens.textPrimary }]}>
-                Gold, Silver, Mutual Funds &amp; Bonds
-              </Text>
-              <Text style={[styles.helper, { color: tokens.textSecondary }]}>
-                Included in total workspace Net Worth
-              </Text>
-            </Pressable>
-          </View>
-        </>
+            </View>
+          </Pressable>
+        </View>
       ) : (
-        <View style={styles.formSection}>
-          <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>Wallet Details</Text>
-          <TextInput
+        <View style={styles.sectionStack}>
+          <Pressable accessibilityRole="button" onPress={() => setStep(1)} style={styles.backRow}>
+            <ChevronLeft size={16} color={tokens.sheetAccentText} strokeWidth={2} />
+            <Text style={[styles.backText, { color: tokens.sheetAccentText }]}>
+              Kembali pilih bank
+            </Text>
+          </Pressable>
+
+          <Text style={[styles.fieldLabel, { color: tokens.sheetTextSecondary }]}>Nama Dompet</Text>
+          <BottomSheetTextInput
             value={name}
             onChangeText={setName}
-            placeholder="Wallet name"
-            placeholderTextColor={tokens.textMuted}
+            placeholder="Contoh: BCA Utama"
+            placeholderTextColor="#787E78"
             style={[
               styles.input,
               {
-                backgroundColor: tokens.surface,
-                borderColor: tokens.borderControl,
-                color: tokens.textPrimary,
+                backgroundColor: tokens.sheetSurface,
+                borderColor: tokens.sheetBorder,
+                color: tokens.sheetTextPrimary,
                 borderRadius: radii.sm,
               },
             ]}
           />
 
+          <Text style={[styles.fieldLabel, { color: tokens.sheetTextSecondary }]}>Tipe</Text>
           <View style={styles.chipRow}>
             {(['cash', 'bank', 'e_wallet', 'credit_card', 'paylater', 'e_money'] as const).map(
               (t) => (
@@ -401,16 +400,15 @@ export default function AddWalletWizardScreen() {
                   style={[
                     styles.chip,
                     {
-                      backgroundColor: walletType === t ? tokens.accent : tokens.surface,
-                      borderColor: walletType === t ? tokens.accent : tokens.borderControl,
-                      borderRadius: radii.sm,
+                      backgroundColor: walletType === t ? tokens.accent : tokens.sheetSurface,
+                      borderRadius: radii.full,
                     },
                   ]}
                 >
                   <Text
                     style={{
-                      color: walletType === t ? tokens.onAccent : tokens.textPrimary,
-                      fontWeight: '600',
+                      color: walletType === t ? tokens.onAccent : tokens.sheetTextPrimary,
+                      fontFamily: 'PlusJakartaSans_600SemiBold',
                       fontSize: 12,
                     }}
                   >
@@ -421,32 +419,7 @@ export default function AddWalletWizardScreen() {
             )}
           </View>
 
-          {walletType === 'paylater' ? (
-            <View style={styles.chipRow}>
-              {PAYLATER_PROVIDER_PRESETS.map((p) => (
-                <Pressable
-                  key={p.id}
-                  accessibilityRole="button"
-                  onPress={() => {
-                    setName(p.label);
-                    setInstitutionCode(p.institutionCode);
-                    setColorToken(p.colorToken);
-                  }}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: tokens.surfaceElevated,
-                      borderColor: tokens.borderControl,
-                      borderRadius: radii.sm,
-                    },
-                  ]}
-                >
-                  <Text style={{ color: tokens.textPrimary, fontSize: 12 }}>{p.label}</Text>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-
+          <Text style={[styles.fieldLabel, { color: tokens.sheetTextSecondary }]}>Mata Uang</Text>
           <View style={styles.chipRow}>
             {CURRENCIES.map((c) => (
               <Pressable
@@ -456,17 +429,16 @@ export default function AddWalletWizardScreen() {
                 style={[
                   styles.chip,
                   {
-                    backgroundColor: currencyCode === c ? tokens.accent : tokens.surface,
-                    borderColor: currencyCode === c ? tokens.accent : tokens.borderControl,
-                    borderRadius: radii.sm,
+                    backgroundColor: currencyCode === c ? tokens.accent : tokens.sheetSurface,
+                    borderRadius: radii.full,
                   },
                 ]}
               >
                 <Text
                   style={{
-                    color: currencyCode === c ? tokens.onAccent : tokens.textPrimary,
+                    color: currencyCode === c ? tokens.onAccent : tokens.sheetTextPrimary,
+                    fontFamily: 'PlusJakartaSans_600SemiBold',
                     fontSize: 12,
-                    fontWeight: '600',
                   }}
                 >
                   {c}
@@ -475,243 +447,227 @@ export default function AddWalletWizardScreen() {
             ))}
           </View>
 
-          <TextInput
+          <Text style={[styles.fieldLabel, { color: tokens.sheetTextSecondary }]}>Saldo Awal</Text>
+          <BottomSheetTextInput
             value={openingBalanceText}
             onChangeText={setOpeningBalanceText}
             keyboardType="numeric"
-            placeholder="Opening balance (minor unit, e.g. 2086188)"
-            placeholderTextColor={tokens.textMuted}
+            placeholder="0"
+            placeholderTextColor="#787E78"
             style={[
               styles.input,
               {
-                backgroundColor: tokens.surface,
-                borderColor: tokens.borderControl,
-                color: tokens.textPrimary,
+                backgroundColor: tokens.sheetSurface,
+                borderColor: tokens.sheetBorder,
+                color: tokens.sheetTextPrimary,
                 borderRadius: radii.sm,
+                fontVariant: ['tabular-nums'],
               },
             ]}
           />
 
           {walletType === 'credit_card' || walletType === 'paylater' ? (
-            <>
-              <TextInput
-                value={creditLimitText}
-                onChangeText={setCreditLimitText}
-                keyboardType="numeric"
-                placeholder="Credit or PayLater limit"
-                placeholderTextColor={tokens.textMuted}
-                style={[
-                  styles.input,
-                  {
-                    backgroundColor: tokens.surface,
-                    borderColor: tokens.borderControl,
-                    color: tokens.textPrimary,
-                    borderRadius: radii.sm,
-                  },
-                ]}
-              />
-              <TextInput
-                value={dueDayText}
-                onChangeText={setDueDayText}
-                keyboardType="numeric"
-                placeholder="Monthly due day (1 to 31 for H-3 reminder)"
-                placeholderTextColor={tokens.textMuted}
-                style={[
-                  styles.input,
-                  {
-                    backgroundColor: tokens.surface,
-                    borderColor: tokens.borderControl,
-                    color: tokens.textPrimary,
-                    borderRadius: radii.sm,
-                  },
-                ]}
-              />
-            </>
+            <View style={styles.rowTwoCol}>
+              <View style={{ flex: 1, gap: 6 }}>
+                <Text style={[styles.fieldLabel, { color: tokens.sheetTextSecondary }]}>Limit</Text>
+                <BottomSheetTextInput
+                  value={creditLimitText}
+                  onChangeText={setCreditLimitText}
+                  keyboardType="numeric"
+                  placeholder="5000000"
+                  placeholderTextColor="#787E78"
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: tokens.sheetSurface,
+                      borderColor: tokens.sheetBorder,
+                      color: tokens.sheetTextPrimary,
+                      borderRadius: radii.sm,
+                    },
+                  ]}
+                />
+              </View>
+              <View style={{ flex: 1, gap: 6 }}>
+                <Text style={[styles.fieldLabel, { color: tokens.sheetTextSecondary }]}>
+                  Tgl Jatuh Tempo
+                </Text>
+                <BottomSheetTextInput
+                  value={dueDayText}
+                  onChangeText={setDueDayText}
+                  keyboardType="numeric"
+                  placeholder="25"
+                  placeholderTextColor="#787E78"
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: tokens.sheetSurface,
+                      borderColor: tokens.sheetBorder,
+                      color: tokens.sheetTextPrimary,
+                      borderRadius: radii.sm,
+                    },
+                  ]}
+                />
+              </View>
+            </View>
           ) : null}
 
           {groups.length > 0 ? (
-            <View style={styles.chipRow}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setSelectedGroupId(null)}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: selectedGroupId === null ? tokens.accent : tokens.surface,
-                    borderColor: selectedGroupId === null ? tokens.accent : tokens.borderControl,
-                    borderRadius: radii.sm,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    color: selectedGroupId === null ? tokens.onAccent : tokens.textPrimary,
-                    fontSize: 12,
-                  }}
-                >
-                  No Group
-                </Text>
-              </Pressable>
-              {groups.map((g) => (
+            <View style={{ gap: 6 }}>
+              <Text style={[styles.fieldLabel, { color: tokens.sheetTextSecondary }]}>Grup</Text>
+              <View style={styles.chipRow}>
                 <Pressable
-                  key={g.id}
                   accessibilityRole="button"
-                  onPress={() => setSelectedGroupId(g.id)}
+                  onPress={() => setSelectedGroupId(null)}
                   style={[
                     styles.chip,
                     {
-                      backgroundColor: selectedGroupId === g.id ? tokens.accent : tokens.surface,
-                      borderColor: selectedGroupId === g.id ? tokens.accent : tokens.borderControl,
-                      borderRadius: radii.sm,
+                      backgroundColor: !selectedGroupId ? tokens.accent : tokens.sheetSurface,
+                      borderRadius: radii.full,
                     },
                   ]}
                 >
                   <Text
                     style={{
-                      color: selectedGroupId === g.id ? tokens.onAccent : tokens.textPrimary,
+                      color: !selectedGroupId ? tokens.onAccent : tokens.sheetTextPrimary,
                       fontSize: 12,
+                      fontWeight: '600',
                     }}
                   >
-                    {g.name}
+                    Tanpa Grup
                   </Text>
                 </Pressable>
-              ))}
+                {groups.map((g) => (
+                  <Pressable
+                    key={g.id}
+                    accessibilityRole="button"
+                    onPress={() => setSelectedGroupId(g.id)}
+                    style={[
+                      styles.chip,
+                      {
+                        backgroundColor:
+                          selectedGroupId === g.id ? tokens.accent : tokens.sheetSurface,
+                        borderRadius: radii.full,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: selectedGroupId === g.id ? tokens.onAccent : tokens.sheetTextPrimary,
+                        fontSize: 12,
+                        fontWeight: '600',
+                      }}
+                    >
+                      {g.name}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
           ) : null}
 
-          <View style={styles.switchRow}>
+          <View
+            style={[
+              styles.switchRow,
+              { backgroundColor: tokens.sheetSurface, borderRadius: radii.md },
+            ]}
+          >
             <View style={{ flex: 1 }}>
-              <Text style={[styles.rowTitle, { color: tokens.textPrimary }]}>
-                Include in total recorded balance
+              <Text style={[styles.rowTitle, { color: tokens.sheetTextPrimary }]}>
+                Hitung dalam Saldo Total
               </Text>
-              <Text style={[styles.helper, { color: tokens.textSecondary }]}>
-                Credit cards and PayLater default off so liabilities stay separate.
+              <Text style={[styles.helper, { color: tokens.sheetTextSecondary }]}>
+                Sertakan saldo dompet ini di ringkasan Beranda
               </Text>
             </View>
             <Switch value={includeInTotal} onValueChange={setIncludeInTotal} />
           </View>
 
-          {statusError ? (
-            <Text style={[styles.helper, { color: tokens.expense }]}>{statusError}</Text>
-          ) : null}
+          {statusError ? <Text style={[styles.errorText]}>{statusError}</Text> : null}
 
-          <View style={styles.actionRow}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setStep(1)}
-              style={[
-                styles.secondaryBtn,
-                {
-                  backgroundColor: tokens.surface,
-                  borderColor: tokens.borderControl,
-                  borderRadius: radii.sm,
-                },
-              ]}
-            >
-              <Text style={[styles.btnText, { color: tokens.textPrimary }]}>Back</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void handleSaveWallet()}
-              style={[
-                styles.primaryBtn,
-                { flex: 1, backgroundColor: tokens.accent, borderRadius: radii.sm },
-              ]}
-            >
-              <Text style={[styles.btnText, { color: tokens.onAccent }]}>Save Wallet</Text>
-            </Pressable>
-          </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void handleSaveWallet()}
+            style={({ pressed }) => [
+              styles.primaryBtn,
+              {
+                backgroundColor: tokens.accent,
+                borderRadius: radii.full,
+                opacity: pressed ? 0.9 : 1,
+              },
+            ]}
+          >
+            <Text style={[styles.primaryBtnText, { color: tokens.onAccent }]}>
+              {copy.common.save}
+            </Text>
+          </Pressable>
         </View>
       )}
-    </ScrollView>
+    </WhiteBottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { padding: spacing.md, gap: spacing.md, paddingBottom: 48 },
-  stepTag: { fontSize: 12, fontWeight: '600' },
-  title: { fontSize: 20, fontWeight: '700' },
-  sectionTitle: { fontSize: 15, fontWeight: '700', marginTop: 4 },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: TOUCH_TARGET_GAP_MIN_PX,
-  },
+  sectionStack: { gap: spacing.md },
+  sectionTitle: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, fontWeight: '700' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: TOUCH_TARGET_GAP_MIN_PX },
   presetTile: {
-    width: '31%',
+    width: '31.5%',
     minHeight: 84,
     borderWidth: 1,
+    padding: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 8,
     gap: 6,
     position: 'relative',
   },
-  presetIconBox: {
-    width: 38,
-    height: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
+  presetIconBox: { width: 38, height: 28, alignItems: 'center', justifyContent: 'center' },
+  presetCode: {
+    color: '#FFFFFF',
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 10,
+    fontWeight: '700',
   },
-  presetCode: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
-  presetLabel: { fontSize: 12, fontWeight: '600', textAlign: 'center' },
-  autoDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    position: 'absolute',
-    bottom: 8,
-    right: 8,
-  },
-  plusSymbol: { fontSize: 22, fontWeight: '600' },
+  presetLabel: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, fontWeight: '600' },
+  autoDot: { width: 8, height: 8, borderRadius: 9999, position: 'absolute', top: 8, right: 8 },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  legendDot: { width: 8, height: 8, borderRadius: 4 },
-  helper: { fontSize: 12 },
-  rowCardList: { gap: spacing.xs },
+  legendDot: { width: 8, height: 8, borderRadius: 9999 },
+  listGroup: { overflow: 'hidden' },
   typeListRow: {
-    minHeight: TOUCH_TARGET_MIN_PX,
-    borderWidth: 1,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 12,
-    gap: 2,
+    minHeight: TOUCH_TARGET_MIN_PX + 12,
+    padding: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
-  rowTitle: { fontSize: 14, fontWeight: '600' },
-  groupBox: { borderWidth: 1, padding: spacing.md, gap: spacing.sm },
-  formSection: { gap: spacing.md },
+  rowTextCol: { flex: 1, gap: 2 },
+  rowTitle: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, fontWeight: '600' },
+  helper: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, lineHeight: 17 },
+  groupBox: { padding: 14, gap: 10 },
+  fieldLabel: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, fontWeight: '600' },
   input: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
+    fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 15,
   },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: TOUCH_TARGET_GAP_MIN_PX },
-  chip: {
-    minHeight: TOUCH_TARGET_MIN_PX,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { minHeight: 38, paddingHorizontal: 14, justifyContent: 'center' },
+  rowTwoCol: { flexDirection: 'row', gap: 10 },
   switchRow: {
+    padding: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: 12,
   },
-  actionRow: { flexDirection: 'row', gap: TOUCH_TARGET_GAP_MIN_PX },
-  secondaryBtn: {
-    minHeight: TOUCH_TARGET_MIN_PX,
-    borderWidth: 1,
-    paddingHorizontal: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+  backRow: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36 },
+  backText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, fontWeight: '600' },
+  errorText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: '#BE123C' },
   primaryBtn: {
-    minHeight: TOUCH_TARGET_MIN_PX,
-    paddingHorizontal: 18,
+    minHeight: TOUCH_TARGET_MIN_PX + 4,
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: 20,
   },
-  btnText: { fontSize: 14, fontWeight: '700' },
+  primaryBtnText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, fontWeight: '700' },
 });

@@ -1,6 +1,11 @@
+import { getUiCopy } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BellRing, CalendarClock, CreditCard, PieChart } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../hooks/useAppTheme';
+import { usePreferencesStore } from '../stores';
+import { triggerHaptic } from '../utils/haptics';
+import { WhiteBottomSheet } from './WhiteBottomSheet';
 
 export interface ReminderOptInModalProps {
   readonly visible: boolean;
@@ -14,158 +19,183 @@ export function ReminderOptInModal({
   onDismiss,
 }: ReminderOptInModalProps) {
   const { tokens } = useAppTheme();
+  const locale = usePreferencesStore((s) => s.resolvedLocale);
+  const copy = getUiCopy(locale);
+
+  const benefits = [
+    {
+      key: 'bills',
+      icon: CalendarClock,
+      text: copy.onboarding.reminderItemBills,
+    },
+    {
+      key: 'budget',
+      icon: PieChart,
+      text: copy.onboarding.reminderItemBudget,
+    },
+    {
+      key: 'credit',
+      icon: CreditCard,
+      text: copy.onboarding.reminderItemCredit,
+    },
+  ] as const;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onDismiss}>
-      <View style={styles.backdrop}>
+    <WhiteBottomSheet
+      visible={visible}
+      onClose={onDismiss}
+      snapPoints={['58%', '76%']}
+      scrollable={false}
+    >
+      <View style={styles.container}>
+        <View
+          style={[styles.iconBadge, { backgroundColor: tokens.accent, borderRadius: radii.full }]}
+        >
+          <BellRing size={24} color={tokens.onAccent} strokeWidth={2} />
+        </View>
+
+        <Text style={[styles.title, { color: tokens.sheetTextPrimary }]}>
+          {copy.onboarding.reminderTitle}
+        </Text>
+        <Text style={[styles.subtitle, { color: tokens.sheetTextSecondary }]}>
+          {copy.onboarding.reminderSubtitle}
+        </Text>
+
         <View
           style={[
-            styles.sheet,
+            styles.benefitCard,
             {
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderSubtle,
-              borderTopLeftRadius: radii.lg,
-              borderTopRightRadius: radii.lg,
+              backgroundColor: tokens.sheetSurface,
+              borderRadius: radii.md,
+              padding: spacing.md,
             },
           ]}
         >
-          <View style={[styles.handle, { backgroundColor: tokens.borderControl }]} />
+          {benefits.map((item, idx) => {
+            const Icon = item.icon;
+            return (
+              <View
+                key={item.key}
+                style={[
+                  styles.benefitRow,
+                  idx > 0
+                    ? { borderTopWidth: 1, borderTopColor: tokens.sheetBorder, paddingTop: 10 }
+                    : null,
+                ]}
+              >
+                <Icon size={18} color={tokens.sheetAccentText} strokeWidth={2} />
+                <Text style={[styles.benefitText, { color: tokens.sheetTextPrimary }]}>
+                  {item.text}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
 
-          <Text style={[styles.title, { color: tokens.textPrimary }]}>
-            Want reminders before bills are due?
-          </Text>
-          <Text style={[styles.subtitle, { color: tokens.textSecondary }]}>
-            Kirafin sends only essential local reminders. Adjust each type anytime in Settings.
-          </Text>
-
-          <View style={styles.rowList}>
-            <View
-              style={[
-                styles.itemRow,
-                { backgroundColor: tokens.surfaceElevated, borderRadius: radii.md },
-              ]}
-            >
-              <Text style={[styles.itemTitle, { color: tokens.textPrimary }]}>
-                Recurring bills tomorrow
-              </Text>
-              <Text style={[styles.itemDesc, { color: tokens.textSecondary }]}>
-                Subscriptions and installments 1 day before due date
-              </Text>
-            </View>
-
-            <View
-              style={[
-                styles.itemRow,
-                { backgroundColor: tokens.surfaceElevated, borderRadius: radii.md },
-              ]}
-            >
-              <Text style={[styles.itemTitle, { color: tokens.textPrimary }]}>
-                Budget nearing limit
-              </Text>
-              <Text style={[styles.itemDesc, { color: tokens.textSecondary }]}>
-                When cycle spending reaches 80% of cap
-              </Text>
-            </View>
-
-            <View
-              style={[
-                styles.itemRow,
-                { backgroundColor: tokens.surfaceElevated, borderRadius: radii.md },
-              ]}
-            >
-              <Text style={[styles.itemTitle, { color: tokens.textPrimary }]}>
-                Credit card or PayLater due in 3 days
-              </Text>
-              <Text style={[styles.itemDesc, { color: tokens.textSecondary }]}>
-                Helps you settle early and avoid late fees
-              </Text>
-            </View>
-          </View>
-
+        <View style={styles.actions}>
           <Pressable
             accessibilityRole="button"
-            onPress={onAllowNotifications}
-            style={[
+            onPress={() => {
+              void triggerHaptic('medium');
+              onAllowNotifications();
+            }}
+            style={({ pressed }) => [
               styles.primaryBtn,
-              { backgroundColor: tokens.accent, borderRadius: radii.full },
+              {
+                backgroundColor: tokens.accent,
+                borderRadius: radii.full,
+                opacity: pressed ? 0.9 : 1,
+              },
             ]}
           >
-            <Text style={[styles.primaryText, { color: tokens.onAccent }]}>
-              Allow Notifications
+            <Text style={[styles.primaryBtnText, { color: tokens.onAccent }]}>
+              {copy.onboarding.allowNotifications}
             </Text>
           </Pressable>
 
           <Pressable
             accessibilityRole="button"
-            onPress={onDismiss}
-            style={[styles.secondaryBtn, { borderRadius: radii.full }]}
+            onPress={() => {
+              void triggerHaptic('light');
+              onDismiss();
+            }}
+            style={({ pressed }) => [
+              styles.secondaryBtn,
+              {
+                backgroundColor: tokens.sheetSurface,
+                borderRadius: radii.full,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
           >
-            <Text style={[styles.secondaryText, { color: tokens.textSecondary }]}>Not Now</Text>
+            <Text style={[styles.secondaryBtnText, { color: tokens.sheetTextPrimary }]}>
+              {copy.onboarding.notNow}
+            </Text>
           </Pressable>
         </View>
       </View>
-    </Modal>
+    </WhiteBottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+  container: {
+    gap: spacing.md,
   },
-  sheet: {
-    borderTopWidth: 1,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xl,
-    gap: spacing.sm,
-  },
-  handle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 6,
+  iconBadge: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   title: {
-    fontSize: 20,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 21,
     fontWeight: '700',
+    lineHeight: 28,
   },
   subtitle: {
-    fontSize: 13,
-  },
-  rowList: {
-    gap: 8,
-    marginVertical: 6,
-  },
-  itemRow: {
-    padding: spacing.md,
-    gap: 2,
-  },
-  itemTitle: {
+    fontFamily: 'PlusJakartaSans_400Regular',
     fontSize: 14,
-    fontWeight: '700',
+    lineHeight: 20,
   },
-  itemDesc: {
-    fontSize: 12,
+  benefitCard: {
+    gap: 10,
   },
-  primaryBtn: {
-    minHeight: TOUCH_TARGET_MIN_PX,
-    justifyContent: 'center',
+  benefitRow: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
+  },
+  benefitText: {
+    flex: 1,
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  actions: {
+    gap: 10,
     marginTop: 4,
   },
-  primaryText: {
+  primaryBtn: {
+    minHeight: TOUCH_TARGET_MIN_PX + 4,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+  primaryBtnText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 15,
     fontWeight: '700',
   },
   secondaryBtn: {
-    minHeight: TOUCH_TARGET_MIN_PX,
+    minHeight: TOUCH_TARGET_MIN_PX + 2,
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: 20,
   },
-  secondaryText: {
+  secondaryBtnText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 14,
     fontWeight: '600',
   },

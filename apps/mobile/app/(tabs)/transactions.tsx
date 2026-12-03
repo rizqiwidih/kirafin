@@ -1,9 +1,18 @@
-import { DEFAULT_BALANCE_MASK, formatMoney } from '@kirafin/core';
+import { DEFAULT_BALANCE_MASK, formatMoney, getUiCopy } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_GAP_MIN_PX, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useRouter } from 'expo-router';
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  Copy,
+  Search,
+  Trash2,
+} from 'lucide-react-native';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { EmptyStateCard, ErrorStateCard, LoadingStateCard } from '../../src/components/StateViews';
+import { WhiteBottomSheet } from '../../src/components/WhiteBottomSheet';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import {
@@ -12,9 +21,18 @@ import {
   useTransactionsQuery,
   useWalletsQuery,
 } from '../../src/hooks/useLedgerData';
-import { usePrivacyStore, useSessionStore } from '../../src/stores';
+import { usePreferencesStore, usePrivacyStore, useSessionStore } from '../../src/stores';
+import { triggerHaptic } from '../../src/utils/haptics';
 
 type FilterKind = 'all' | 'expense' | 'income' | 'transfer' | 'adjustment';
+
+const FILTER_LABELS: Record<FilterKind, { readonly id: string; readonly en: string }> = {
+  all: { id: 'Semua', en: 'All' },
+  expense: { id: 'Keluar', en: 'Expense' },
+  income: { id: 'Masuk', en: 'Income' },
+  transfer: { id: 'Transfer', en: 'Transfer' },
+  adjustment: { id: 'Penyesuaian', en: 'Adjustment' },
+};
 
 export default function TransactionsScreen() {
   const { tokens } = useAppTheme();
@@ -23,7 +41,9 @@ export default function TransactionsScreen() {
   const activeRole = useSessionStore((s) => s.activeRole);
   const userId = useSessionStore((s) => s.user.id);
   const isBalanceVisible = usePrivacyStore((s) => s.isBalanceVisible);
+  const locale = usePreferencesStore((s) => s.resolvedLocale);
   const invalidate = useInvalidateWorkspace();
+  const copy = getUiCopy(locale);
 
   const transactionsQuery = useTransactionsQuery(activeWorkspaceId);
   const categoriesQuery = useCategoriesQuery(activeWorkspaceId);
@@ -50,7 +70,6 @@ export default function TransactionsScreen() {
     return true;
   });
 
-  // Group transactions by local YYYY-MM-DD date.
   const groupsMap = new Map<string, typeof filtered>();
   for (const tx of filtered) {
     const dayKey = tx.occurredAt.slice(0, 10);
@@ -63,6 +82,7 @@ export default function TransactionsScreen() {
 
   async function handleDelete(txId: string) {
     if (!activeWorkspaceId) return;
+    void triggerHaptic('warning');
     mobileRepository.softDeleteTransactionWithOutbox({
       workspaceId: activeWorkspaceId,
       transactionId: txId,
@@ -73,6 +93,7 @@ export default function TransactionsScreen() {
 
   async function handleDuplicate(tx: NonNullable<typeof selectedTx>) {
     if (!activeWorkspaceId) return;
+    void triggerHaptic('success');
     mobileRepository.recordTransactionWithOutbox({
       workspaceId: activeWorkspaceId,
       walletId: tx.walletId,
@@ -97,21 +118,25 @@ export default function TransactionsScreen() {
           { padding: spacing.md, borderBottomColor: tokens.borderSubtle },
         ]}
       >
-        <TextInput
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search merchant, note, or category"
-          placeholderTextColor={tokens.textMuted}
+        <View
           style={[
-            styles.searchInput,
+            styles.searchWrap,
             {
               backgroundColor: tokens.surface,
-              borderColor: tokens.borderControl,
-              color: tokens.textPrimary,
-              borderRadius: radii.sm,
+              borderColor: tokens.borderSubtle,
+              borderRadius: radii.full,
             },
           ]}
-        />
+        >
+          <Search size={16} color={tokens.textMuted} strokeWidth={2} />
+          <TextInput
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Cari merchant, catatan, atau kategori"
+            placeholderTextColor={tokens.textMuted}
+            style={[styles.searchInput, { color: tokens.textPrimary }]}
+          />
+        </View>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -123,23 +148,26 @@ export default function TransactionsScreen() {
               <Pressable
                 key={kind}
                 accessibilityRole="button"
-                onPress={() => setFilterKind(kind)}
+                onPress={() => {
+                  void triggerHaptic('light');
+                  setFilterKind(kind);
+                }}
                 style={[
                   styles.chip,
                   {
                     backgroundColor: active ? tokens.accent : tokens.surface,
-                    borderColor: active ? tokens.accent : tokens.borderControl,
-                    borderRadius: radii.sm,
+                    borderColor: active ? tokens.accent : tokens.borderSubtle,
+                    borderRadius: radii.full,
                   },
                 ]}
               >
                 <Text
                   style={[
                     styles.chipText,
-                    { color: active ? tokens.onAccent : tokens.textPrimary },
+                    { color: active ? tokens.onAccent : tokens.textSecondary },
                   ]}
                 >
-                  {kind.charAt(0).toUpperCase() + kind.slice(1)}
+                  {FILTER_LABELS[kind][locale]}
                 </Text>
               </Pressable>
             );
@@ -149,32 +177,33 @@ export default function TransactionsScreen() {
 
       <ScrollView contentContainerStyle={[styles.listContent, { padding: spacing.md }]}>
         {transactionsQuery.isLoading ? (
-          <LoadingStateCard label="Loading transactions ledger" />
+          <LoadingStateCard label={copy.common.loadingData} />
         ) : transactionsQuery.error ? (
           <ErrorStateCard
-            title="Unable to load transactions"
+            title="Gagal memuat riwayat transaksi"
             cause={
               transactionsQuery.error instanceof Error
                 ? transactionsQuery.error.message
-                : 'Local database query failed'
+                : 'Kesalahan database lokal'
             }
+            retryLabel={copy.common.retry}
             onRetry={() => void transactionsQuery.refetch()}
           />
         ) : groupedDays.length === 0 ? (
           transactions.length === 0 ? (
             <EmptyStateCard
-              title="No transactions recorded yet"
-              cause="Log your first transaction with the + button below."
-              actionLabel={activeRole !== 'viewer' ? 'Add Transaction' : undefined}
+              title="Belum ada transaksi"
+              cause="Catat pengeluaran atau pemasukan pertama Anda dengan tombol + di bawah."
+              actionLabel={activeRole !== 'viewer' ? 'Catat Transaksi' : undefined}
               onAction={
                 activeRole !== 'viewer' ? () => router.push('/quick-add/keypad') : undefined
               }
             />
           ) : (
             <EmptyStateCard
-              title="No transactions match these filters"
-              cause="Try clearing your search query or switching back to All."
-              actionLabel="Reset Filters"
+              title="Tidak ada transaksi yang cocok"
+              cause="Coba hapus kata kunci pencarian atau pilih filter Semua."
+              actionLabel="Reset Filter"
               onAction={() => {
                 setSearch('');
                 setFilterKind('all');
@@ -199,26 +228,43 @@ export default function TransactionsScreen() {
                   const isIncome =
                     tx.type === 'income' ||
                     (tx.type === 'adjustment' && tx.adjustmentDirection !== 'out');
-                  const sign = tx.type === 'transfer' ? '' : isIncome ? '+' : '-';
-                  const amountColor =
-                    tx.type === 'transfer'
-                      ? tokens.textPrimary
-                      : isIncome
-                        ? tokens.income
-                        : tokens.expense;
+                  const isTransfer = tx.type === 'transfer';
+                  const sign = isTransfer ? '' : isIncome ? '+' : '-';
+                  const amountColor = isTransfer
+                    ? tokens.textPrimary
+                    : isIncome
+                      ? tokens.income
+                      : tokens.expense;
                   const catName = tx.categoryId
-                    ? (categoryMap.get(tx.categoryId) ?? 'Category')
+                    ? (categoryMap.get(tx.categoryId) ?? 'Kategori')
                     : tx.type;
+                  const TxIcon = isTransfer
+                    ? ArrowLeftRight
+                    : isIncome
+                      ? ArrowDownLeft
+                      : ArrowUpRight;
+
                   return (
                     <Pressable
                       key={tx.id}
                       accessibilityRole="button"
-                      onPress={() => setSelectedTxId(tx.id)}
+                      onPress={() => {
+                        void triggerHaptic('light');
+                        setSelectedTxId(tx.id);
+                      }}
                       style={[
                         styles.row,
                         idx > 0 ? { borderTopColor: tokens.borderSubtle, borderTopWidth: 1 } : null,
                       ]}
                     >
+                      <View
+                        style={[
+                          styles.txIconCircle,
+                          { backgroundColor: tokens.surfaceElevated, borderRadius: radii.full },
+                        ]}
+                      >
+                        <TxIcon size={15} color={amountColor} strokeWidth={2} />
+                      </View>
                       <View style={styles.rowText}>
                         <Text
                           style={[styles.rowTitle, { color: tokens.textPrimary }]}
@@ -227,7 +273,7 @@ export default function TransactionsScreen() {
                           {tx.merchantName || tx.note || catName}
                         </Text>
                         <Text style={[styles.rowMeta, { color: tokens.textSecondary }]}>
-                          {catName} · {walletMap.get(tx.walletId) ?? 'Wallet'}
+                          {catName} · {walletMap.get(tx.walletId) ?? 'Dompet'}
                         </Text>
                       </View>
                       <Text style={[styles.rowAmount, { color: amountColor }]}>
@@ -244,146 +290,148 @@ export default function TransactionsScreen() {
         )}
       </ScrollView>
 
-      <Modal
+      <WhiteBottomSheet
         visible={Boolean(selectedTx)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSelectedTxId(null)}
+        onClose={() => setSelectedTxId(null)}
+        title={selectedTx?.merchantName || selectedTx?.note || 'Detail Transaksi'}
+        subtitle={
+          selectedTx
+            ? `${selectedTx.occurredAt.slice(0, 10)} · ${walletMap.get(selectedTx.walletId) ?? 'Dompet'}`
+            : ''
+        }
+        snapPoints={['44%', '62%']}
+        scrollable={false}
       >
-        <View style={styles.modalBackdrop}>
-          <View
-            style={[
-              styles.modalCard,
-              {
-                backgroundColor: tokens.surfaceElevated,
-                borderColor: tokens.borderControl,
-                borderRadius: radii.lg,
-                padding: spacing.lg,
-              },
-            ]}
-          >
-            {selectedTx ? (
-              <>
-                <Text style={[styles.modalTitle, { color: tokens.textPrimary }]}>
-                  {selectedTx.merchantName || selectedTx.type}
-                </Text>
-                <Text style={[styles.rowMeta, { color: tokens.textSecondary }]}>
-                  {formatMoney(selectedTx.amountMinor, selectedTx.currencyCode)} ·{' '}
-                  {selectedTx.occurredAt.slice(0, 10)}
-                </Text>
-                {selectedTx.note ? (
-                  <Text style={[styles.rowMeta, { color: tokens.textPrimary }]}>
-                    {selectedTx.note}
-                  </Text>
-                ) : null}
+        {selectedTx ? (
+          <View style={{ gap: spacing.md }}>
+            <View
+              style={[
+                styles.sheetDetailCard,
+                {
+                  backgroundColor: tokens.sheetSurface,
+                  borderRadius: radii.md,
+                  padding: spacing.md,
+                },
+              ]}
+            >
+              <Text style={[styles.sheetLabel, { color: tokens.sheetTextSecondary }]}>Nominal</Text>
+              <Text style={[styles.sheetAmount, { color: tokens.sheetTextPrimary }]}>
+                {isBalanceVisible
+                  ? formatMoney(selectedTx.amountMinor, selectedTx.currencyCode)
+                  : DEFAULT_BALANCE_MASK}
+              </Text>
+            </View>
 
-                {activeRole !== 'viewer' ? (
-                  <View style={styles.modalActions}>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => void handleDuplicate(selectedTx)}
-                      style={[
-                        styles.actionBtn,
-                        {
-                          backgroundColor: tokens.surface,
-                          borderColor: tokens.borderControl,
-                          borderWidth: 1,
-                          borderRadius: radii.sm,
-                        },
-                      ]}
-                    >
-                      <Text style={[styles.chipText, { color: tokens.textPrimary }]}>
-                        Duplicate
-                      </Text>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => void handleDelete(selectedTx.id)}
-                      style={[
-                        styles.actionBtn,
-                        { backgroundColor: tokens.expense, borderRadius: radii.sm },
-                      ]}
-                    >
-                      <Text style={[styles.chipText, { color: tokens.onAccent }]}>Delete</Text>
-                    </Pressable>
-                  </View>
-                ) : null}
-
+            {activeRole !== 'viewer' ? (
+              <View style={styles.modalRow}>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => setSelectedTxId(null)}
+                  onPress={() => void handleDuplicate(selectedTx)}
                   style={[
-                    styles.closeBtn,
+                    styles.modalBtn,
+                    { backgroundColor: tokens.accent, borderRadius: radii.full },
+                  ]}
+                >
+                  <Copy size={15} color={tokens.onAccent} strokeWidth={2} />
+                  <Text style={[styles.btnText, { color: tokens.onAccent }]}>Duplikat</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void handleDelete(selectedTx.id)}
+                  style={[
+                    styles.modalBtn,
                     {
-                      backgroundColor: tokens.surface,
-                      borderColor: tokens.borderControl,
+                      backgroundColor: '#FEF2F2',
+                      borderColor: '#FCA5A5',
                       borderWidth: 1,
-                      borderRadius: radii.sm,
+                      borderRadius: radii.full,
                     },
                   ]}
                 >
-                  <Text style={[styles.chipText, { color: tokens.textPrimary }]}>Close</Text>
+                  <Trash2 size={15} color="#B91C1C" strokeWidth={2} />
+                  <Text style={[styles.btnText, { color: '#B91C1C' }]}>Hapus</Text>
                 </Pressable>
-              </>
+              </View>
             ) : null}
           </View>
-        </View>
-      </Modal>
+        ) : null}
+      </WhiteBottomSheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  controlsBox: { gap: 10, borderBottomWidth: 1 },
-  searchInput: {
+  controlsBox: { gap: spacing.sm, borderBottomWidth: 1 },
+  searchWrap: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  searchInput: {
+    flex: 1,
+    fontFamily: 'PlusJakartaSans_400Regular',
     fontSize: 14,
   },
   chipsRow: { gap: TOUCH_TARGET_GAP_MIN_PX },
   chip: {
-    minHeight: TOUCH_TARGET_MIN_PX,
-    borderWidth: 1,
+    minHeight: TOUCH_TARGET_MIN_PX - 4,
     paddingHorizontal: 14,
+    borderWidth: 1,
     justifyContent: 'center',
-    alignItems: 'center',
   },
-  chipText: { fontSize: 13, fontWeight: '600' },
-  listContent: { gap: spacing.md, paddingBottom: 40 },
+  chipText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, fontWeight: '600' },
+  listContent: { gap: spacing.md, paddingBottom: 96 },
   dayGroup: { gap: 6 },
-  dayHeader: { fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  dayHeader: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 12,
+    fontWeight: '600',
+    paddingHorizontal: 2,
+  },
   groupCard: { borderWidth: 1, overflow: 'hidden' },
   row: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 14,
+    minHeight: 60,
     gap: 12,
   },
+  txIconCircle: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   rowText: { flex: 1, gap: 2 },
-  rowTitle: { fontSize: 15, fontWeight: '600' },
-  rowMeta: { fontSize: 12 },
-  rowAmount: { fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  modalBackdrop: {
-    flex: 1,
-    justifyContent: 'center',
-    padding: spacing.lg,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+  rowTitle: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, fontWeight: '600' },
+  rowMeta: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12 },
+  rowAmount: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 14,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
-  modalCard: { borderWidth: 1, gap: 12 },
-  modalTitle: { fontSize: 18, fontWeight: '700' },
-  modalActions: { flexDirection: 'row', gap: TOUCH_TARGET_GAP_MIN_PX, marginTop: 8 },
-  actionBtn: {
+  sheetDetailCard: { gap: 4 },
+  sheetLabel: { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12 },
+  sheetAmount: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 24,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  modalRow: { flexDirection: 'row', gap: TOUCH_TARGET_GAP_MIN_PX },
+  modalBtn: {
     flex: 1,
-    minHeight: TOUCH_TARGET_MIN_PX,
+    minHeight: TOUCH_TARGET_MIN_PX + 2,
+    flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
+    gap: 6,
   },
-  closeBtn: {
-    minHeight: TOUCH_TARGET_MIN_PX,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+  btnText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, fontWeight: '700' },
 });

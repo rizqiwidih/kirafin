@@ -1,8 +1,16 @@
-import { formatMoney, matchAutoCategoryRule, parseLocalReceiptOrTransferText } from '@kirafin/core';
+import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
+import {
+  formatMoney,
+  getUiCopy,
+  matchAutoCategoryRule,
+  parseLocalReceiptOrTransferText,
+} from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Camera, Image as ImageIcon } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { WhiteBottomSheet } from '../../src/components/WhiteBottomSheet';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import {
@@ -11,7 +19,8 @@ import {
   useWalletsQuery,
 } from '../../src/hooks/useLedgerData';
 import { useLocalOcr } from '../../src/hooks/useLocalOcr';
-import { useSessionStore } from '../../src/stores';
+import { usePreferencesStore, useSessionStore } from '../../src/stores';
+import { triggerHaptic } from '../../src/utils/haptics';
 
 export default function QuickAddScanScreen() {
   const { tokens } = useAppTheme();
@@ -24,7 +33,9 @@ export default function QuickAddScanScreen() {
 
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const userId = useSessionStore((s) => s.user.id);
+  const locale = usePreferencesStore((s) => s.resolvedLocale);
   const invalidate = useInvalidateWorkspace();
+  const copy = getUiCopy(locale);
 
   const walletsQuery = useWalletsQuery(activeWorkspaceId);
   const rulesQuery = useAutoRulesQuery(activeWorkspaceId);
@@ -60,7 +71,7 @@ export default function QuickAddScanScreen() {
       setSourceOrigin('share_intent');
       if (mime === 'application/pdf') {
         setRawText(
-          `Shared PDF Proof: ${sharedUri.split('/').pop() ?? 'statement.pdf'}\nTotal Transaksi : Rp `,
+          `Bukti PDF: ${sharedUri.split('/').pop() ?? 'statement.pdf'}\nTotal Transaksi : Rp `,
         );
       } else {
         void recognizeUri(sharedUri).then((outcome) => {
@@ -88,12 +99,13 @@ export default function QuickAddScanScreen() {
   async function handleSaveDraft() {
     setSaveError(null);
     if (!activeWorkspaceId || !parsedDraft) {
-      setSaveError('Scan an image or paste receipt text with a valid total first.');
+      void triggerHaptic('warning');
+      setSaveError('Pindai foto struk atau tempel teks transaksi yang valid terlebih dahulu.');
       return;
     }
     const targetWallet = selectedWalletId || wallets[0]?.id;
     if (!targetWallet) {
-      setSaveError('Create a wallet first before saving.');
+      setSaveError('Buat dompet terlebih dahulu sebelum menyimpan.');
       return;
     }
 
@@ -105,232 +117,198 @@ export default function QuickAddScanScreen() {
       type: parsedDraft.txType,
       amountMinor: parsedDraft.totalMinor,
       feeMinor: parsedDraft.adminFeeMinor,
-      merchantName: parsedDraft.merchantName ?? 'Scanned Receipt',
-      note: parsedDraft.referenceCode ? `Ref ${parsedDraft.referenceCode}` : 'Scanned receipt',
+      merchantName: parsedDraft.merchantName ?? 'Struk Belanja',
+      note: parsedDraft.referenceCode ? `Ref ${parsedDraft.referenceCode}` : 'Scan struk',
       source: sourceOrigin === 'share_intent' ? 'share_intent' : 'receipt_ocr',
       dedupeHash: parsedDraft.dedupeHash,
       createdBy: userId,
     });
+    void triggerHaptic('success');
     await invalidate(activeWorkspaceId);
     router.back();
   }
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: tokens.bg }}
-      contentContainerStyle={styles.container}
+    <WhiteBottomSheet
+      visible
+      onClose={() => router.back()}
+      title="Pindai Struk & Bukti Transfer"
+      subtitle="Diproses lokal di perangkat Anda tanpa mengunggah foto mentah."
+      snapPoints={['82%', '95%']}
     >
-      <View
-        style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.borderSubtle }]}
-      >
-        <Text style={[styles.title, { color: tokens.textPrimary }]}>
-          Local ML Kit OCR & Transfer Proof
-        </Text>
-        <Text style={[styles.helper, { color: tokens.textSecondary }]}>
-          Source: {sourceOrigin === 'share_intent' ? 'Android Share Intent' : 'Local ML Kit OCR'}
-        </Text>
-
-        <View style={styles.btnRow}>
+      <View style={styles.container}>
+        <View style={styles.actionRow}>
           <Pressable
             accessibilityRole="button"
-            onPress={() =>
+            onPress={() => {
+              void triggerHaptic('light');
               void captureFromCamera().then((res) => {
                 if (res?.rawText) setRawText(res.rawText);
-              })
-            }
-            style={[styles.actionBtn, { backgroundColor: tokens.accent }]}
+              });
+            }}
+            style={[styles.actionBtn, { backgroundColor: tokens.accent, borderRadius: radii.full }]}
           >
-            <Text style={[styles.btnText, { color: tokens.onAccent }]}>
-              {isScanning ? 'Scanning...' : 'Take Photo'}
-            </Text>
+            <Camera size={16} color={tokens.onAccent} strokeWidth={2} />
+            <Text style={[styles.actionText, { color: tokens.onAccent }]}>Kamera</Text>
           </Pressable>
+
           <Pressable
             accessibilityRole="button"
-            onPress={() =>
+            onPress={() => {
+              void triggerHaptic('light');
               void pickFromGallery().then((res) => {
                 if (res?.rawText) setRawText(res.rawText);
-              })
-            }
+              });
+            }}
             style={[
               styles.actionBtn,
               {
-                backgroundColor: tokens.surfaceElevated,
-                borderColor: tokens.borderControl,
+                backgroundColor: tokens.sheetSurface,
+                borderColor: tokens.sheetBorder,
                 borderWidth: 1,
+                borderRadius: radii.full,
               },
             ]}
           >
-            <Text style={[styles.btnText, { color: tokens.textPrimary }]}>Pick Gallery</Text>
+            <ImageIcon size={16} color={tokens.sheetTextPrimary} strokeWidth={2} />
+            <Text style={[styles.actionText, { color: tokens.sheetTextPrimary }]}>Galeri</Text>
           </Pressable>
         </View>
 
-        {errorMessage ? (
-          <Text style={[styles.helper, { color: tokens.expense }]}>{errorMessage}</Text>
+        {isScanning ? (
+          <View style={styles.loadingRow}>
+            <ActivityIndicator color={tokens.sheetAccentText} />
+            <Text style={{ color: tokens.sheetTextSecondary, fontSize: 13 }}>
+              Membaca teks struk secara lokal...
+            </Text>
+          </View>
         ) : null}
 
-        <TextInput
+        {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
+
+        <BottomSheetTextInput
           value={rawText}
           onChangeText={setRawText}
           multiline
-          placeholder="OCR text appears here (or paste receipt/transfer text to test)..."
-          placeholderTextColor={tokens.textMuted}
+          placeholder="Teks hasil OCR atau tempel mutasi bukti transfer di sini..."
+          placeholderTextColor="#787E78"
           style={[
-            styles.textArea,
+            styles.input,
             {
-              backgroundColor: tokens.bg,
-              borderColor: tokens.borderControl,
-              color: tokens.textPrimary,
+              backgroundColor: tokens.sheetSurface,
+              borderColor: tokens.sheetBorder,
+              color: tokens.sheetTextPrimary,
+              borderRadius: radii.md,
             },
           ]}
         />
-      </View>
 
-      {parsedDraft ? (
-        <View
-          style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.accent }]}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8 }}
         >
-          <Text style={[styles.title, { color: tokens.textPrimary }]}>
-            {parsedDraft.kind === 'transfer_proof' ? 'Transfer Proof Draft' : 'Receipt Draft'}
-          </Text>
-          <Text style={[styles.amountText, { color: tokens.accent }]}>
-            {formatMoney(parsedDraft.totalMinor, parsedDraft.currencyCode)}
-          </Text>
-          <Text style={[styles.helper, { color: tokens.textSecondary }]}>
-            Merchant/Recipient: {parsedDraft.merchantName ?? 'Unknown'} | Fee:{' '}
-            {formatMoney(parsedDraft.adminFeeMinor, parsedDraft.currencyCode)}
-          </Text>
+          {wallets.map((w) => {
+            const active = selectedWalletId === w.id;
+            return (
+              <Pressable
+                key={w.id}
+                accessibilityRole="button"
+                onPress={() => setSelectedWalletId(w.id)}
+                style={[
+                  styles.walletChip,
+                  {
+                    backgroundColor: active ? tokens.accent : tokens.sheetSurface,
+                    borderRadius: radii.full,
+                  },
+                ]}
+              >
+                <Text
+                  style={{
+                    color: active ? tokens.onAccent : tokens.sheetTextPrimary,
+                    fontFamily: 'PlusJakartaSans_600SemiBold',
+                    fontSize: 12,
+                  }}
+                >
+                  {w.name}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
-          {existingDuplicate ? (
-            <View
-              style={[
-                styles.dupBanner,
-                { backgroundColor: tokens.surfaceElevated, borderColor: tokens.warning },
-              ]}
-            >
-              <Text style={[styles.helper, { color: tokens.warning }]}>
-                Duplicate receipt/proof detected in this workspace (
-                {existingDuplicate.occurredAt.slice(0, 10)}).
-              </Text>
-            </View>
-          ) : null}
-
-          {wallets.length > 0 ? (
-            <View style={styles.walletRow}>
-              {wallets.map((w) => {
-                const active = w.id === selectedWalletId;
-                return (
-                  <Pressable
-                    key={w.id}
-                    accessibilityRole="button"
-                    onPress={() => setSelectedWalletId(w.id)}
-                    style={[
-                      styles.walletChip,
-                      {
-                        backgroundColor: active ? tokens.accent : tokens.surfaceElevated,
-                        borderColor: active ? tokens.accent : tokens.borderControl,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.btnText,
-                        { color: active ? tokens.onAccent : tokens.textPrimary },
-                      ]}
-                    >
-                      {w.name}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          ) : null}
-
-          {saveError ? (
-            <Text style={[styles.helper, { color: tokens.expense }]}>{saveError}</Text>
-          ) : null}
-
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void handleSaveDraft()}
-            style={[styles.saveBtn, { backgroundColor: tokens.accent }]}
+        {parsedDraft ? (
+          <View
+            style={[
+              styles.previewCard,
+              { backgroundColor: tokens.sheetSurface, borderRadius: radii.md, padding: spacing.md },
+            ]}
           >
-            <Text style={[styles.btnText, { color: tokens.onAccent }]}>Confirm & Save</Text>
-          </Pressable>
-        </View>
-      ) : null}
-    </ScrollView>
+            <Text style={[styles.previewTitle, { color: tokens.sheetTextPrimary }]}>
+              {parsedDraft.merchantName ?? 'Draft Struk'} ·{' '}
+              {formatMoney(parsedDraft.totalMinor, 'IDR')}
+            </Text>
+            {parsedDraft.adminFeeMinor > 0 ? (
+              <Text style={{ color: tokens.sheetTextSecondary, fontSize: 12 }}>
+                Biaya admin: {formatMoney(parsedDraft.adminFeeMinor, 'IDR')}
+              </Text>
+            ) : null}
+            {existingDuplicate ? (
+              <Text style={{ color: '#92400E', fontSize: 12, fontWeight: '600' }}>
+                Peringatan: transaksi serupa sudah tercatat pada{' '}
+                {existingDuplicate.occurredAt.slice(0, 10)}.
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+
+        {saveError ? <Text style={styles.errorText}>{saveError}</Text> : null}
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void handleSaveDraft()}
+          style={[styles.saveBtn, { backgroundColor: tokens.accent, borderRadius: radii.full }]}
+        >
+          <Text style={[styles.saveBtnText, { color: tokens.onAccent }]}>{copy.common.save}</Text>
+        </Pressable>
+      </View>
+    </WhiteBottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    padding: spacing.md,
-    gap: spacing.md,
-  },
-  card: {
-    borderWidth: 1,
-    borderRadius: radii.lg,
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  helper: {
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  btnRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
+  container: { gap: spacing.md },
+  actionRow: { flexDirection: 'row', gap: 10 },
   actionBtn: {
     flex: 1,
-    minHeight: TOUCH_TARGET_MIN_PX,
-    borderRadius: radii.md,
+    minHeight: TOUCH_TARGET_MIN_PX + 2,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 8,
   },
-  btnText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  textArea: {
-    minHeight: 112,
+  actionText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, fontWeight: '700' },
+  loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  input: {
+    minHeight: 110,
     borderWidth: 1,
-    borderRadius: radii.md,
-    padding: 12,
+    padding: 14,
+    fontFamily: 'PlusJakartaSans_400Regular',
     fontSize: 13,
     textAlignVertical: 'top',
   },
-  amountText: {
-    fontSize: 28,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  dupBanner: {
-    borderWidth: 1,
-    borderRadius: radii.md,
-    padding: 10,
-  },
-  walletRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
   walletChip: {
-    minHeight: TOUCH_TARGET_MIN_PX,
-    borderWidth: 1,
-    borderRadius: radii.sm,
-    paddingHorizontal: 12,
+    minHeight: TOUCH_TARGET_MIN_PX - 2,
+    paddingHorizontal: 14,
     justifyContent: 'center',
   },
+  previewCard: { gap: 4 },
+  previewTitle: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, fontWeight: '700' },
+  errorText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: '#BE123C' },
   saveBtn: {
-    minHeight: TOUCH_TARGET_MIN_PX,
-    borderRadius: radii.md,
-    alignItems: 'center',
+    minHeight: TOUCH_TARGET_MIN_PX + 4,
     justifyContent: 'center',
-    marginTop: spacing.xs,
+    alignItems: 'center',
   },
+  saveBtnText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, fontWeight: '700' },
 });

@@ -6,23 +6,20 @@ This document maps Kirafin's critical end-to-end user journeys, branching logic,
 
 ```mermaid
 flowchart TD
-    A["Launch Kirafin"] --> B{"Authenticated Session?"}
-    B -->|No| C["Login Screen (Email/Password or Google Sign-In)"]
-    C --> D["Supabase Auth Success"]
-    D --> E{"Mobile App & PIN Configured?"}
-    E -->|No| F["Create 6-Digit PIN + Confirm PIN"]
-    F --> G{"Device Biometrics Available?"}
-    G -->|Yes| H["Prompt Enable Fingerprint / Face Unlock"]
-    G -->|No| I["Check Existing Workspaces"]
-    H --> I
+    A["Launch Kirafin (Hold Splash Until Hydration + PIN Check)"] --> OB{"hasCompletedOnboarding?"}
+    OB -->|No| C1["Welcome Carousel (3-4 Slides, Dark Canvas #0E110E)"]
+    C1 --> C2["Nickname & Quick First Wallet Setup (Skippable)"]
+    C2 --> C3["Optional Cloud Sign-In & 6-Digit PIN Setup"]
+    C3 --> C4["Contextual Notification Permission Bottom Sheet"]
+    C4 --> M["Home Dashboard (Balance Masked by Default)"]
+    OB -->|Yes| E{"Mobile PIN Configured & Locked?"}
     E -->|Yes| J["Unlock with PIN or Biometrics"]
-    J --> I
-    B -->|Yes| E
-    I --> K{"Has Workspace?"}
-    K -->|No| L["Auto-Create Personal Workspace -> Set Payday Date & Opening Wallet"]
-    K -->|Yes| M["Home Dashboard (Balance Masked by Default)"]
-    L --> M
+    J --> M
+    E -->|No| M
 ```
+
+**In-App Android Auto-Update Flow:**
+On Android startup (`Platform.OS === 'android'`), `updateService` silently checks `GET /repos/${OWNER}/${REPO}/releases/latest` (and users can manually trigger **"Cek Pembaruan"** in Settings Hub). When a newer semantic version with a `.apk` asset exists, a white Bottom Sheet (`#FFFFFF`) displays release notes, an Acid Lime progress bar (`0-100%`), and `"Update Sekarang"` to download via `FileSystem.createDownloadResumable` and launch Android's package installer via `IntentLauncher`.
 
 **Recovery Path (Forgot PIN):**
 After 5 failed PIN attempts, Kirafin enforces progressive lockout (30s, 2m, 10m) and displays `"Sign in again to reset PIN"`. Re-authenticating with Supabase Email/Password or Google clears the old PIN hash from `expo-secure-store` and launches PIN creation without losing synced workspace data.

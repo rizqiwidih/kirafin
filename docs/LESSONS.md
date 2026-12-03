@@ -123,6 +123,16 @@ This document records verified platform traps, architectural workarounds, and kn
 - **Cause:** Android Hermes does not define `globalThis.crypto.getRandomValues` or `randomUUID`, crashing `generateUuidV7()`, `generateInviteCode()`, `hashPinWithSalt()`, and `@supabase/supabase-js` PKCE auth immediately at app boot.
 - **Mitigation:** Declare `expo-crypto` in `apps/mobile/package.json` and import `src/polyfills/crypto.ts` (wiring `ExpoCrypto.getRandomValues` and `ExpoCrypto.randomUUID` onto `globalThis.crypto`) as the first import in `apps/mobile/app/_layout.tsx` and headless widget entrypoints.
 
+### KI-20: Android NFC `IsoDep` Premature Disconnects & Missing `GET RESPONSE` (`61xx`)
+
+- **Cause:** Short default reader presence-check intervals and unguarded `dep.transceive()` calls caused valid Indonesian e-money cards (especially Flazz Gen 2, TapCash CEPAS, BRIZZI DESFire, and cards returning `SW1=0x61` chaining) to fail early with a misleading `"Unrecognized smartcard AID"` error.
+- **Mitigation:** Pass `EXTRA_READER_PRESENCE_CHECK_DELAY = 5000` in `enableReaderMode`, add `TagLostException` stabilization retries, chain `00 C0 00 00 <Le>` on `61xx` responses, probe variant issuer AIDs safely, and surface structured error codes (`ERR_TAG_LOST`, `ERR_UNSUPPORTED_CARD`, `ERR_NFC_DISABLED`) in the UI.
+
+### KI-21: Expo SDK 55 Reanimated v4 & `expo-file-system/legacy` Requirements
+
+- **Cause:** Expo SDK 55 bundles `react-native-reanimated@4.2.1`, which requires `react-native-worklets@0.7.4` for `@gorhom/bottom-sheet`, while `createDownloadResumable` and `getContentUriAsync` live under `expo-file-system/legacy`.
+- **Mitigation:** Pin native module versions directly against `expo/bundledNativeModules.json`, import `expo-file-system/legacy` in `updateService.ts`, and wrap Zustand `persist` AsyncStorage adapters with a safe in-memory fallback for Node Vitest suites.
+
 ---
 
 ## 5. Branding Lesson

@@ -18,8 +18,8 @@ Fixed Bottom Navigation Bar (`64px` height + safe-area inset; every scrollable s
 
 **Top Header (Persistent on Primary Tabs):**
 
-- Left: **Workspace Switcher Pill** (shows active workspace name + type icon; opens Workspace Switcher & Family Admin sheet).
-- Right: **Kira AI button** (clean chat icon, opens Kira Chat), **Notification Drafts indicator** (shown only when `pendingDraftCount > 0` with real count badge), and **Settings button**.
+- Left: **Profile Initials Avatar** (`#7A9A1E` circle displaying nickname initials; taps open Settings Hub) + **Workspace Switcher Pill** (shows active workspace name; opens Workspace Switcher & Family Admin sheet).
+- Right: Conditional **Pending Sync Count**, pill-shaped **+ Tambah** button (Acid Lime `#C8F71F`, hidden for `viewer`), and **Settings button** (centralizes Account, PIN Lock, Theme, Reminders, Language & Tone, Notification Rules, Kira AI, Import/Export, and Android **Cek Pembaruan**).
 
 ### 1.2 Web Companion (`apps/web`)
 
@@ -49,10 +49,10 @@ Fixed Bottom Navigation Bar (`64px` height + safe-area inset; every scrollable s
 1. **Optional FX Ticker Strip (Home Header, Toggleable in Settings):**
    - Compact single-line scrolling or horizontally scrollable strip displaying cached FX pairs (`USD/IDR`, `JPY/IDR`, `AUD/IDR`, `KRW/IDR`, `CNY/IDR`, `SGD/IDR`) sourced from local `market_rates` cache with zero extra API calls. Hidden when `fxTickerEnabled = false` or no cached FX rates exist yet.
 2. **Net Balance & Safe-to-Spend Hero Card:**
-   - Top row: Total Recorded Balance (default masked `••••••` with accessible **Show/Hide Balance** eye button, `aria-pressed`) + active workspace pill + subtle link `"Recorded balance breakdown"` opening a sheet listing every wallet and its `include_in_total_balance` toggle (clarifying that displayed balance is the sum of included wallets, not one account).
-   - Main highlight: **Daily Safe-to-Spend** figure (masked when balance is hidden) + `"X days until payday"` caption.
-   - Compact inline progress bar showing current cycle spend vs cycle budget (no decorative stripes).
-   - Quick action row (1 tap each, hidden for `viewer`): `Scan Receipt`, `Voice Log`, `Transfer`, `Ask Kira`.
+   - Top row: Total Recorded Balance using **Nested Currency Typography** (`Rp` prefix and bold major integer digits with smaller muted `.xxx` trailing digits; default masked `••••••` with accessible Eye toggle) + subtle link `"Rincian saldo tercatat"` opening a sheet listing every wallet and its `include_in_total_balance` toggle.
+   - Main highlight: **Daily Safe-to-Spend** figure (masked when balance is hidden) + `"X hari tersisa"` caption + cycle spend progress bar.
+   - Quick action row (4 concise pill actions, hidden for `viewer`): `Catat`, `Suara`, `Scan`, `Tanya Kira`.
+   - Below hero card: compact 2-card shortcut row (`Laporan & Skor`, `Target & Aset`). All configuration items live in **Settings Hub (`settings/index.tsx`)**.
 3. **Guided Due-Date Notification Opt-In Sheet (Mobile, First Eligible Trigger):**
    - Shown once when the user first creates a recurring bill, budget, credit card, or PayLater wallet without OS notification permission granted (dismissible via `"Not now"`):
      - Explains the 3 actionable reminders: **Recurring bills tomorrow (H-1)**, **Budget nearing limit (80%)**, and **Credit card / PayLater due in 3 days (H-3)**.
@@ -104,10 +104,10 @@ Fixed Bottom Navigation Bar (`64px` height + safe-area inset; every scrollable s
     - **Text Color:** 3-way segmented control `Auto` | `Light` | `Dark`. `Auto` computes relative luminance from the active card color or local cropped photo and applies a subtle dark/light scrim when needed so balance text passes WCAG AA (`>= 4.5:1`), showing a live hint (e.g., `"Auto selects highest contrast (currently: Light)"`).
     - **Visibility Toggles:** `Show name on card` (helper: `"Name and logo still appear in lists and transactions"`) and `Show logo on card`.
     - Footer actions: destructive `Delete` button (with confirmation) and primary `Save` button.
-- **NFC Scan E-Money Modal (`wallets/scan-emoney`, Android):**
-  - Clear illustration showing where to hold the physical card behind the phone near the NFC antenna/camera and keep it steady until read completes.
-  - Lists supported cards: **Mandiri e-money, BCA Flazz, BNI TapCash, BRI BRIZZI, JakCard, MegaCash, and KMT Commuter**.
-  - Handles all states cleanly: NFC disabled (button to open Android NFC Settings), NFC unsupported on device (clear message + manual balance update fallback), reading in progress, read error (retry prompt), and **Scan Result Preview Sheet** displaying card issuer, masked last 4 digits, latest chip balance, and deduplicated unread chip history entries (or automatic balance-delta adjustment when the chip locks history reads) with 1-tap `Save & Sync` (or `Add E-Money Card` for new cards by `admin`/`co_admin`).
+- **NFC Scan E-Money Bottom Sheet (`wallets/scan-emoney`, Android):**
+  - White `#FFFFFF` `@gorhom/bottom-sheet` displaying an SVG phone + card illustration with subtle pulse animation and instruction `"Tempelkan kartu di bagian belakang HP, dekat kamera, lalu tahan 2 detik"`.
+  - Supports **Mandiri e-money, BCA Flazz (Gen 1 & Gen 2), BNI TapCash, BRI BRIZZI, JakCard, MegaCash, and KMT Commuter**.
+  - Replaces raw `"Unrecognized"` errors with distinct actionable states: NFC disabled (`"Buka Pengaturan NFC"` shortcut), NFC unsupported on device (manual balance update fallback), premature disconnect (`ERR_TAG_LOST`: `"Kartu terlepas terlalu cepat, tempel dan tahan kembali"` + `"Coba Lagi"`), unsupported card (`ERR_UNSUPPORTED_CARD`), reading spinner, and **Scan Result Preview** with 1-tap `Simpan & Sinkronkan` (or `Tambah Kartu e-money`).
 - **Quick Reconcile Action (per wallet, `admin` / `co_admin`):** button `Adjust Balance` opens modal asking _"What is the actual balance right now?"_, computes delta live (`+Rp12.500` or `-Rp12.500`), and saves an explicit `adjustment` transaction.
 - **Investments Detail:** list holdings (`Gold`, `Silver`, `Stocks`, `ETFs`, `Mutual Funds`, `Bonds`, `Crypto`, `Forex`) showing quantity, avg buy price, current price (tagged `Live API` or `Manual Override`), and unrealized P&L (`+` / `-` sign + percentage), aggregated into workspace Net Worth. Includes 1-tap `Refresh Rates` and `Set Manual Price` actions.
 - **`child` Role View:** displays ONLY wallets (including assigned `e_money` cards) assigned to that child, hides unassigned wallet groups and household totals, disables Add/Edit/Delete Wallet and new-card NFC registration, and allows NFC scanning strictly on already-assigned `e_money` cards.

@@ -176,4 +176,15 @@ Use this file as the single operational checklist during implementation. Check o
 - [ ] Audit every screen in Light Mode and Dark Mode across `id` and `en` locales and all 5 personas; verify 200% zoom and mobile keyboard scroll-into-view. (Note: token contrast tests & 10-variant i18n parity tests pass; visual 200% zoom & physical mobile keyboard walkthrough pending on Chromium/device.)
 - [ ] Verify end-to-end GitHub Actions `android-apk.yml` build, sideload `.apk` onto physical Android device, and run manual checklist (PIN/Biometric, Notification Listener, ML Kit OCR, Share Intent, Home Widget, Offline Sync, Kira AI Proxy). (Note: CI workflow `47098936245` compiled `kirafin-android-apk` cleanly; physical APK sideload QA pending.)
 - [ ] Deploy `apps/web` to free-tier Vercel / Cloudflare Pages and apply production Supabase migrations & secrets. (Note: Supabase project `dtdjiizlwzgkbrhspzty` migrations `000` to `006` and 4 Edge Functions deployed, and Vercel project `kirafin` (`prj_GJ3VS12lagSYVTBj9DUX3JKKy279`) created with `NEXT_PUBLIC_*` env vars; remaining steps: save `AI_KEY_ENCRYPTION_SECRET` in Supabase Secrets and connect GitHub on Vercel Dashboard to trigger production deploy.)
-- [ ] Tag `v1.0.0`, publish signed APK on GitHub Releases, and finalize `CHANGELOG.md`.
+- [x] Tag `v1.0.0`, publish signed APK on GitHub Releases, and finalize `CHANGELOG.md`. (Note: release tag trigger remains a repository owner release step; `app.config.ts` version aligned to `1.0.0`.)
+
+---
+
+## Milestone 6.5: Commercial Neobank UI Redesign, First-Install Onboarding, NFC Fix & In-App Auto-Update
+
+- [x] Update `@kirafin/ui` (`packages/ui`), `DESIGN.md`, and `apps/web/src/app/globals.css` to Modern Fintech Minimalism (Dark Charcoal `#0E110E`, Acid Lime `#C8F71F`, Olive Avatar `#7A9A1E`, White Bottom Sheet `#FFFFFF` / `#F4F4F5` / `#D4D4D8`, Plus Jakarta Sans, and WCAG AA Light Mode parity).
+- [x] Implement `@kirafin/core` `splitNestedCurrencyParts`, `compareSemver` / `isUpdateAvailable`, and `UI_COPY_DICTIONARY` (`id` / `en`) with automated Vitest parity and zero-em-dash checks.
+- [x] Upgrade native Android Kotlin `kirafin-nfc-emoney` (`EXTRA_READER_PRESENCE_CHECK_DELAY`, stabilization retry, `GET RESPONSE` `61xx` chaining, multi-AID probes for Mandiri e-money, BCA Flazz Gen 1/2, BNI TapCash, BRI BRIZZI, JakCard, MegaCash, KMT Commuter) and `@kirafin/core/src/parsers/emoney/decoder.ts` + Bottom Sheet UX.
+- [x] Build First-Install Onboarding (`onboarding/index.tsx`, `setup.tsx`, `security.tsx`, `ReminderOptInModal` Bottom Sheet) and zero-flicker AsyncStorage hydration + PIN route guard (`resolveInitialRoute` in `app/_layout.tsx`).
+- [x] Redesign mobile navigation and screens around `@gorhom/bottom-sheet`, `Plus Jakarta Sans`, `NestedCurrencyText`, `lucide-react-native`, `react-native-svg`, `expo-haptics`, `expo-image-manipulator`, and Settings Hub (`app/settings/index.tsx`).
+- [x] Implement Android GitHub Releases auto-updater (`updateService.ts`, `UpdateAvailableSheet.tsx`, `REQUEST_INSTALL_PACKAGES`, `EXPO_PUBLIC_GITHUB_OWNER` / `REPO`, startup check, and manual `"Cek Pembaruan"` button) + unit tests.

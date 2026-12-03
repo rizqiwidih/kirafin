@@ -1,7 +1,9 @@
+import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import {
   buildSplitBillPlan,
   evaluateCalculatorExpression,
   formatMoney,
+  getUiCopy,
   matchAutoCategoryRule,
   type SplitBillMode,
   validateTransactionSplits,
@@ -9,8 +11,9 @@ import {
 import { radii, spacing, TOUCH_TARGET_GAP_MIN_PX, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { CalculatorKeypad } from '../../src/components/CalculatorKeypad';
+import { WhiteBottomSheet } from '../../src/components/WhiteBottomSheet';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import {
@@ -20,7 +23,8 @@ import {
   useTransactionsQuery,
   useWalletsQuery,
 } from '../../src/hooks/useLedgerData';
-import { useSessionStore } from '../../src/stores';
+import { usePreferencesStore, useSessionStore } from '../../src/stores';
+import { triggerHaptic } from '../../src/utils/haptics';
 
 type EntryMode = 'expense' | 'income' | 'transfer' | 'split_bill';
 
@@ -29,7 +33,9 @@ export default function QuickAddScreen() {
   const router = useRouter();
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const userId = useSessionStore((s) => s.user.id);
+  const locale = usePreferencesStore((s) => s.resolvedLocale);
   const invalidate = useInvalidateWorkspace();
+  const copy = getUiCopy(locale);
 
   const walletsQuery = useWalletsQuery(activeWorkspaceId);
   const categoriesQuery = useCategoriesQuery(activeWorkspaceId);
@@ -70,7 +76,6 @@ export default function QuickAddScreen() {
   const txKind = mode === 'income' ? 'income' : 'expense';
   const filteredCategories = categories.filter((c) => c.txKind === txKind);
 
-  // Surface the 4 most recently used categories for the active direction.
   const recentCategoryIds: string[] = [];
   for (const tx of recentTransactions) {
     if (tx.categoryId && !recentCategoryIds.includes(tx.categoryId)) {
@@ -133,7 +138,7 @@ export default function QuickAddScreen() {
   const splitBillParticipants = [
     {
       id: 'me',
-      name: 'Me',
+      name: 'Saya',
       isPayer: true,
       exactAmountMinor: Number.parseInt((customShares.me ?? '').replace(/\D/g, ''), 10) || 0,
       percentageBps: Math.round(
@@ -170,19 +175,21 @@ export default function QuickAddScreen() {
 
   async function handleSave() {
     if (!activeWorkspaceId || !activeWallet) {
-      setErrorText('Select a wallet before saving.');
+      void triggerHaptic('warning');
+      setErrorText('Pilih dompet terlebih dahulu.');
       return;
     }
 
     if (parsedTotalMinor <= 0) {
-      setErrorText('Enter a positive amount.');
+      void triggerHaptic('warning');
+      setErrorText('Masukkan nominal yang valid.');
       return;
     }
 
     try {
       if (mode === 'transfer') {
         if (!targetWalletId || targetWalletId === activeWallet.id) {
-          setErrorText('Select a different destination wallet.');
+          setErrorText('Pilih dompet tujuan yang berbeda.');
           return;
         }
         const feeMinor = feeText.trim() ? Number.parseInt(feeText.replace(/\D/g, ''), 10) || 0 : 0;
@@ -193,13 +200,13 @@ export default function QuickAddScreen() {
           type: 'transfer',
           amountMinor: parsedTotalMinor,
           feeMinor,
-          merchantName: merchantName.trim() || 'Internal Transfer',
+          merchantName: merchantName.trim() || 'Transfer Internal',
           note: note.trim() || null,
           createdBy: userId,
         });
       } else if (mode === 'split_bill') {
         if (participantNames.length === 0) {
-          setErrorText('Add at least one participant name separated by commas.');
+          setErrorText('Isi nama teman dipisahkan koma.');
           return;
         }
         mobileRepository.recordSplitBillWithOutbox({
@@ -246,445 +253,441 @@ export default function QuickAddScreen() {
         });
       }
 
+      void triggerHaptic('success');
       await invalidate(activeWorkspaceId);
       router.back();
     } catch (err) {
-      setErrorText(err instanceof Error ? err.message : 'Failed to save transaction.');
+      void triggerHaptic('error');
+      setErrorText(err instanceof Error ? err.message : 'Gagal menyimpan transaksi.');
     }
   }
 
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: tokens.bg }]}
-      contentContainerStyle={[styles.content, { padding: spacing.md }]}
-      keyboardShouldPersistTaps="handled"
+    <WhiteBottomSheet
+      visible
+      onClose={() => router.back()}
+      title="Catat Transaksi"
+      snapPoints={['88%', '96%']}
     >
-      <View style={styles.modeRow}>
-        {(
-          [
-            { key: 'expense', label: 'Expense' },
-            { key: 'income', label: 'Income' },
-            { key: 'transfer', label: 'Transfer' },
-            { key: 'split_bill', label: 'Split Bill' },
-          ] as const
-        ).map((item) => {
-          const active = mode === item.key;
-          return (
-            <Pressable
-              key={item.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
-              onPress={() => {
-                setMode(item.key);
-                setErrorText(null);
-              }}
-              style={[
-                styles.modeChip,
-                {
-                  backgroundColor: active ? tokens.accent : tokens.surface,
-                  borderColor: active ? tokens.accent : tokens.borderControl,
-                  borderRadius: radii.sm,
-                },
-              ]}
-            >
-              <Text
-                style={[styles.chipText, { color: active ? tokens.onAccent : tokens.textPrimary }]}
-              >
-                {item.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <CalculatorKeypad
-        expression={expression}
-        currencyCode={currencyCode}
-        onChangeExpression={setExpression}
-      />
-
-      <View style={styles.fieldGroup}>
-        <Text style={[styles.label, { color: tokens.textSecondary }]}>
-          {mode === 'transfer' ? 'From Wallet' : 'Wallet'}
-        </Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.hList}
+      <View style={styles.container}>
+        <View
+          style={[
+            styles.modeBar,
+            { backgroundColor: tokens.sheetSurface, borderRadius: radii.full },
+          ]}
         >
-          {wallets.map((w) => {
-            const selected = w.id === activeWallet?.id;
+          {(
+            [
+              { key: 'expense', label: 'Keluar' },
+              { key: 'income', label: 'Masuk' },
+              { key: 'transfer', label: 'Transfer' },
+              { key: 'split_bill', label: 'Patungan' },
+            ] as const
+          ).map((item) => {
+            const active = mode === item.key;
             return (
               <Pressable
-                key={w.id}
-                accessibilityRole="button"
-                onPress={() => setSelectedWalletId(w.id)}
+                key={item.key}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                onPress={() => {
+                  void triggerHaptic('light');
+                  setMode(item.key);
+                  setErrorText(null);
+                }}
                 style={[
-                  styles.pillChip,
+                  styles.modeChip,
                   {
-                    backgroundColor: selected ? tokens.accent : tokens.surface,
-                    borderColor: selected ? tokens.accent : tokens.borderControl,
-                    borderRadius: radii.sm,
+                    backgroundColor: active ? tokens.accent : 'transparent',
+                    borderRadius: radii.full,
                   },
                 ]}
               >
                 <Text
                   style={[
                     styles.chipText,
-                    { color: selected ? tokens.onAccent : tokens.textPrimary },
+                    { color: active ? tokens.onAccent : tokens.sheetTextSecondary },
                   ]}
                 >
-                  {w.name}
+                  {item.label}
                 </Text>
               </Pressable>
             );
           })}
-        </ScrollView>
-      </View>
+        </View>
 
-      {mode === 'transfer' ? (
+        <CalculatorKeypad
+          expression={expression}
+          currencyCode={currencyCode}
+          onChangeExpression={setExpression}
+          surfaceVariant="sheet"
+        />
+
         <View style={styles.fieldGroup}>
-          <Text style={[styles.label, { color: tokens.textSecondary }]}>To Wallet</Text>
+          <Text style={[styles.label, { color: tokens.sheetTextSecondary }]}>
+            {mode === 'transfer' ? 'Dari Dompet' : 'Dompet'}
+          </Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.hList}
           >
-            {wallets
-              .filter((w) => w.id !== activeWallet?.id)
-              .map((w) => {
-                const selected = w.id === targetWalletId;
-                return (
-                  <Pressable
-                    key={w.id}
-                    accessibilityRole="button"
-                    onPress={() => setTargetWalletId(w.id)}
+            {wallets.map((w) => {
+              const selected = w.id === activeWallet?.id;
+              return (
+                <Pressable
+                  key={w.id}
+                  accessibilityRole="button"
+                  onPress={() => setSelectedWalletId(w.id)}
+                  style={[
+                    styles.pillChip,
+                    {
+                      backgroundColor: selected ? tokens.accent : tokens.sheetSurface,
+                      borderRadius: radii.full,
+                    },
+                  ]}
+                >
+                  <Text
                     style={[
-                      styles.pillChip,
+                      styles.chipText,
+                      { color: selected ? tokens.onAccent : tokens.sheetTextPrimary },
+                    ]}
+                  >
+                    {w.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+
+        {mode === 'transfer' ? (
+          <View style={styles.fieldGroup}>
+            <Text style={[styles.label, { color: tokens.sheetTextSecondary }]}>Ke Dompet</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.hList}
+            >
+              {wallets
+                .filter((w) => w.id !== activeWallet?.id)
+                .map((w) => {
+                  const selected = w.id === targetWalletId;
+                  return (
+                    <Pressable
+                      key={w.id}
+                      accessibilityRole="button"
+                      onPress={() => setTargetWalletId(w.id)}
+                      style={[
+                        styles.pillChip,
+                        {
+                          backgroundColor: selected ? tokens.accent : tokens.sheetSurface,
+                          borderRadius: radii.full,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          { color: selected ? tokens.onAccent : tokens.sheetTextPrimary },
+                        ]}
+                      >
+                        {w.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+            </ScrollView>
+            <Text style={[styles.label, { color: tokens.sheetTextSecondary }]}>
+              Biaya Admin (opsional)
+            </Text>
+            <BottomSheetTextInput
+              value={feeText}
+              onChangeText={setFeeText}
+              keyboardType="numeric"
+              placeholder="0"
+              placeholderTextColor="#787E78"
+              style={[
+                styles.input,
+                {
+                  backgroundColor: tokens.sheetSurface,
+                  borderColor: tokens.sheetBorder,
+                  color: tokens.sheetTextPrimary,
+                  borderRadius: radii.sm,
+                },
+              ]}
+            />
+          </View>
+        ) : null}
+
+        {mode !== 'transfer' ? (
+          <View style={styles.fieldGroup}>
+            <View style={styles.splitToggleRow}>
+              <Text style={[styles.label, { color: tokens.sheetTextSecondary }]}>Kategori</Text>
+              {mode === 'expense' ? (
+                <View style={styles.switchWrap}>
+                  <Text style={[styles.label, { color: tokens.sheetTextSecondary }]}>
+                    Bagi Kategori
+                  </Text>
+                  <Switch
+                    value={isSplitCategories}
+                    onValueChange={(next) => {
+                      setIsSplitCategories(next);
+                      if (next && splitRows.length === 0 && filteredCategories.length >= 2) {
+                        setSplitRows([
+                          {
+                            id: 'split-row-0',
+                            categoryId: filteredCategories[0]?.id ?? '',
+                            amountText: '',
+                          },
+                          {
+                            id: 'split-row-1',
+                            categoryId: filteredCategories[1]?.id ?? '',
+                            amountText: '',
+                          },
+                        ]);
+                      }
+                    }}
+                  />
+                </View>
+              ) : null}
+            </View>
+
+            {!isSplitCategories ? (
+              <View style={styles.categoryWrap}>
+                {(quickCategories.length > 0 ? quickCategories : filteredCategories).map((cat) => {
+                  const selected = cat.id === selectedCategoryId;
+                  return (
+                    <Pressable
+                      key={cat.id}
+                      accessibilityRole="button"
+                      onPress={() => setSelectedCategoryId(cat.id)}
+                      style={[
+                        styles.pillChip,
+                        {
+                          backgroundColor: selected ? tokens.accent : tokens.sheetSurface,
+                          borderRadius: radii.full,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          { color: selected ? tokens.onAccent : tokens.sheetTextPrimary },
+                        ]}
+                      >
+                        {cat.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : (
+              <View style={{ gap: 8 }}>
+                {splitRows.map((row, idx) => (
+                  <View key={row.id} style={styles.splitInputRow}>
+                    <Text style={[styles.splitCatLabel, { color: tokens.sheetTextPrimary }]}>
+                      {filteredCategories.find((c) => c.id === row.categoryId)?.name ?? 'Kategori'}
+                    </Text>
+                    <BottomSheetTextInput
+                      value={row.amountText}
+                      onChangeText={(txt) =>
+                        setSplitRows((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, amountText: txt } : item)),
+                        )
+                      }
+                      keyboardType="numeric"
+                      placeholder="Nominal"
+                      placeholderTextColor="#787E78"
+                      style={[
+                        styles.input,
+                        {
+                          flex: 1,
+                          backgroundColor: tokens.sheetSurface,
+                          borderColor: tokens.sheetBorder,
+                          color: tokens.sheetTextPrimary,
+                          borderRadius: radii.sm,
+                        },
+                      ]}
+                    />
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+        ) : null}
+
+        {mode === 'split_bill' ? (
+          <View style={styles.fieldGroup}>
+            <Text style={[styles.label, { color: tokens.sheetTextSecondary }]}>
+              Peserta Lain (pisahkan koma)
+            </Text>
+            <BottomSheetTextInput
+              value={participantsText}
+              onChangeText={setParticipantsText}
+              placeholder="Contoh: Andi, Sinta"
+              placeholderTextColor="#787E78"
+              style={[
+                styles.input,
+                {
+                  backgroundColor: tokens.sheetSurface,
+                  borderColor: tokens.sheetBorder,
+                  color: tokens.sheetTextPrimary,
+                  borderRadius: radii.sm,
+                },
+              ]}
+            />
+            <View style={styles.hList}>
+              {(['equal', 'exact', 'percentage'] as const).map((sm) => (
+                <Pressable
+                  key={sm}
+                  accessibilityRole="button"
+                  onPress={() => setSplitBillMode(sm)}
+                  style={[
+                    styles.pillChip,
+                    {
+                      backgroundColor: splitBillMode === sm ? tokens.accent : tokens.sheetSurface,
+                      borderRadius: radii.full,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: splitBillMode === sm ? tokens.onAccent : tokens.sheetTextPrimary,
+                      fontWeight: '600',
+                      fontSize: 12,
+                    }}
+                  >
+                    {sm === 'equal' ? 'Rata' : sm === 'exact' ? 'Nominal' : 'Persen'}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            {splitBillMode !== 'equal' ? (
+              <View style={{ gap: 6 }}>
+                {splitBillParticipants.map((p) => (
+                  <BottomSheetTextInput
+                    key={p.id}
+                    value={customShares[p.id] ?? ''}
+                    onChangeText={(txt) => setCustomShares((prev) => ({ ...prev, [p.id]: txt }))}
+                    keyboardType="numeric"
+                    placeholder={`${p.name} (${splitBillMode === 'exact' ? currencyCode : '%'})`}
+                    placeholderTextColor="#787E78"
+                    style={[
+                      styles.input,
                       {
-                        backgroundColor: selected ? tokens.accent : tokens.surface,
-                        borderColor: selected ? tokens.accent : tokens.borderControl,
+                        backgroundColor: tokens.sheetSurface,
+                        borderColor: tokens.sheetBorder,
+                        color: tokens.sheetTextPrimary,
                         borderRadius: radii.sm,
                       },
                     ]}
-                  >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        { color: selected ? tokens.onAccent : tokens.textPrimary },
-                      ]}
-                    >
-                      {w.name}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-          </ScrollView>
-          <Text style={[styles.label, { color: tokens.textSecondary }]}>
-            Transfer Fee (optional)
-          </Text>
-          <TextInput
-            value={feeText}
-            onChangeText={setFeeText}
-            keyboardType="numeric"
-            placeholder="0"
-            placeholderTextColor={tokens.textMuted}
-            style={[
-              styles.input,
-              {
-                backgroundColor: tokens.surface,
-                borderColor: tokens.borderControl,
-                color: tokens.textPrimary,
-                borderRadius: radii.sm,
-              },
-            ]}
-          />
-        </View>
-      ) : null}
-
-      {mode !== 'transfer' ? (
-        <View style={styles.fieldGroup}>
-          <View style={styles.splitToggleRow}>
-            <Text style={[styles.label, { color: tokens.textSecondary }]}>Category</Text>
-            {mode === 'expense' ? (
-              <View style={styles.switchWrap}>
-                <Text style={[styles.label, { color: tokens.textSecondary }]}>
-                  Split Categories
-                </Text>
-                <Switch
-                  value={isSplitCategories}
-                  onValueChange={(next) => {
-                    setIsSplitCategories(next);
-                    if (next && splitRows.length === 0 && filteredCategories.length >= 2) {
-                      setSplitRows([
-                        {
-                          id: 'split-row-0',
-                          categoryId: filteredCategories[0]?.id ?? '',
-                          amountText: '',
-                        },
-                        {
-                          id: 'split-row-1',
-                          categoryId: filteredCategories[1]?.id ?? '',
-                          amountText: '',
-                        },
-                      ]);
-                    }
-                  }}
-                />
+                  />
+                ))}
               </View>
             ) : null}
+            {splitBillPreview ? (
+              <Text style={{ color: tokens.sheetAccentText, fontWeight: '600', fontSize: 13 }}>
+                Porsi Anda: {formatMoney(splitBillPreview.payerExpenseMinor, currencyCode)} ·
+                Piutang: {splitBillPreview.receivables.length} orang
+              </Text>
+            ) : null}
           </View>
+        ) : null}
 
-          {!isSplitCategories ? (
-            <View style={styles.categoryWrap}>
-              {(quickCategories.length > 0 ? quickCategories : filteredCategories).map((cat) => {
-                const selected = cat.id === selectedCategoryId;
-                return (
-                  <Pressable
-                    key={cat.id}
-                    accessibilityRole="button"
-                    onPress={() => setSelectedCategoryId(cat.id)}
-                    style={[
-                      styles.pillChip,
-                      {
-                        backgroundColor: selected ? tokens.accent : tokens.surface,
-                        borderColor: selected ? tokens.accent : tokens.borderControl,
-                        borderRadius: radii.sm,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        { color: selected ? tokens.onAccent : tokens.textPrimary },
-                      ]}
-                    >
-                      {cat.name}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          ) : (
-            <View style={styles.splitRowsBox}>
-              {splitRows.map((row, idx) => (
-                <View key={row.id} style={styles.splitInputRow}>
-                  <Text style={[styles.splitCatLabel, { color: tokens.textPrimary }]}>
-                    {filteredCategories.find((c) => c.id === row.categoryId)?.name ?? 'Category'}
-                  </Text>
-                  <TextInput
-                    value={row.amountText}
-                    onChangeText={(txt) =>
-                      setSplitRows((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, amountText: txt } : item)),
-                      )
-                    }
-                    keyboardType="numeric"
-                    placeholder="Amount"
-                    placeholderTextColor={tokens.textMuted}
-                    style={[
-                      styles.input,
-                      styles.splitAmountInput,
-                      {
-                        backgroundColor: tokens.surface,
-                        borderColor: tokens.borderControl,
-                        color: tokens.textPrimary,
-                        borderRadius: radii.sm,
-                      },
-                    ]}
-                  />
-                </View>
-              ))}
-            </View>
-          )}
-        </View>
-      ) : null}
-
-      {mode === 'split_bill' ? (
         <View style={styles.fieldGroup}>
-          <Text style={[styles.label, { color: tokens.textSecondary }]}>
-            Other Participants (comma separated)
+          <Text style={[styles.label, { color: tokens.sheetTextSecondary }]}>
+            Merchant / Catatan
           </Text>
-          <TextInput
-            value={participantsText}
-            onChangeText={setParticipantsText}
-            placeholder="e.g. Andi, Sinta"
-            placeholderTextColor={tokens.textMuted}
+          <BottomSheetTextInput
+            value={merchantName}
+            onChangeText={setMerchantName}
+            placeholder="Merchant atau nama transaksi"
+            placeholderTextColor="#787E78"
             style={[
               styles.input,
               {
-                backgroundColor: tokens.surface,
-                borderColor: tokens.borderControl,
-                color: tokens.textPrimary,
+                backgroundColor: tokens.sheetSurface,
+                borderColor: tokens.sheetBorder,
+                color: tokens.sheetTextPrimary,
                 borderRadius: radii.sm,
               },
             ]}
           />
-          <View style={styles.modeRow}>
-            {(['equal', 'exact', 'percentage'] as const).map((m) => (
-              <Pressable
-                key={m}
-                accessibilityRole="button"
-                onPress={() => setSplitBillMode(m)}
-                style={[
-                  styles.pillChip,
-                  {
-                    backgroundColor: splitBillMode === m ? tokens.surfaceElevated : tokens.surface,
-                    borderColor: tokens.borderControl,
-                    borderRadius: radii.sm,
-                  },
-                ]}
-              >
-                <Text style={[styles.chipText, { color: tokens.textPrimary }]}>
-                  {m.charAt(0).toUpperCase() + m.slice(1)}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-          {splitBillMode !== 'equal' ? (
-            <View style={styles.splitRowsBox}>
-              {splitBillParticipants.map((p) => (
-                <View key={p.id} style={styles.splitInputRow}>
-                  <Text style={[styles.splitCatLabel, { color: tokens.textPrimary }]}>
-                    {p.name}
-                  </Text>
-                  <TextInput
-                    value={customShares[p.id] ?? ''}
-                    onChangeText={(txt) =>
-                      setCustomShares((prev) => ({
-                        ...prev,
-                        [p.id]: txt,
-                      }))
-                    }
-                    keyboardType="numeric"
-                    placeholder={splitBillMode === 'exact' ? 'Amount' : '% (e.g. 50)'}
-                    placeholderTextColor={tokens.textMuted}
-                    style={[
-                      styles.input,
-                      styles.splitAmountInput,
-                      {
-                        backgroundColor: tokens.surface,
-                        borderColor: tokens.borderControl,
-                        color: tokens.textPrimary,
-                        borderRadius: radii.sm,
-                      },
-                    ]}
-                  />
-                </View>
-              ))}
-            </View>
-          ) : null}
-          {splitBillPreview ? (
-            <Text style={[styles.previewSummary, { color: tokens.accentText }]}>
-              Your expense: {formatMoney(splitBillPreview.payerExpenseMinor, currencyCode)} ·
-              Receivables created: {splitBillPreview.receivables.length} people (
-              {formatMoney(splitBillPreview.advanceMinor, currencyCode)})
-            </Text>
-          ) : null}
+          <BottomSheetTextInput
+            value={note}
+            onChangeText={setNote}
+            placeholder="Catatan tambahan (opsional)"
+            placeholderTextColor="#787E78"
+            style={[
+              styles.input,
+              {
+                backgroundColor: tokens.sheetSurface,
+                borderColor: tokens.sheetBorder,
+                color: tokens.sheetTextPrimary,
+                borderRadius: radii.sm,
+              },
+            ]}
+          />
         </View>
-      ) : null}
 
-      <View style={styles.fieldGroup}>
-        <Text style={[styles.label, { color: tokens.textSecondary }]}>Merchant / Title</Text>
-        <TextInput
-          value={merchantName}
-          onChangeText={setMerchantName}
-          placeholder="e.g. Warung Makan or Monthly Groceries"
-          placeholderTextColor={tokens.textMuted}
-          style={[
-            styles.input,
+        {errorText ? <Text style={styles.errorText}>{errorText}</Text> : null}
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void handleSave()}
+          style={({ pressed }) => [
+            styles.saveBtn,
             {
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderControl,
-              color: tokens.textPrimary,
-              borderRadius: radii.sm,
+              backgroundColor: tokens.accent,
+              borderRadius: radii.full,
+              opacity: pressed ? 0.9 : 1,
             },
           ]}
-        />
-        <Text style={[styles.label, { color: tokens.textSecondary }]}>Note (optional)</Text>
-        <TextInput
-          value={note}
-          onChangeText={setNote}
-          placeholder="Optional details"
-          placeholderTextColor={tokens.textMuted}
-          style={[
-            styles.input,
-            {
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderControl,
-              color: tokens.textPrimary,
-              borderRadius: radii.sm,
-            },
-          ]}
-        />
+        >
+          <Text style={[styles.saveBtnText, { color: tokens.onAccent }]}>{copy.common.save}</Text>
+        </Pressable>
       </View>
-
-      {errorText ? (
-        <Text style={[styles.errorText, { color: tokens.expense }]}>{errorText}</Text>
-      ) : null}
-
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => void handleSave()}
-        style={({ pressed }) => [
-          styles.saveButton,
-          {
-            backgroundColor: tokens.accent,
-            borderRadius: radii.sm,
-            opacity: pressed ? 0.85 : 1,
-          },
-        ]}
-      >
-        <Text style={[styles.saveButtonText, { color: tokens.onAccent }]}>Save Transaction</Text>
-      </Pressable>
-    </ScrollView>
+    </WhiteBottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { gap: spacing.md, paddingBottom: 48 },
-  modeRow: { flexDirection: 'row', gap: TOUCH_TARGET_GAP_MIN_PX, flexWrap: 'wrap' },
+  container: { gap: spacing.md },
+  modeBar: { flexDirection: 'row', padding: 4, gap: 4 },
   modeChip: {
     flex: 1,
-    minWidth: 72,
     minHeight: TOUCH_TARGET_MIN_PX,
-    borderWidth: 1,
-    justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 8,
+    justifyContent: 'center',
   },
-  hList: { gap: TOUCH_TARGET_GAP_MIN_PX },
+  chipText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, fontWeight: '700' },
+  fieldGroup: { gap: 8 },
+  label: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, fontWeight: '600' },
+  hList: { flexDirection: 'row', gap: TOUCH_TARGET_GAP_MIN_PX },
   pillChip: {
-    minHeight: TOUCH_TARGET_MIN_PX,
-    borderWidth: 1,
+    minHeight: TOUCH_TARGET_MIN_PX - 2,
     paddingHorizontal: 14,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  chipText: { fontSize: 13, fontWeight: '600' },
-  fieldGroup: { gap: 8 },
-  label: { fontSize: 13, fontWeight: '500' },
-  splitToggleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  switchWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  categoryWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: TOUCH_TARGET_GAP_MIN_PX },
-  splitRowsBox: { gap: 8 },
-  splitInputRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  splitCatLabel: { width: 120, fontSize: 13, fontWeight: '600' },
-  splitAmountInput: { flex: 1 },
   input: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    fontSize: 15,
+    paddingHorizontal: 14,
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 14,
   },
-  previewSummary: { fontSize: 13, fontWeight: '600' },
-  errorText: { fontSize: 13, fontWeight: '600' },
-  saveButton: {
-    minHeight: 50,
+  splitToggleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  switchWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  categoryWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: TOUCH_TARGET_GAP_MIN_PX },
+  splitInputRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  splitCatLabel: { flex: 1, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13 },
+  errorText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: '#BE123C' },
+  saveBtn: {
+    minHeight: TOUCH_TARGET_MIN_PX + 6,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 8,
   },
-  saveButtonText: { fontSize: 16, fontWeight: '700' },
+  saveBtnText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, fontWeight: '700' },
 });

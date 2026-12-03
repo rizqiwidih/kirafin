@@ -6,7 +6,12 @@ import {
   isValidPinFormat,
   verifyPinAgainstPayload,
 } from '../src/services/pinCrypto';
-import { useLockStore, usePrivacyStore } from '../src/stores';
+import {
+  getNicknameInitials,
+  useLockStore,
+  usePreferencesStore,
+  usePrivacyStore,
+} from '../src/stores';
 
 describe('@kirafin/mobile PIN PBKDF2 hashing and progressive lockout', () => {
   it('validates 6-digit format and hashes/verifies salted PBKDF2-SHA256 PINs', () => {
@@ -79,5 +84,14 @@ describe('@kirafin/mobile PIN PBKDF2 hashing and progressive lockout', () => {
     mockGlobal.crypto?.getRandomValues?.(sample);
     expect(Array.from(sample)).toEqual([0xab, 0xab, 0xab, 0xab]);
     expect(mockGlobal.crypto?.randomUUID?.()).toBe('00000000-0000-4000-8000-000000000001');
+  });
+
+  it('defaults themeMode to dark, hasCompletedOnboarding to false, and derives avatar initials', () => {
+    const prefs = usePreferencesStore.getState();
+    expect(prefs.themeMode).toBe('dark');
+    expect(prefs.hasCompletedOnboarding).toBe(false);
+    expect(getNicknameInitials('Rizqi Widih')).toBe('RW');
+    expect(getNicknameInitials('Andi')).toBe('AN');
+    expect(getNicknameInitials('', 'Kirafin')).toBe('KI');
   });
 });

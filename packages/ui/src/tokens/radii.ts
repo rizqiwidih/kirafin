@@ -1,6 +1,8 @@
 export const radii = {
-  sm: 8,
-  md: 14,
+  sm: 10,
+  md: 16,
   lg: 20,
-  full: 999,
+  card: 20,
+  sheet: 28,
+  full: 9999,
 } as const;

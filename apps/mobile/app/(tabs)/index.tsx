@@ -4,13 +4,29 @@ import {
   DEFAULT_BALANCE_MASK,
   formatMoney,
   getPaydayCycleBounds,
+  getUiCopy,
   matchInternalTransfers,
   type TxType,
 } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_GAP_MIN_PX, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useRouter } from 'expo-router';
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  BarChart3,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  MessageSquare,
+  Mic,
+  Plus,
+  ScanLine,
+  Target,
+} from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { NestedCurrencyText } from '../../src/components/NestedCurrencyText';
 import { ReminderOptInModal } from '../../src/components/ReminderOptInModal';
 import { EmptyStateCard, ErrorStateCard, LoadingStateCard } from '../../src/components/StateViews';
 import { mobileRepository } from '../../src/db/repository';
@@ -37,6 +53,7 @@ import {
   usePrivacyStore,
   useSessionStore,
 } from '../../src/stores';
+import { triggerHaptic } from '../../src/utils/haptics';
 import { pushWidgetSnapshotUpdate } from '../../src/widget/widgetTaskHandler';
 
 export default function HomeScreen() {
@@ -61,6 +78,7 @@ export default function HomeScreen() {
   const setLastAutoSaved = useCaptureStore((s) => s.setLastAutoSaved);
   const invalidate = useInvalidateWorkspace();
 
+  const copy = getUiCopy(resolvedLocale);
   const activeWs = workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0];
   const currencyCode = activeWs?.baseCurrency ?? 'IDR';
   const cycleBounds = getPaydayCycleBounds({
@@ -111,6 +129,9 @@ export default function HomeScreen() {
     upcomingUnpaidBillsMinor: 0,
     daysRemaining: cycleBounds.daysRemaining,
   });
+
+  const spendRatio =
+    effectiveBudgetMinor > 0 ? Math.min(1, cycleSpentMinor / effectiveBudgetMinor) : 0;
 
   const transferMatches = matchInternalTransfers(
     transactions.map((t) => ({
@@ -219,6 +240,37 @@ export default function HomeScreen() {
     });
   }
 
+  const quickActions = [
+    {
+      key: 'log',
+      label: copy.home.quickLog,
+      icon: Plus,
+      primary: true,
+      onPress: () => router.push('/quick-add/keypad'),
+    },
+    {
+      key: 'voice',
+      label: copy.home.quickVoice,
+      icon: Mic,
+      primary: false,
+      onPress: () => router.push('/quick-add/voice'),
+    },
+    {
+      key: 'scan',
+      label: copy.home.quickScan,
+      icon: ScanLine,
+      primary: false,
+      onPress: () => router.push('/quick-add/scan'),
+    },
+    {
+      key: 'kira',
+      label: copy.home.quickKira,
+      icon: MessageSquare,
+      primary: false,
+      onPress: () => router.push('/ai/chat'),
+    },
+  ] as const;
+
   return (
     <ScrollView
       style={[styles.scroll, { backgroundColor: tokens.bg }]}
@@ -228,9 +280,17 @@ export default function HomeScreen() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View style={styles.tickerStrip}>
             {fxTickerPairs.map(([sym, rate]) => (
-              <Text key={sym} style={[styles.tickerItem, { color: tokens.textSecondary }]}>
-                {sym.replace('FX:', '').replace('_', '/')} {formatMoney(Math.round(rate), 'IDR')}
-              </Text>
+              <View
+                key={sym}
+                style={[
+                  styles.tickerChip,
+                  { backgroundColor: tokens.surface, borderRadius: radii.full },
+                ]}
+              >
+                <Text style={[styles.tickerItem, { color: tokens.textSecondary }]}>
+                  {sym.replace('FX:', '').replace('_', '/')} {formatMoney(Math.round(rate), 'IDR')}
+                </Text>
+              </View>
             ))}
           </View>
         </ScrollView>
@@ -242,281 +302,216 @@ export default function HomeScreen() {
           {
             backgroundColor: tokens.surface,
             borderColor: tokens.borderSubtle,
-            borderRadius: radii.md,
+            borderRadius: radii.card,
             padding: spacing.lg,
           },
         ]}
       >
         <View style={styles.heroTopRow}>
-          <View>
+          <View style={styles.balanceCol}>
             <Text style={[styles.heroLabel, { color: tokens.textSecondary }]}>
-              Recorded Balance
+              {copy.home.recordedBalance}
             </Text>
-            <Text style={[styles.heroBalance, { color: tokens.textPrimary }]}>
-              {isBalanceVisible
-                ? formatMoney(totalLiquidMinor, currencyCode)
-                : DEFAULT_BALANCE_MASK}
-            </Text>
+            <NestedCurrencyText
+              amountMinor={totalLiquidMinor}
+              currencyCode={currencyCode}
+              visible={isBalanceVisible}
+              primarySize={34}
+              prefixSize={18}
+              tailSize={20}
+            />
             {activeRole !== 'child' ? (
               <Pressable
                 accessibilityRole="button"
-                onPress={() => router.push('/(tabs)/wallets')}
-                style={{ paddingVertical: 4 }}
+                onPress={() => {
+                  void triggerHaptic('light');
+                  router.push('/(tabs)/wallets');
+                }}
+                style={styles.breakdownRow}
               >
                 <Text style={[styles.breakdownLink, { color: tokens.accentText }]}>
-                  Recorded balance breakdown
+                  {copy.home.balanceBreakdown}
                 </Text>
+                <ChevronRight size={14} color={tokens.accentText} strokeWidth={2.2} />
               </Pressable>
             ) : null}
           </View>
+
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ checked: isBalanceVisible }}
-            accessibilityLabel={isBalanceVisible ? 'Hide Balance' : 'Show Balance'}
-            onPress={toggleBalanceVisibility}
+            accessibilityLabel={isBalanceVisible ? 'Sembunyikan saldo' : 'Tampilkan saldo'}
+            onPress={() => {
+              void triggerHaptic('light');
+              toggleBalanceVisibility();
+            }}
             style={({ pressed }) => [
               styles.eyeButton,
               {
                 backgroundColor: tokens.surfaceElevated,
-                borderColor: tokens.borderControl,
+                borderColor: tokens.borderSubtle,
                 borderRadius: radii.full,
                 opacity: pressed ? 0.8 : 1,
               },
             ]}
           >
-            <Text style={[styles.eyeButtonText, { color: tokens.textPrimary }]}>
-              {isBalanceVisible ? 'Hide' : 'Show'}
-            </Text>
+            {isBalanceVisible ? (
+              <EyeOff size={18} color={tokens.textPrimary} strokeWidth={1.85} />
+            ) : (
+              <Eye size={18} color={tokens.textPrimary} strokeWidth={1.85} />
+            )}
           </Pressable>
         </View>
 
         <View style={[styles.safeBox, { borderTopColor: tokens.borderSubtle }]}>
-          <Text style={[styles.heroLabel, { color: tokens.textSecondary }]}>
-            Daily Safe-to-Spend ({cycleBounds.daysRemaining} days left in cycle)
-          </Text>
-          <Text style={[styles.safeAmount, { color: tokens.accentText }]}>
-            {isBalanceVisible
-              ? formatMoney(safeToSpend.dailySafeMinor, currencyCode)
-              : DEFAULT_BALANCE_MASK}
-          </Text>
+          <View style={styles.safeHeaderRow}>
+            <Text style={[styles.heroLabel, { color: tokens.textSecondary }]}>
+              {copy.home.dailySafeToSpend}
+            </Text>
+            <Text style={[styles.daysCaption, { color: tokens.textMuted }]}>
+              {cycleBounds.daysRemaining} {copy.home.daysLeft}
+            </Text>
+          </View>
+          <NestedCurrencyText
+            amountMinor={safeToSpend.dailySafeMinor}
+            currencyCode={currencyCode}
+            visible={isBalanceVisible}
+            primarySize={22}
+            prefixSize={14}
+            tailSize={15}
+            primaryColor={tokens.accentText}
+          />
+          <View
+            style={[
+              styles.progressTrack,
+              { backgroundColor: tokens.surfaceElevated, borderRadius: radii.full },
+            ]}
+          >
+            <View
+              style={[
+                styles.progressFill,
+                {
+                  width: `${Math.round(spendRatio * 100)}%`,
+                  backgroundColor: spendRatio >= 0.8 ? tokens.warning : tokens.accent,
+                  borderRadius: radii.full,
+                },
+              ]}
+            />
+          </View>
         </View>
 
         {activeRole !== 'viewer' ? (
-          <>
-            <View style={styles.quickActionsRow}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push('/quick-add/keypad')}
-                style={[
-                  styles.quickActionBtn,
-                  { backgroundColor: tokens.accent, borderRadius: radii.sm },
-                ]}
-              >
-                <Text style={[styles.quickActionText, { color: tokens.onAccent }]}>
-                  Add Transaction
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push('/quick-add/voice')}
-                style={[
-                  styles.quickActionBtn,
-                  {
-                    backgroundColor: tokens.surfaceElevated,
-                    borderColor: tokens.borderControl,
-                    borderWidth: 1,
-                    borderRadius: radii.sm,
-                  },
-                ]}
-              >
-                <Text style={[styles.quickActionText, { color: tokens.textPrimary }]}>Voice</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push('/quick-add/scan')}
-                style={[
-                  styles.quickActionBtn,
-                  {
-                    backgroundColor: tokens.surfaceElevated,
-                    borderColor: tokens.borderControl,
-                    borderWidth: 1,
-                    borderRadius: radii.sm,
-                  },
-                ]}
-              >
-                <Text style={[styles.quickActionText, { color: tokens.textPrimary }]}>Scan</Text>
-              </Pressable>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.push('/notifications/rules')}
-              style={[
-                styles.quickActionBtn,
-                {
-                  backgroundColor: tokens.surfaceElevated,
-                  borderColor: tokens.borderControl,
-                  borderWidth: 1,
-                  borderRadius: radii.sm,
-                },
-              ]}
-            >
-              <Text style={[styles.quickActionText, { color: tokens.textPrimary }]}>
-                Bank Notification Capture & Rules
-              </Text>
-            </Pressable>
-            <View style={styles.quickActionsRow}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push('/ai/chat')}
-                style={[
-                  styles.quickActionBtn,
-                  { backgroundColor: tokens.accent, borderRadius: radii.sm },
-                ]}
-              >
-                <Text style={[styles.quickActionText, { color: tokens.onAccent }]}>Ask Kira</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push('/ai/settings')}
-                style={[
-                  styles.quickActionBtn,
-                  {
-                    backgroundColor: tokens.surfaceElevated,
-                    borderColor: tokens.borderControl,
-                    borderWidth: 1,
-                    borderRadius: radii.sm,
-                  },
-                ]}
-              >
-                <Text style={[styles.quickActionText, { color: tokens.textPrimary }]}>
-                  AI Settings
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push('/settings/language-tone')}
-                style={[
-                  styles.quickActionBtn,
-                  {
-                    backgroundColor: tokens.surfaceElevated,
-                    borderColor: tokens.borderControl,
-                    borderWidth: 1,
-                    borderRadius: radii.sm,
-                  },
-                ]}
-              >
-                <Text style={[styles.quickActionText, { color: tokens.textPrimary }]}>
-                  Language & Tone
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push('/settings/reminders')}
-                style={[
-                  styles.quickActionBtn,
-                  {
-                    backgroundColor: tokens.surfaceElevated,
-                    borderColor: tokens.borderControl,
-                    borderWidth: 1,
-                    borderRadius: radii.sm,
-                  },
-                ]}
-              >
-                <Text style={[styles.quickActionText, { color: tokens.textPrimary }]}>
-                  Reminders
-                </Text>
-              </Pressable>
-            </View>
-            <View style={styles.quickActionsRow}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push('/reports')}
-                style={[
-                  styles.quickActionBtn,
-                  {
-                    backgroundColor: tokens.surfaceElevated,
-                    borderColor: tokens.borderControl,
-                    borderWidth: 1,
-                    borderRadius: radii.sm,
-                  },
-                ]}
-              >
-                <Text style={[styles.quickActionText, { color: tokens.textPrimary }]}>Reports</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push('/planning')}
-                style={[
-                  styles.quickActionBtn,
-                  {
-                    backgroundColor: tokens.surfaceElevated,
-                    borderColor: tokens.borderControl,
-                    borderWidth: 1,
-                    borderRadius: radii.sm,
-                  },
-                ]}
-              >
-                <Text style={[styles.quickActionText, { color: tokens.textPrimary }]}>
-                  Planning
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push('/planning/investments')}
-                style={[
-                  styles.quickActionBtn,
-                  {
-                    backgroundColor: tokens.surfaceElevated,
-                    borderColor: tokens.borderControl,
-                    borderWidth: 1,
-                    borderRadius: radii.sm,
-                  },
-                ]}
-              >
-                <Text style={[styles.quickActionText, { color: tokens.textPrimary }]}>Invest</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push('/import-export')}
-                style={[
-                  styles.quickActionBtn,
-                  {
-                    backgroundColor: tokens.surfaceElevated,
-                    borderColor: tokens.borderControl,
-                    borderWidth: 1,
-                    borderRadius: radii.sm,
-                  },
-                ]}
-              >
-                <Text style={[styles.quickActionText, { color: tokens.textPrimary }]}>Import</Text>
-              </Pressable>
-            </View>
-          </>
+          <View style={styles.quickActionsRow}>
+            {quickActions.map((act) => {
+              const Icon = act.icon;
+              return (
+                <Pressable
+                  key={act.key}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    void triggerHaptic('light');
+                    act.onPress();
+                  }}
+                  style={({ pressed }) => [
+                    styles.quickActionPill,
+                    {
+                      backgroundColor: act.primary ? tokens.accent : tokens.surfaceElevated,
+                      borderRadius: radii.full,
+                      opacity: pressed ? 0.85 : 1,
+                    },
+                  ]}
+                >
+                  <Icon
+                    size={16}
+                    color={act.primary ? tokens.onAccent : tokens.textPrimary}
+                    strokeWidth={2}
+                  />
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.quickActionText,
+                      { color: act.primary ? tokens.onAccent : tokens.textPrimary },
+                    ]}
+                  >
+                    {act.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         ) : null}
+      </View>
+
+      <View style={styles.shortcutRow}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            void triggerHaptic('light');
+            router.push('/reports');
+          }}
+          style={({ pressed }) => [
+            styles.shortcutCard,
+            {
+              backgroundColor: tokens.surface,
+              borderColor: tokens.borderSubtle,
+              borderRadius: radii.md,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          <BarChart3 size={18} color={tokens.accentText} strokeWidth={2} />
+          <Text style={[styles.shortcutText, { color: tokens.textPrimary }]}>
+            {copy.home.reportsShortcut}
+          </Text>
+          <ChevronRight size={15} color={tokens.textMuted} strokeWidth={2} />
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            void triggerHaptic('light');
+            router.push('/planning');
+          }}
+          style={({ pressed }) => [
+            styles.shortcutCard,
+            {
+              backgroundColor: tokens.surface,
+              borderColor: tokens.borderSubtle,
+              borderRadius: radii.md,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          <Target size={18} color={tokens.accentText} strokeWidth={2} />
+          <Text style={[styles.shortcutText, { color: tokens.textPrimary }]}>
+            {copy.home.planningShortcut}
+          </Text>
+          <ChevronRight size={15} color={tokens.textMuted} strokeWidth={2} />
+        </Pressable>
       </View>
 
       {lastAutoSaved && activeWorkspaceId ? (
         <View
           style={[
-            styles.transferBanner,
+            styles.bannerCard,
             {
               backgroundColor: tokens.surface,
               borderColor: tokens.accent,
               borderRadius: radii.md,
-              padding: spacing.md,
             },
           ]}
         >
-          <Text style={[styles.transferTitle, { color: tokens.textPrimary }]}>
-            Auto-saved from notification
+          <Text style={[styles.bannerTitle, { color: tokens.textPrimary }]}>
+            Tercatat otomatis dari notifikasi
           </Text>
-          <Text style={[styles.transferSubtitle, { color: tokens.textSecondary }]}>
+          <Text style={[styles.bannerSubtitle, { color: tokens.textSecondary }]}>
             {lastAutoSaved.summary}
           </Text>
-          <View style={styles.quickActionsRow}>
+          <View style={styles.bannerActions}>
             <Pressable
               accessibilityRole="button"
               onPress={() => {
+                void triggerHaptic('warning');
                 mobileRepository.undoAutoSavedTransaction(
                   activeWorkspaceId,
                   lastAutoSaved.transactionId,
@@ -525,27 +520,21 @@ export default function HomeScreen() {
                 void invalidate(activeWorkspaceId);
               }}
               style={[
-                styles.mergeBtn,
-                { backgroundColor: tokens.expense, borderRadius: radii.sm, flex: 1 },
+                styles.bannerPillBtn,
+                { backgroundColor: tokens.expense, borderRadius: radii.full },
               ]}
             >
-              <Text style={[styles.quickActionText, { color: tokens.onAccent }]}>1-Tap Undo</Text>
+              <Text style={[styles.bannerBtnText, { color: '#111111' }]}>Batalkan</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
               onPress={() => setLastAutoSaved(null)}
               style={[
-                styles.mergeBtn,
-                {
-                  backgroundColor: tokens.surfaceElevated,
-                  borderColor: tokens.borderControl,
-                  borderWidth: 1,
-                  borderRadius: radii.sm,
-                  flex: 1,
-                },
+                styles.bannerPillBtn,
+                { backgroundColor: tokens.surfaceElevated, borderRadius: radii.full },
               ]}
             >
-              <Text style={[styles.quickActionText, { color: tokens.textPrimary }]}>Keep</Text>
+              <Text style={[styles.bannerBtnText, { color: tokens.textPrimary }]}>Simpan</Text>
             </Pressable>
           </View>
         </View>
@@ -554,30 +543,30 @@ export default function HomeScreen() {
       {pendingDrafts.length > 0 ? (
         <View
           style={[
-            styles.transferBanner,
+            styles.bannerCard,
             {
               backgroundColor: tokens.surface,
               borderColor: tokens.warning,
               borderRadius: radii.md,
-              padding: spacing.md,
             },
           ]}
         >
-          <Text style={[styles.transferTitle, { color: tokens.textPrimary }]}>
-            Pending Notification Drafts ({pendingDrafts.length})
+          <Text style={[styles.bannerTitle, { color: tokens.textPrimary }]}>
+            Draft Notifikasi ({pendingDrafts.length})
           </Text>
-          <Text style={[styles.transferSubtitle, { color: tokens.textSecondary }]}>
-            {pendingDrafts[0]?.parsedMerchant ?? 'Bank transaction'}:{' '}
+          <Text style={[styles.bannerSubtitle, { color: tokens.textSecondary }]}>
+            {pendingDrafts[0]?.parsedMerchant ?? 'Transaksi Bank'}:{' '}
             {formatMoney(pendingDrafts[0]?.parsedAmountMinor ?? 0, 'IDR')}
           </Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push('/notifications/queue')}
-            style={[styles.mergeBtn, { backgroundColor: tokens.accent, borderRadius: radii.sm }]}
+            style={[
+              styles.bannerPillBtn,
+              { backgroundColor: tokens.accent, borderRadius: radii.full },
+            ]}
           >
-            <Text style={[styles.quickActionText, { color: tokens.onAccent }]}>
-              Review Draft Queue
-            </Text>
+            <Text style={[styles.bannerBtnText, { color: tokens.onAccent }]}>Tinjau Draft</Text>
           </Pressable>
         </View>
       ) : null}
@@ -585,54 +574,61 @@ export default function HomeScreen() {
       {topTransferMatch ? (
         <View
           style={[
-            styles.transferBanner,
+            styles.bannerCard,
             {
               backgroundColor: tokens.surface,
-              borderColor: tokens.accentText,
+              borderColor: tokens.borderControl,
               borderRadius: radii.md,
-              padding: spacing.md,
             },
           ]}
         >
-          <Text style={[styles.transferTitle, { color: tokens.textPrimary }]}>
-            Possible internal transfer detected
+          <Text style={[styles.bannerTitle, { color: tokens.textPrimary }]}>
+            Terdeteksi transfer antar dompet
           </Text>
-          <Text style={[styles.transferSubtitle, { color: tokens.textSecondary }]}>
-            Merge {formatMoney(topTransferMatch.transferAmountMinor, currencyCode)} from{' '}
-            {walletNameById.get(topTransferMatch.sourceWalletId) ?? 'Wallet'} to{' '}
-            {walletNameById.get(topTransferMatch.targetWalletId) ?? 'Wallet'}?
+          <Text style={[styles.bannerSubtitle, { color: tokens.textSecondary }]}>
+            Gabungkan {formatMoney(topTransferMatch.transferAmountMinor, currencyCode)} dari{' '}
+            {walletNameById.get(topTransferMatch.sourceWalletId) ?? 'Dompet'} ke{' '}
+            {walletNameById.get(topTransferMatch.targetWalletId) ?? 'Dompet'}?
           </Text>
           <Pressable
             accessibilityRole="button"
-            onPress={() => mergeTransfer.mutate(topTransferMatch)}
-            style={[styles.mergeBtn, { backgroundColor: tokens.accent, borderRadius: radii.sm }]}
+            onPress={() => {
+              void triggerHaptic('success');
+              mergeTransfer.mutate(topTransferMatch);
+            }}
+            style={[
+              styles.bannerPillBtn,
+              { backgroundColor: tokens.accent, borderRadius: radii.full },
+            ]}
           >
-            <Text style={[styles.quickActionText, { color: tokens.onAccent }]}>
-              Merge as Transfer
-            </Text>
+            <Text style={[styles.bannerBtnText, { color: tokens.onAccent }]}>Gabung Transfer</Text>
           </Pressable>
         </View>
       ) : null}
 
       <View style={styles.sectionHeader}>
         <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-          Recent Transactions
+          {copy.home.recentTransactions}
         </Text>
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.push('/(tabs)/transactions')}
+          onPress={() => {
+            void triggerHaptic('light');
+            router.push('/(tabs)/transactions');
+          }}
           style={styles.linkBtn}
         >
-          <Text style={[styles.linkText, { color: tokens.accentText }]}>View All</Text>
+          <Text style={[styles.linkText, { color: tokens.accentText }]}>{copy.home.viewAll}</Text>
         </Pressable>
       </View>
 
       {isLoading ? (
-        <LoadingStateCard label="Loading workspace summary" />
+        <LoadingStateCard label={copy.common.loadingData} />
       ) : errorObj ? (
         <ErrorStateCard
-          title="Could not load local ledger"
-          cause={errorObj instanceof Error ? errorObj.message : 'Unknown database error'}
+          title="Gagal memuat data lokal"
+          cause={errorObj instanceof Error ? errorObj.message : 'Kesalahan database lokal'}
+          retryLabel={copy.common.retry}
           onRetry={() => {
             void walletsQuery.refetch();
             void transactionsQuery.refetch();
@@ -640,9 +636,9 @@ export default function HomeScreen() {
         />
       ) : recentFive.length === 0 ? (
         <EmptyStateCard
-          title="No transactions in this cycle yet"
-          cause="Tap + to record your first expense, income, or transfer."
-          actionLabel={activeRole !== 'viewer' ? 'Add Transaction' : undefined}
+          title="Belum ada transaksi di siklus ini"
+          cause="Ketuk tombol + di bawah untuk mencatat pemasukan atau pengeluaran pertama Anda."
+          actionLabel={activeRole !== 'viewer' ? 'Catat Transaksi' : undefined}
           onAction={activeRole !== 'viewer' ? () => router.push('/quick-add/keypad') : undefined}
         />
       ) : (
@@ -668,22 +664,33 @@ export default function HomeScreen() {
                 ? tokens.income
                 : tokens.expense;
             const catLabel = tx.categoryId
-              ? (categoryNameById.get(tx.categoryId) ?? 'Category')
+              ? (categoryNameById.get(tx.categoryId) ?? 'Kategori')
               : tx.isSplitParent
-                ? 'Split Categories'
+                ? 'Split Kategori'
                 : tx.type === 'transfer'
                   ? 'Transfer'
-                  : 'Adjustment';
-            const walletLabel = walletNameById.get(tx.walletId) ?? 'Wallet';
+                  : 'Penyesuaian';
+            const walletLabel = walletNameById.get(tx.walletId) ?? 'Dompet';
+            const TxIcon = isTransfer ? ArrowLeftRight : isIncome ? ArrowDownLeft : ArrowUpRight;
 
             return (
-              <View
+              <Pressable
                 key={tx.id}
+                accessibilityRole="button"
+                onPress={() => router.push('/(tabs)/transactions')}
                 style={[
                   styles.txRow,
                   idx > 0 ? { borderTopColor: tokens.borderSubtle, borderTopWidth: 1 } : null,
                 ]}
               >
+                <View
+                  style={[
+                    styles.txIconCircle,
+                    { backgroundColor: tokens.surfaceElevated, borderRadius: radii.full },
+                  ]}
+                >
+                  <TxIcon size={16} color={amountColor} strokeWidth={2} />
+                </View>
                 <View style={styles.txInfo}>
                   <Text style={[styles.txTitle, { color: tokens.textPrimary }]} numberOfLines={1}>
                     {tx.merchantName || tx.note || catLabel}
@@ -697,11 +704,12 @@ export default function HomeScreen() {
                     ? `${sign}${formatMoney(tx.amountMinor, tx.currencyCode)}`
                     : DEFAULT_BALANCE_MASK}
                 </Text>
-              </View>
+              </Pressable>
             );
           })}
         </View>
       )}
+
       <ReminderOptInModal
         visible={showReminderOptIn}
         onAllowNotifications={() => void handleAllowReminders()}
@@ -715,12 +723,23 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    flex: 1,
-  },
+  scroll: { flex: 1 },
   content: {
     gap: spacing.md,
-    paddingBottom: 40,
+    paddingBottom: 96,
+  },
+  tickerStrip: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  tickerChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  tickerItem: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
   },
   heroCard: {
     borderWidth: 1,
@@ -732,88 +751,143 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 12,
   },
+  balanceCol: {
+    flex: 1,
+    gap: 4,
+  },
   heroLabel: {
+    fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 13,
     fontWeight: '500',
   },
-  heroBalance: {
-    fontSize: 32,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-    marginTop: 4,
+  breakdownRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    minHeight: 32,
+  },
+  breakdownLink: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 12,
+    fontWeight: '600',
   },
   eyeButton: {
-    minWidth: TOUCH_TARGET_MIN_PX,
-    minHeight: TOUCH_TARGET_MIN_PX,
-    paddingHorizontal: 14,
+    width: TOUCH_TARGET_MIN_PX,
+    height: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  eyeButtonText: {
-    fontSize: 13,
-    fontWeight: '600',
   },
   safeBox: {
     borderTopWidth: 1,
     paddingTop: spacing.sm,
-    gap: 4,
+    gap: 6,
   },
-  safeAmount: {
-    fontSize: 22,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  quickActionsRow: {
-    flexDirection: 'row',
-    gap: TOUCH_TARGET_GAP_MIN_PX,
-    marginTop: 4,
-  },
-  quickActionBtn: {
-    flex: 1,
-    minHeight: TOUCH_TARGET_MIN_PX,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-  },
-  quickActionText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  transferBanner: {
-    borderWidth: 1,
-    gap: 8,
-  },
-  transferTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  transferSubtitle: {
-    fontSize: 13,
-  },
-  mergeBtn: {
-    minHeight: TOUCH_TARGET_MIN_PX,
-    paddingHorizontal: 16,
-    alignSelf: 'flex-start',
-    justifyContent: 'center',
-  },
-  sectionHeader: {
+  safeHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  sectionTitle: {
-    fontSize: 18,
+  daysCaption: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  progressTrack: {
+    height: 6,
+    overflow: 'hidden',
+    marginTop: 2,
+  },
+  progressFill: {
+    height: '100%',
+  },
+  quickActionsRow: {
+    flexDirection: 'row',
+    gap: TOUCH_TARGET_GAP_MIN_PX,
+    marginTop: 2,
+  },
+  quickActionPill: {
+    flex: 1,
+    minHeight: TOUCH_TARGET_MIN_PX,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+  },
+  quickActionText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  shortcutRow: {
+    flexDirection: 'row',
+    gap: TOUCH_TARGET_GAP_MIN_PX,
+  },
+  shortcutCard: {
+    flex: 1,
+    minHeight: TOUCH_TARGET_MIN_PX + 8,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  shortcutText: {
+    flex: 1,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 13,
     fontWeight: '600',
+  },
+  bannerCard: {
+    borderWidth: 1,
+    padding: spacing.md,
+    gap: 8,
+  },
+  bannerTitle: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  bannerSubtitle: {
+    fontFamily: 'PlusJakartaSans_400Regular',
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  bannerActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  bannerPillBtn: {
+    minHeight: TOUCH_TARGET_MIN_PX,
+    paddingHorizontal: 18,
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+  },
+  bannerBtnText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+  },
+  sectionTitle: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 16,
+    fontWeight: '700',
   },
   linkBtn: {
     minHeight: TOUCH_TARGET_MIN_PX,
-    minWidth: TOUCH_TARGET_MIN_PX,
     justifyContent: 'center',
-    alignItems: 'flex-end',
+    paddingHorizontal: 6,
   },
   linkText: {
-    fontSize: 14,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 13,
     fontWeight: '600',
   },
   listCard: {
@@ -822,41 +896,35 @@ const styles = StyleSheet.create({
   },
   txRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 14,
     gap: 12,
+    minHeight: 62,
+  },
+  txIconCircle: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   txInfo: {
     flex: 1,
     gap: 2,
   },
   txTitle: {
-    fontSize: 15,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 14,
     fontWeight: '600',
   },
   txMeta: {
+    fontFamily: 'PlusJakartaSans_400Regular',
     fontSize: 12,
   },
   txAmount: {
-    fontSize: 15,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 14,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
-  },
-  tickerStrip: {
-    flexDirection: 'row',
-    gap: 14,
-    paddingBottom: 4,
-  },
-  tickerItem: {
-    fontSize: 11,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-  },
-  breakdownLink: {
-    fontSize: 12,
-    fontWeight: '600',
-    textDecorationLine: 'underline',
-    marginTop: 4,
   },
 });

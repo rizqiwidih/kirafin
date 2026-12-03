@@ -1,28 +1,49 @@
 import '../src/polyfills/crypto';
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  useFonts,
+} from '@expo-google-fonts/plus-jakarta-sans';
+import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
+import { darkTheme } from '@kirafin/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as Notifications from 'expo-notifications';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
+import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { UpdateAvailableSheet } from '../src/components/UpdateAvailableSheet';
 import { mobileRepository } from '../src/db/repository';
 import { useAppTheme } from '../src/hooks/useAppTheme';
 import { useBootstrapLocalWorkspace } from '../src/hooks/useLedgerData';
 import { drainAndProcessAndroidNotifications } from '../src/services/notificationCapture';
+import { resolveInitialRoute } from '../src/services/onboardingGate';
 import { getBiometricPreference, hasStoredPin } from '../src/services/pinSecurity';
 import {
   subscribeToWorkspaceRealtime,
   syncActiveWorkspaceMobile,
 } from '../src/services/syncEngine';
-import { useCaptureStore, useLockStore, usePrivacyStore, useSessionStore } from '../src/stores';
+import { checkForAppUpdate, type UpdateReleaseInfo } from '../src/services/updateService';
+import {
+  useCaptureStore,
+  useLockStore,
+  usePreferencesStore,
+  usePrivacyStore,
+  useSessionStore,
+} from '../src/stores';
 import { registerKirafinWidgetHandler } from '../src/widget/widgetTaskHandler';
 
+void SplashScreen.preventAutoHideAsync();
 registerKirafinWidgetHandler();
 
 const queryClient = new QueryClient();
 
-function AppShell() {
+function AppShell({ fontsLoaded }: { readonly fontsLoaded: boolean }) {
   const { tokens } = useAppTheme();
   const router = useRouter();
   const segments = useSegments();
@@ -30,6 +51,10 @@ function AppShell() {
   useBootstrapLocalWorkspace();
 
   const [pinChecked, setPinChecked] = useState(false);
+  const [availableUpdate, setAvailableUpdate] = useState<UpdateReleaseInfo | null>(null);
+
+  const isHydrated = usePreferencesStore((s) => s.isHydrated);
+  const hasCompletedOnboarding = usePreferencesStore((s) => s.hasCompletedOnboarding);
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const userId = useSessionStore((s) => s.user.id);
   const captureEnabled = useCaptureStore((s) => s.notificationListenerEnabled);
@@ -60,6 +85,38 @@ function AppShell() {
       active = false;
     };
   }, [lock, setBiometricsEnabled, setPinConfigured]);
+
+  useEffect(() => {
+    if (isHydrated && pinChecked && fontsLoaded) {
+      void SplashScreen.hideAsync();
+    }
+  }, [fontsLoaded, isHydrated, pinChecked]);
+
+  useEffect(() => {
+    const decision = resolveInitialRoute({
+      isHydrated,
+      pinChecked,
+      hasCompletedOnboarding,
+      isLocked,
+      currentSegment: segments[0],
+    });
+    if (decision && decision !== 'hold') {
+      router.replace(decision);
+    }
+  }, [hasCompletedOnboarding, isHydrated, isLocked, pinChecked, router, segments]);
+
+  useEffect(() => {
+    if (!hasCompletedOnboarding) return;
+    let active = true;
+    void checkForAppUpdate().then((res) => {
+      if (active && res.status === 'update' && res.update) {
+        setAvailableUpdate(res.update);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [hasCompletedOnboarding]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
@@ -129,7 +186,7 @@ function AppShell() {
   }, [activeWorkspaceId]);
 
   useEffect(() => {
-    if (!hasShareIntent) return;
+    if (!hasShareIntent || !hasCompletedOnboarding) return;
     const firstFile = shareIntent.files?.[0];
     const sharedUri = firstFile?.path ?? '';
     const sharedMimeType = firstFile?.mimeType ?? '';
@@ -143,81 +200,108 @@ function AppShell() {
         sharedText,
       },
     });
-  }, [hasShareIntent, resetShareIntent, router, shareIntent]);
+  }, [hasCompletedOnboarding, hasShareIntent, resetShareIntent, router, shareIntent]);
 
-  useEffect(() => {
-    if (!pinChecked) return;
-    const inAuthGroup = segments[0] === '(auth)';
-    if (isLocked && !inAuthGroup) {
-      router.replace('/(auth)/pin-lock');
-    }
-  }, [isLocked, pinChecked, router, segments]);
+  if (!isHydrated || !pinChecked) {
+    return <View style={[styles.bootGate, { backgroundColor: darkTheme.bg }]} />;
+  }
 
   return (
-    <Stack
-      screenOptions={{
-        headerStyle: { backgroundColor: tokens.surface },
-        headerTintColor: tokens.textPrimary,
-        contentStyle: { backgroundColor: tokens.bg },
-      }}
-    >
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="(auth)/pin-lock" options={{ headerShown: false }} />
-      <Stack.Screen name="(auth)/login" options={{ title: 'Sign In' }} />
-      <Stack.Screen name="(auth)/register" options={{ title: 'Create Account' }} />
-      <Stack.Screen name="workspace/switcher" options={{ title: 'Workspaces' }} />
-      <Stack.Screen name="workspace/members" options={{ title: 'Members & Roles' }} />
-      <Stack.Screen name="workspace/invite" options={{ title: 'Invite Member' }} />
-      <Stack.Screen name="workspace/join" options={{ title: 'Join Workspace' }} />
-      <Stack.Screen name="notifications/rules" options={{ title: 'Notification Capture' }} />
-      <Stack.Screen name="notifications/queue" options={{ title: 'Notification Drafts' }} />
-      <Stack.Screen name="ai/chat" options={{ title: 'Ask Kira AI' }} />
-      <Stack.Screen name="ai/settings" options={{ title: 'AI Provider Settings' }} />
-      <Stack.Screen name="settings/language-tone" options={{ title: 'Language & Tone' }} />
-      <Stack.Screen name="settings/reminders" options={{ title: 'Reminders & Ticker' }} />
-      <Stack.Screen name="wallets/add" options={{ presentation: 'modal', title: 'Add Wallet' }} />
-      <Stack.Screen name="wallets/edit" options={{ presentation: 'modal', title: 'Edit Wallet' }} />
-      <Stack.Screen
-        name="wallets/scan-emoney"
-        options={{ presentation: 'modal', title: 'Scan E-Money Card' }}
-      />
-      <Stack.Screen name="reports/index" options={{ title: 'Reports & Health Score' }} />
-      <Stack.Screen name="planning/index" options={{ title: 'Planning & Goals' }} />
-      <Stack.Screen name="planning/investments" options={{ title: 'Investments & Forex' }} />
-      <Stack.Screen name="import-export/index" options={{ title: 'Import & Export' }} />
-      <Stack.Screen
-        name="quick-add/keypad"
-        options={{
-          presentation: 'modal',
-          title: 'Quick Add',
+    <>
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: tokens.surface },
+          headerTintColor: tokens.textPrimary,
+          headerTitleStyle: { fontFamily: 'PlusJakartaSans_600SemiBold' },
+          contentStyle: { backgroundColor: tokens.bg },
         }}
-      />
-      <Stack.Screen
-        name="quick-add/voice"
-        options={{
-          presentation: 'modal',
-          title: 'Voice Input',
-        }}
-      />
-      <Stack.Screen
-        name="quick-add/scan"
-        options={{
-          presentation: 'modal',
-          title: 'Scan Receipt & Proof',
-        }}
-      />
-    </Stack>
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="onboarding/index" options={{ headerShown: false }} />
+        <Stack.Screen name="onboarding/setup" options={{ headerShown: false }} />
+        <Stack.Screen name="onboarding/security" options={{ headerShown: false }} />
+        <Stack.Screen name="(auth)/pin-lock" options={{ headerShown: false }} />
+        <Stack.Screen name="(auth)/login" options={{ title: 'Masuk Akun' }} />
+        <Stack.Screen name="(auth)/register" options={{ title: 'Daftar Akun' }} />
+        <Stack.Screen name="settings/index" options={{ title: 'Pengaturan' }} />
+        <Stack.Screen name="workspace/switcher" options={{ title: 'Workspace' }} />
+        <Stack.Screen name="workspace/members" options={{ title: 'Anggota & Peran' }} />
+        <Stack.Screen name="workspace/invite" options={{ title: 'Undang Anggota' }} />
+        <Stack.Screen name="workspace/join" options={{ title: 'Gabung Workspace' }} />
+        <Stack.Screen name="notifications/rules" options={{ title: 'Notifikasi Bank' }} />
+        <Stack.Screen name="notifications/queue" options={{ title: 'Antrean Draft' }} />
+        <Stack.Screen name="ai/chat" options={{ title: 'Tanya Kira AI' }} />
+        <Stack.Screen name="ai/settings" options={{ title: 'Pengaturan AI Kira' }} />
+        <Stack.Screen name="settings/language-tone" options={{ title: 'Bahasa & Gaya Bicara' }} />
+        <Stack.Screen name="settings/reminders" options={{ title: 'Pengingat & Ticker' }} />
+        <Stack.Screen
+          name="wallets/add"
+          options={{ presentation: 'transparentModal', headerShown: false }}
+        />
+        <Stack.Screen
+          name="wallets/edit"
+          options={{ presentation: 'transparentModal', headerShown: false }}
+        />
+        <Stack.Screen
+          name="wallets/scan-emoney"
+          options={{ presentation: 'transparentModal', headerShown: false }}
+        />
+        <Stack.Screen name="reports/index" options={{ title: 'Laporan & Skor' }} />
+        <Stack.Screen name="planning/index" options={{ title: 'Target & Tagihan' }} />
+        <Stack.Screen name="planning/investments" options={{ title: 'Investasi & Valas' }} />
+        <Stack.Screen name="import-export/index" options={{ title: 'Impor & Ekspor' }} />
+        <Stack.Screen
+          name="quick-add/keypad"
+          options={{
+            presentation: 'transparentModal',
+            headerShown: false,
+          }}
+        />
+        <Stack.Screen
+          name="quick-add/voice"
+          options={{
+            presentation: 'transparentModal',
+            headerShown: false,
+          }}
+        />
+        <Stack.Screen
+          name="quick-add/scan"
+          options={{
+            presentation: 'transparentModal',
+            headerShown: false,
+          }}
+        />
+      </Stack>
+
+      <UpdateAvailableSheet release={availableUpdate} onDismiss={() => setAvailableUpdate(null)} />
+    </>
   );
 }
 
 export default function RootLayout() {
+  const [fontsLoaded] = useFonts({
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+  });
+
   return (
-    <ShareIntentProvider>
-      <SafeAreaProvider>
-        <QueryClientProvider client={queryClient}>
-          <AppShell />
-        </QueryClientProvider>
-      </SafeAreaProvider>
-    </ShareIntentProvider>
+    <GestureHandlerRootView style={styles.flex}>
+      <ShareIntentProvider>
+        <SafeAreaProvider>
+          <QueryClientProvider client={queryClient}>
+            <BottomSheetModalProvider>
+              <AppShell fontsLoaded={fontsLoaded} />
+            </BottomSheetModalProvider>
+          </QueryClientProvider>
+        </SafeAreaProvider>
+      </ShareIntentProvider>
+    </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  bootGate: { flex: 1 },
+});

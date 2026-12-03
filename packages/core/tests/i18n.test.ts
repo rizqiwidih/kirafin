@@ -5,6 +5,7 @@ import {
   formatDynamicCopy,
   STATIC_UI_LABELS,
   TONE_DIRECTIVES,
+  UI_COPY_DICTIONARY,
 } from '../src';
 
 const LOCALES = ['id', 'en'] as const;
@@ -41,6 +42,14 @@ describe('@kirafin/core bilingual 5-persona copy dictionary', () => {
     expect(Object.keys(STATIC_UI_LABELS.id).sort()).toEqual(
       Object.keys(STATIC_UI_LABELS.en).sort(),
     );
+
+    for (const section of Object.keys(UI_COPY_DICTIONARY.en) as Array<
+      keyof typeof UI_COPY_DICTIONARY.en
+    >) {
+      expect(Object.keys(UI_COPY_DICTIONARY.id[section]).sort()).toEqual(
+        Object.keys(UI_COPY_DICTIONARY.en[section]).sort(),
+      );
+    }
   });
 
   it('contains zero em dashes, zero AI buzzwords, and zero SARA/hate-speech terms', () => {
@@ -54,6 +63,11 @@ describe('@kirafin/core bilingual 5-persona copy dictionary', () => {
       }
       for (const label of Object.values(STATIC_UI_LABELS[locale])) {
         allStrings.push(label);
+      }
+      for (const section of Object.values(UI_COPY_DICTIONARY[locale])) {
+        for (const value of Object.values(section as Record<string, string>)) {
+          allStrings.push(value);
+        }
       }
       for (const tone of TONES) {
         allStrings.push(TONE_DIRECTIVES[tone][locale]);

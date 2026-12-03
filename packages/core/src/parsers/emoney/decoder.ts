@@ -1,5 +1,12 @@
 import type { EmoneyIssuer } from '../../types/domain';
 
+export type EmoneyNfcErrorCode =
+  | 'ERR_NFC_DISABLED'
+  | 'ERR_NFC_UNSUPPORTED'
+  | 'ERR_TAG_LOST'
+  | 'ERR_UNSUPPORTED_CARD'
+  | 'ERR_NFC_READ';
+
 export interface RawNfcCardScanPayload {
   readonly uidHex: string;
   readonly tech: 'isodep' | 'felica';
@@ -46,6 +53,38 @@ export interface EmoneySyncPreview {
     readonly dedupeHash: string;
   }>;
   readonly usedBalanceDeltaFallback: boolean;
+}
+
+export function classifyNfcError(err: unknown): EmoneyNfcErrorCode {
+  const raw =
+    err instanceof Error
+      ? `${(err as { code?: string }).code ?? ''} ${err.message}`
+      : String(err ?? '');
+  const upper = raw.toUpperCase();
+  if (upper.includes('ERR_NFC_DISABLED') || upper.includes('DISABLED')) {
+    return 'ERR_NFC_DISABLED';
+  }
+  if (upper.includes('ERR_NFC_UNSUPPORTED') || upper.includes('NO NFC HARDWARE')) {
+    return 'ERR_NFC_UNSUPPORTED';
+  }
+  if (
+    upper.includes('ERR_TAG_LOST') ||
+    upper.includes('TAGLOST') ||
+    upper.includes('TAG WAS LOST') ||
+    upper.includes('MOVED') ||
+    upper.includes('TERLEPAS')
+  ) {
+    return 'ERR_TAG_LOST';
+  }
+  if (
+    upper.includes('ERR_UNSUPPORTED_CARD') ||
+    upper.includes('UNRECOGNIZED') ||
+    upper.includes('UNSUPPORTED CARD') ||
+    upper.includes('UNSUPPORTED SMARTCARD')
+  ) {
+    return 'ERR_UNSUPPORTED_CARD';
+  }
+  return 'ERR_NFC_READ';
 }
 
 export function hexToBytes(hex: string): Uint8Array {
@@ -156,6 +195,44 @@ function parseChipHistoryRecords(params: {
   return entries;
 }
 
+function decodeIsoDepBalance(issuer: EmoneyIssuer, balData: Uint8Array): number {
+  if (balData.length < 3) {
+    return 0;
+  }
+
+  if (issuer === 'bca_flazz') {
+    if (balData.length === 3) {
+      return readUint24Be(balData, 0);
+    }
+    // Flazz Gen 1 returns 4-byte BE balance; Gen 2 DESFire GetValue returns 4-byte LE when SW was 91 00,
+    // or 4-byte BE on ISO READ PURSE (805C). Check both bounds cleanly with sensible rupiah ceiling.
+    const beVal = readUint32Be(balData, balData.length - 4);
+    if (beVal <= 20_000_000) {
+      return beVal;
+    }
+    const leVal = readUint32Le(balData, 0);
+    return leVal <= 20_000_000 ? leVal : beVal;
+  }
+
+  if (issuer === 'bni_tapcash') {
+    // Full CEPAS purse record (>= 16 bytes) places 3-byte BE purse balance at bytes [2..4].
+    if (balData.length >= 16) {
+      return readUint24Be(balData, 2);
+    }
+    return balData.length >= 4 ? readUint32Be(balData, 0) : readUint24Be(balData, 0);
+  }
+
+  if (issuer === 'jakcard') {
+    return balData.length >= 4 ? readUint32Be(balData, 0) : readUint24Be(balData, 0);
+  }
+
+  // Mandiri e-money, BRI BRIZZI, and MegaCash use 4-byte little-endian unsigned balance.
+  if (balData.length >= 4) {
+    return readUint32Le(balData, 0);
+  }
+  return readUint24Be(balData, 0);
+}
+
 export function decodeIndonesianEmoneyScan(
   payload: RawNfcCardScanPayload,
 ): DecodedEmoneyScanResult {
@@ -193,27 +270,7 @@ export function decodeIndonesianEmoneyScan(
 
   const issuer: EmoneyIssuer = payload.issuerHint ?? 'mandiri_emoney';
   const balData = stripIsoDepStatusTrailer(hexToBytes(payload.balanceResponseHex));
-
-  let balanceMinor = 0;
-  if (issuer === 'bca_flazz') {
-    if (balData.length >= 4) {
-      // BCA Flazz Gen 1 returns 3-byte BE balance or 4-byte BE response.
-      balanceMinor =
-        balData.length === 3 ? readUint24Be(balData, 0) : readUint32Be(balData, balData.length - 4);
-    } else if (balData.length === 3) {
-      balanceMinor = readUint24Be(balData, 0);
-    }
-  } else if (issuer === 'bni_tapcash' || issuer === 'jakcard') {
-    balanceMinor =
-      balData.length >= 4
-        ? readUint32Be(balData, 0)
-        : balData.length === 3
-          ? readUint24Be(balData, 0)
-          : 0;
-  } else {
-    // Mandiri e-money, BRI BRIZZI, MegaCash use 4-byte little-endian unsigned balance.
-    balanceMinor = balData.length >= 4 ? readUint32Le(balData, 0) : 0;
-  }
+  const balanceMinor = decodeIsoDepBalance(issuer, balData);
 
   const historyEntries = parseChipHistoryRecords({
     issuer,

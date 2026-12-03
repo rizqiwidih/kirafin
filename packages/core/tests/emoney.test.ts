@@ -1,16 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { buildEmoneySyncPreview, decodeIndonesianEmoneyScan } from '../src';
+import { buildEmoneySyncPreview, classifyNfcError, decodeIndonesianEmoneyScan } from '../src';
 
 describe('Indonesian NFC e-money APDU & FeliCa decoders', () => {
   it('decodes Mandiri e-money LE balance, masked last4 PAN, and chip history with deduplication', () => {
-    // 75,000 IDR = 0x000124F8 -> LE bytes: F8 24 01 00 + SW1/SW2 90 00
     const scan = decodeIndonesianEmoneyScan({
       uidHex: '04A1B2C3D4E5F6',
       tech: 'isodep',
       issuerHint: 'mandiri_emoney',
       panHex: '6032980012344321',
       balanceResponseHex: 'F82401009000',
-      // 1 expense row: op 0x00 (expense), 15,000 LE (98 3A 00 00), balanceAfter 75,000 LE (F8 24 01 00), seq 0000000A + 9000
       historyResponsesHex: ['00983A0000F82401000000000A9000'],
       scannedAtIso: '2026-12-03T07:00:00.000Z',
     });
@@ -40,9 +38,8 @@ describe('Indonesian NFC e-money APDU & FeliCa decoders', () => {
     expect(secondPreview.transactionsToRecord).toHaveLength(0);
   });
 
-  it('decodes BCA Flazz BE balance and falls back to balance-delta transaction when history is locked', () => {
-    // 50,000 IDR = 0x0000C350 -> 4-byte BE + 9000
-    const scan = decodeIndonesianEmoneyScan({
+  it('decodes BCA Flazz Gen 1 BE, Gen 2 LE, and falls back to balance-delta transaction', () => {
+    const gen1 = decodeIndonesianEmoneyScan({
       uidHex: '0411223344',
       tech: 'isodep',
       issuerHint: 'bca_flazz',
@@ -51,12 +48,20 @@ describe('Indonesian NFC e-money APDU & FeliCa decoders', () => {
       scannedAtIso: '2026-12-03T07:30:00.000Z',
     });
 
-    expect(scan.balanceMinor).toBe(50_000);
-    expect(scan.historySupported).toBe(false);
-    expect(scan.cardLast4).toBe('3344');
+    expect(gen1.balanceMinor).toBe(50_000);
+    expect(gen1.historySupported).toBe(false);
+    expect(gen1.cardLast4).toBe('3344');
+
+    const gen2 = decodeIndonesianEmoneyScan({
+      uidHex: '0411223344',
+      tech: 'isodep',
+      issuerHint: 'bca_flazz',
+      balanceResponseHex: '50C300009100',
+    });
+    expect(gen2.balanceMinor).toBe(50_000);
 
     const preview = buildEmoneySyncPreview({
-      scan,
+      scan: gen1,
       previousBalanceMinor: 67_500,
       existingDedupeHashes: new Set(),
     });
@@ -66,8 +71,7 @@ describe('Indonesian NFC e-money APDU & FeliCa decoders', () => {
     expect(preview.transactionsToRecord[0]?.amountMinor).toBe(17_500);
   });
 
-  it('decodes BNI TapCash, BRI BRIZZI, JakCard, MegaCash, and KMT Commuter FeliCa fixtures', () => {
-    // BNI TapCash (BE 40,000 = 0x00009C40)
+  it('decodes BNI TapCash (direct + CEPAS), BRI BRIZZI, JakCard, MegaCash, and KMT Commuter FeliCa fixtures', () => {
     expect(
       decodeIndonesianEmoneyScan({
         uidHex: '04556677',
@@ -77,17 +81,25 @@ describe('Indonesian NFC e-money APDU & FeliCa decoders', () => {
       }).balanceMinor,
     ).toBe(40_000);
 
-    // BRI BRIZZI (LE 25,000 = 0x000061A8 -> A8 61 00 00)
+    // CEPAS 16-byte purse header: balance 45,000 = 0x00AFC8 at bytes [2..4]
+    expect(
+      decodeIndonesianEmoneyScan({
+        uidHex: '04556677',
+        tech: 'isodep',
+        issuerHint: 'bni_tapcash',
+        balanceResponseHex: '020000AFC800000000000000000000009000',
+      }).balanceMinor,
+    ).toBe(45_000);
+
     expect(
       decodeIndonesianEmoneyScan({
         uidHex: '04AABBCC',
         tech: 'isodep',
         issuerHint: 'bri_brizzi',
-        balanceResponseHex: 'A86100009000',
+        balanceResponseHex: 'A86100009100',
       }).balanceMinor,
     ).toBe(25_000);
 
-    // JakCard (BE 12,000 = 0x00002EE0)
     expect(
       decodeIndonesianEmoneyScan({
         uidHex: '04DDEEFF',
@@ -97,7 +109,6 @@ describe('Indonesian NFC e-money APDU & FeliCa decoders', () => {
       }).balanceMinor,
     ).toBe(12_000);
 
-    // MegaCash (LE 30,000 = 0x00007530 -> 30 75 00 00)
     expect(
       decodeIndonesianEmoneyScan({
         uidHex: '04998877',
@@ -107,7 +118,6 @@ describe('Indonesian NFC e-money APDU & FeliCa decoders', () => {
       }).balanceMinor,
     ).toBe(30_000);
 
-    // KMT Commuter FeliCa (Block 0 bytes [8..11] = LE 33,500 = 0x000082DC -> DC 82 00 00)
     const kmt = decodeIndonesianEmoneyScan({
       uidHex: '012E456789ABCDEF',
       tech: 'felica',
@@ -116,5 +126,28 @@ describe('Indonesian NFC e-money APDU & FeliCa decoders', () => {
     });
     expect(kmt.issuer).toBe('kmt_commuter');
     expect(kmt.balanceMinor).toBe(33_500);
+  });
+
+  it('guards malformed or short payloads and classifies native NFC error codes cleanly', () => {
+    expect(
+      decodeIndonesianEmoneyScan({
+        uidHex: '04AA',
+        tech: 'isodep',
+        issuerHint: 'mandiri_emoney',
+        balanceResponseHex: '6A82',
+      }).balanceMinor,
+    ).toBe(0);
+
+    expect(classifyNfcError(new Error('ERR_TAG_LOST: Tag was lost'))).toBe('ERR_TAG_LOST');
+    expect(classifyNfcError(new Error('ERR_UNSUPPORTED_CARD: Unsupported card'))).toBe(
+      'ERR_UNSUPPORTED_CARD',
+    );
+    expect(classifyNfcError(new Error('ERR_NFC_DISABLED: NFC is disabled'))).toBe(
+      'ERR_NFC_DISABLED',
+    );
+    expect(classifyNfcError(new Error('ERR_NFC_UNSUPPORTED: No NFC hardware'))).toBe(
+      'ERR_NFC_UNSUPPORTED',
+    );
+    expect(classifyNfcError(new Error('Unknown transceive timeout'))).toBe('ERR_NFC_READ');
   });
 });

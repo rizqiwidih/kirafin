@@ -111,7 +111,7 @@ export default function MobileRegisterScreen() {
         accessibilityRole="button"
         disabled={loading}
         onPress={() => void handleRegister()}
-        style={[styles.primaryBtn, { backgroundColor: tokens.accent, borderRadius: radii.sm }]}
+        style={[styles.primaryBtn, { backgroundColor: tokens.accent, borderRadius: radii.full }]}
       >
         <Text style={[styles.btnText, { color: tokens.onAccent }]}>
           {loading ? 'Creating Account...' : 'Create Account'}

@@ -11,6 +11,8 @@ describe('@kirafin/mobile env validator', () => {
     expect(env.EXPO_PUBLIC_SUPABASE_URL).toBe('https://demo.supabase.co');
     expect(env.EXPO_PUBLIC_APP_SCHEME).toBe('kirafin');
     expect(env.EXPO_PUBLIC_APP_ENV).toBe('development');
+    expect(env.EXPO_PUBLIC_GITHUB_OWNER).toBe('rizqiwidih');
+    expect(env.EXPO_PUBLIC_GITHUB_REPO).toBe('kirafin');
   });
 
   it('fails fast with clear diagnostics when Supabase configuration is missing', () => {
