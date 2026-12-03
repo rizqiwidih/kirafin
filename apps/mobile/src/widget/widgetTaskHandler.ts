@@ -1,3 +1,4 @@
+import '../polyfills/crypto';
 import { registerWidgetTaskHandler, requestWidgetUpdate } from 'react-native-android-widget';
 import {
   readWidgetSnapshot,

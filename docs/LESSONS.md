@@ -118,6 +118,11 @@ This document records verified platform traps, architectural workarounds, and kn
 - **Cause:** Building Android APKs with `./gradlew assembleDebug` omits embedded `index.android.bundle` JavaScript bytecode, throwing `Unable to load script` when sideloaded standalone on a physical phone without Metro on `localhost:8081`. Additionally, Metro inlines `EXPO_PUBLIC_*` variables during the Gradle bundling phase, not during `expo prebuild`.
 - **Mitigation:** Run `./gradlew assembleRelease --no-daemon` for standalone sideloadable APKs (Expo SDK 55 defaults `buildTypes.release` to `signingConfigs.debug` when no release keystore is configured) and expose all `EXPO_PUBLIC_*` env vars at the GitHub Actions job `env:` level.
 
+### KI-19: React Native Hermes on Android Omits `globalThis.crypto`
+
+- **Cause:** Android Hermes does not define `globalThis.crypto.getRandomValues` or `randomUUID`, crashing `generateUuidV7()`, `generateInviteCode()`, `hashPinWithSalt()`, and `@supabase/supabase-js` PKCE auth immediately at app boot.
+- **Mitigation:** Declare `expo-crypto` in `apps/mobile/package.json` and import `src/polyfills/crypto.ts` (wiring `ExpoCrypto.getRandomValues` and `ExpoCrypto.randomUUID` onto `globalThis.crypto`) as the first import in `apps/mobile/app/_layout.tsx` and headless widget entrypoints.
+
 ---
 
 ## 5. Branding Lesson

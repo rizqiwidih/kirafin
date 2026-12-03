@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { installCryptoPolyfillOn } from '../src/polyfills/cryptoHelper';
 import {
   computeProgressiveLockoutMs,
   hashPinWithSalt,
@@ -55,5 +56,28 @@ describe('@kirafin/mobile PIN PBKDF2 hashing and progressive lockout', () => {
     expect(lockStore.evaluateResumeLock(30_000)).toBe(false);
     lockStore.markBackgrounded(1_000);
     expect(lockStore.evaluateResumeLock(70_000)).toBe(true);
+  });
+
+  it('installs getRandomValues and randomUUID when Hermes crypto global is undefined', () => {
+    const mockGlobal: {
+      crypto?: Partial<{
+        getRandomValues: <T extends ArrayBufferView>(array: T) => T;
+        randomUUID: () => string;
+      }>;
+    } = {};
+
+    installCryptoPolyfillOn(mockGlobal, {
+      getRandomValues: (arr) => {
+        const bytes = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength);
+        bytes.fill(0xab);
+        return arr;
+      },
+      randomUUID: () => '00000000-0000-4000-8000-000000000001',
+    });
+
+    const sample = new Uint8Array(4);
+    mockGlobal.crypto?.getRandomValues?.(sample);
+    expect(Array.from(sample)).toEqual([0xab, 0xab, 0xab, 0xab]);
+    expect(mockGlobal.crypto?.randomUUID?.()).toBe('00000000-0000-4000-8000-000000000001');
   });
 });
