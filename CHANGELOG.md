@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- Aligned `supabase/functions/deno.json` import mapping for `@supabase/supabase-js` to satisfy Deno 2.x `no-import-prefix` lint, updated `zod` (`^4.6.6`) with `tinypool` and `decode-uri-component` overrides to pass `pnpm audit --audit-level=high`, fixed `secrets` conditional syntax in `.github/workflows/android-apk.yml`, pinned `react-native-screens` (`~4.23.0`) and `react-native-safe-area-context` (`~5.6.2`) to Expo SDK 55 compatibility, and configured `expo-module-gradle-plugin` in `kirafin-notif-listener` and `kirafin-nfc-emoney`.
+- Aligned `supabase/functions/deno.json` import mapping for `@supabase/supabase-js` to satisfy Deno 2.x `no-import-prefix` lint, updated `zod` (`^4.6.6`) with `tinypool` and `decode-uri-component` overrides to pass `pnpm audit --audit-level=high`, fixed `secrets` conditional syntax in `.github/workflows/android-apk.yml`, pinned `react-native-screens` (`~4.23.0`) and `react-native-safe-area-context` (`~5.6.2`) to Expo SDK 55 compatibility, configured `expo-module-gradle-plugin` in `kirafin-notif-listener` and `kirafin-nfc-emoney`, and switched `.github/workflows/android-apk.yml` to build standalone bundled `assembleRelease` APKs with job-level `EXPO_PUBLIC_*` env vars so sideloaded builds run offline without Metro.
 
 ### Added
 

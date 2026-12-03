@@ -113,6 +113,11 @@ This document records verified platform traps, architectural workarounds, and kn
 - **Cause:** `deno lint` v2.x rejects direct `https:` imports in source files (`no-import-prefix`), and GitHub Actions rejects workflows referencing `secrets.*` inside step-level `if:` expressions.
 - **Mitigation:** Map Edge Function dependencies in `supabase/functions/deno.json` `"imports"` and import bare specifiers. Pass optional CI secrets via step `env:` and check `[ -z "$SECRET_VAR" ]` inside the bash `run:` block.
 
+### KI-18: `assembleDebug` APKs Require Metro Server (`index.android.bundle` Missing)
+
+- **Cause:** Building Android APKs with `./gradlew assembleDebug` omits embedded `index.android.bundle` JavaScript bytecode, throwing `Unable to load script` when sideloaded standalone on a physical phone without Metro on `localhost:8081`. Additionally, Metro inlines `EXPO_PUBLIC_*` variables during the Gradle bundling phase, not during `expo prebuild`.
+- **Mitigation:** Run `./gradlew assembleRelease --no-daemon` for standalone sideloadable APKs (Expo SDK 55 defaults `buildTypes.release` to `signingConfigs.debug` when no release keystore is configured) and expose all `EXPO_PUBLIC_*` env vars at the GitHub Actions job `env:` level.
+
 ---
 
 ## 5. Branding Lesson
