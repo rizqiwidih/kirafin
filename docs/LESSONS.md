@@ -103,6 +103,16 @@ This document records verified platform traps, architectural workarounds, and kn
 - **Cause:** Importing a mobile service module in Vitest (`node` environment) that also imports `expo-sqlite` or Drizzle's Expo SQLite adapter fails with `Cannot find module '.../expo-sqlite/build/SQLiteDatabase'`.
 - **Mitigation:** Isolate pure orchestration logic (`outboxPush.ts`, `pinCrypto.ts`, `lww.ts`) into modules with zero `expo-*` or React Native imports, re-export from the SQLite-connected service module, and import the pure module in unit tests.
 
+### KI-16: Expo SDK 55 Native Modules Require `expo-module-gradle-plugin` & Exact `bundledNativeModules` Ranges
+
+- **Cause:** Custom modules in `apps/mobile/modules/*/android/build.gradle` applying bare `kotlin-android` fail Gradle `:compileDebugKotlin` with unresolved `expo.modules.*` references. Separately, caret ranges like `"react-native-screens": "^4.10.0"` resolve to `4.30.1`, breaking `@react-native/codegen@0.83.10` (`showColumn` `React.ElementRef` check).
+- **Mitigation:** Use `plugins { id 'com.android.library'; id 'expo-module-gradle-plugin' }` in custom Expo native modules, and pin native UI packages (`react-native-screens@~4.23.0`, `react-native-safe-area-context@~5.6.2`) to match `expo/bundledNativeModules.json`.
+
+### KI-17: Deno 2.x `no-import-prefix` & GitHub Actions `secrets` Context Rules
+
+- **Cause:** `deno lint` v2.x rejects direct `https:` imports in source files (`no-import-prefix`), and GitHub Actions rejects workflows referencing `secrets.*` inside step-level `if:` expressions.
+- **Mitigation:** Map Edge Function dependencies in `supabase/functions/deno.json` `"imports"` and import bare specifiers. Pass optional CI secrets via step `env:` and check `[ -z "$SECRET_VAR" ]` inside the bash `run:` block.
+
 ---
 
 ## 5. Branding Lesson

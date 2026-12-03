@@ -11,10 +11,10 @@ This file serves as the **persistent session memory** for both human contributor
 | **Project Name**          | Kirafin (AI Assistant: Kira)                                                                        |
 | **License**               | MIT (Open Source)                                                                                   |
 | **Repository Root**       | `/storage/emulated/0/Projects/Kirafin`                                                              |
-| **Current Phase**         | Milestone 6 Web Polish Complete -> Pending External CI, Physical Device QA, Deploy & `v1.0.0` Tag     |
+| **Current Phase**         | Supabase Live, GitHub CI & Android APK Build Green -> Pending Secrets, Vercel Git Link & `v1.0.0`   |
 | **Current Version**       | `1.0.0-rc.1`                                                                                        |
-| **Active Milestone**      | Milestone 6 (Web Companion Polish, Accessibility & `v1.0.0` Release Readiness)                      |
-| **Next Immediate Action** | Push to GitHub Actions (`ci.yml`, `supabase-check.yml`, `android-apk.yml`), sideload APK, deploy Web |
+| **Active Milestone**      | Milestone 6 (External Release Readiness & `v1.0.0` Tag)                                             |
+| **Next Immediate Action** | Add `AI_KEY_ENCRYPTION_SECRET` in Supabase, link GitHub on Vercel, run APK QA, tag `v1.0.0`         |
 | **Last Updated**          | 2026-12-03                                                                                          |
 
 ---
@@ -57,6 +57,22 @@ Do not revisit these settled decisions unless the project owner explicitly reque
 ---
 
 ## 4. Session Log (Append Newest Entry at Top)
+
+### Session 011 (2026-12-03, External Infrastructure, CI/CD & Android APK Verification)
+
+- **Completed:**
+  - Provisioned Supabase project `kirafin` (`dtdjiizlwzgkbrhspzty`, region `ap-southeast-1`), applied migrations `000` through `006`, executed `supabase/tests/rls.sql` cleanly (`BEGIN ... ROLLBACK` with 0 errors), and deployed all 4 Edge Functions (`invite-redeem`, `market-rates`, `ai-models`, `ai-proxy` v2 with `supabase/functions/deno.json` import map).
+  - Created public GitHub repository `rizqiwidih/kirafin`, pushed `main` (`18ea918`), and configured GitHub Actions secrets (`EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_WEB_BASE_URL`) and variables (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_APP_URL`).
+  - Resolved CI and native Android build blockers found in live GitHub Actions runs: added Deno import map for `@supabase/supabase-js` (`supabase-check.yml`), upgraded `zod` (`^4.6.6`) plus `tinypool` (`>=2.1.2`) and `decode-uri-component` (`>=0.5.1`) overrides (`pnpm audit --audit-level=high`), removed `secrets.*` from step-level `if:` in `.github/workflows/android-apk.yml`, pinned `react-native-screens` (`~4.23.0`) and `react-native-safe-area-context` (`~5.6.2`) to match Expo SDK 55, and switched `apps/mobile/modules/kirafin-*/android/build.gradle` to `expo-module-gradle-plugin`.
+  - Created Vercel project `kirafin` (`prj_GJ3VS12lagSYVTBj9DUX3JKKy279`) under team `team_9OGcZIEtkJXmuJN3ERZ1CDxX` with `rootDirectory: "apps/web"` and `NEXT_PUBLIC_*` environment variables.
+- **Verification Observed:**
+  - `supabase_mcp` `execute_sql` (`supabase/tests/rls.sql` on `dtdjiizlwzgkbrhspzty`) -> PASS (`[]`, all role assertions succeeded inside `ROLLBACK`).
+  - GitHub Actions `Supabase Check` (`47097187177`) -> `success`.
+  - GitHub Actions `CI` (`47098936243`, incl. `pnpm audit --audit-level=high` & `next build`) -> `success`.
+  - GitHub Actions `Android APK Build` (`47098936245`, `gradlew assembleDebug` + `kirafin-android-apk` artifact) -> `success` (`11m4s`).
+  - Local `pnpm audit --audit-level=high` -> PASS (`0` high/critical).
+- **Next Immediate Action:**
+  - User saves `AI_KEY_ENCRYPTION_SECRET` in Supabase Dashboard Secrets, connects GitHub Login Connection in Vercel Dashboard to trigger production deploy for `apps/web`, sideloads debug APK for physical device QA, configures release keystore secrets, and tags `v1.0.0`.
 
 ### Session 010 (2026-12-03)
 
