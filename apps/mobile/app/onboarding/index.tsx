@@ -85,9 +85,17 @@ export default function OnboardingCarouselScreen() {
         <Pressable
           accessibilityRole="button"
           onPress={handleSkip}
-          style={({ pressed }) => [styles.skipBtn, { opacity: pressed ? 0.7 : 1 }]}
+          style={({ pressed }) => [
+            styles.skipBtn,
+            {
+              backgroundColor: darkTheme.surface,
+              borderColor: darkTheme.borderSubtle,
+              borderRadius: radii.full,
+              opacity: pressed ? 0.7 : 1,
+            },
+          ]}
         >
-          <Text style={[styles.skipText, { color: darkTheme.textSecondary }]}>
+          <Text numberOfLines={1} style={[styles.skipText, { color: darkTheme.textPrimary }]}>
             {copy.common.skip}
           </Text>
         </Pressable>
@@ -172,20 +180,23 @@ const styles = StyleSheet.create({
   brandWordmark: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 20,
-    fontWeight: '700',
     letterSpacing: -0.4,
+    flexShrink: 1,
   },
   skipBtn: {
     minHeight: TOUCH_TARGET_MIN_PX,
-    minWidth: TOUCH_TARGET_MIN_PX,
+    minWidth: 76,
+    borderWidth: 1,
     justifyContent: 'center',
-    alignItems: 'flex-end',
-    paddingHorizontal: 8,
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    flexShrink: 0,
   },
   skipText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 14,
-    fontWeight: '600',
+    lineHeight: 20,
+    includeFontPadding: false,
   },
   slide: {
     flex: 1,
@@ -205,7 +216,6 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 28,
     lineHeight: 35,
-    fontWeight: '700',
     letterSpacing: -0.6,
   },
   slideDesc: {
@@ -236,6 +246,6 @@ const styles = StyleSheet.create({
   ctaText: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 16,
-    fontWeight: '700',
+    lineHeight: 22,
   },
 });

@@ -266,7 +266,6 @@ const styles = StyleSheet.create({
   avatarInitials: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 20,
-    fontWeight: '700',
   },
   titleBlock: {
     flex: 1,
@@ -275,7 +274,6 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 22,
-    fontWeight: '700',
   },
   subtitle: {
     fontFamily: 'PlusJakartaSans_400Regular',
@@ -288,7 +286,6 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 13,
-    fontWeight: '600',
   },
   input: {
     minHeight: TOUCH_TARGET_MIN_PX + 4,
@@ -317,7 +314,6 @@ const styles = StyleSheet.create({
   presetCode: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 12,
-    fontWeight: '700',
   },
   autoDot: {
     width: 6,
@@ -337,20 +333,21 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET_MIN_PX + 8,
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: 20,
   },
   primaryBtnText: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 16,
-    fontWeight: '700',
   },
   secondaryBtn: {
     minHeight: TOUCH_TARGET_MIN_PX,
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: 20,
   },
   secondaryBtnText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 14,
-    fontWeight: '600',
+    lineHeight: 20,
   },
 });

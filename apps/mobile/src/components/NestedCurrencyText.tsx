@@ -72,20 +72,16 @@ export function NestedCurrencyText({
 const styles = StyleSheet.create({
   base: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontWeight: '700',
     fontVariant: ['tabular-nums'],
     letterSpacing: -0.5,
   },
   prefix: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontWeight: '600',
   },
   major: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontWeight: '700',
   },
   tail: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontWeight: '600',
   },
 });

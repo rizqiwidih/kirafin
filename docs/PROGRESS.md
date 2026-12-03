@@ -11,10 +11,10 @@ This file serves as the **persistent session memory** for both human contributor
 | **Project Name**          | Kirafin (AI Assistant: Kira)                                                                        |
 | **License**               | MIT (Open Source)                                                                                   |
 | **Repository Root**       | `/storage/emulated/0/Projects/Kirafin`                                                              |
-| **Current Phase**         | Supabase Live, GitHub CI & Android APK Build Green -> Pending Secrets, Vercel Git Link & `v1.0.0`   |
-| **Current Version**       | `1.0.0-rc.1`                                                                                        |
-| **Active Milestone**      | Milestone 6 (External Release Readiness & `v1.0.0` Tag)                                             |
-| **Next Immediate Action** | Add `AI_KEY_ENCRYPTION_SECRET` in Supabase, link GitHub on Vercel, run APK QA, tag `v1.0.0`         |
+| **Current Phase**         | `v1.0.1` Hotfix: Onboarding PIN, Google/Email Auth Redirects, Bottom Sheet Portal & Typography |
+| **Current Version**       | `1.0.1`                                                                                             |
+| **Active Milestone**      | Milestone 6 (`v1.0.1` Release & Supabase Dashboard Auth Config)                                     |
+| **Next Immediate Action** | Enable Google provider & whitelist `kirafin://**` in Supabase Auth URL Configuration                |
 | **Last Updated**          | 2026-12-03                                                                                          |
 
 ---
@@ -57,6 +57,21 @@ Do not revisit these settled decisions unless the project owner explicitly reque
 ---
 
 ## 4. Session Log (Append Newest Entry at Top)
+
+### Session 013 (2026-12-03, Onboarding PIN Unlock, Auth Deep Links, BottomSheet Modal & Android Typography Fix)
+
+- **Completed:**
+  - Fixed PIN setup & unlock responsiveness (`apps/mobile/src/services/pinCrypto.ts`, `pinSecurity.ts`, `apps/mobile/app/(auth)/pin-lock.tsx`, `apps/mobile/app/_layout.tsx`, `onboardingGate.ts`): switched PBKDF2 hashing/verification to non-blocking `pbkdf2Async` (`100_000` iterations, `asyncTick: 10`), added explicit loading indicator, fixed setup mismatch `(0)` suffix, prevented background auto-lock from triggering while `!hasCompletedOnboarding`, ensured PIN lock takes priority if `isLocked` on cold boot, added Back navigation + `mode=manage` view (Change PIN, Remove PIN, Biometrics toggle), and added `auth` deep-link segment exemption.
+  - Fixed Supabase Email confirmation `localhost:3000` redirect & Google OAuth error handling (`apps/mobile/src/services/authCallbackParser.ts`, `authSession.ts`, `app/auth/callback.tsx`, `app/(auth)/login.tsx`, `app/(auth)/register.tsx`, `app/_layout.tsx`, `apps/web/src/app/auth/callback/route.ts`): passed `emailRedirectTo` (`kirafin://auth/callback`) on mobile `signUpWithEmailPassword`, added `Linking` deep-link listener + `/auth/callback` route handling PKCE `code`, `token_hash`, and `#access_token=` fragments, added inline 6-digit OTP verification + resend button in `register.tsx`, and pre-checked `/auth/v1/settings` in `signInWithGoogleOAuth` so disabled Google providers surface actionable guidance instead of raw Chrome JSON errors.
+  - Replaced `BottomSheetModal` portal in `apps/mobile/src/components/WhiteBottomSheet.tsx` with a native `<Modal transparent statusBarTranslucent>` + `GestureHandlerRootView` + inline `@gorhom/bottom-sheet` `<BottomSheet>` (`enableDynamicSizing={false}`) so `ReminderOptInModal` on `onboarding/security.tsx` (`Lanjut`) and all `transparentModal` sheets render reliably on Android.
+  - Fixed clipped `"Lewati"` text on `onboarding/index.tsx` and stripped conflicting `fontWeight` declarations from Android `PlusJakartaSans_*` custom font styles across mobile components and tabs, localized `pin-lock`, `login`, `register`, and `workspace/switcher`, and bumped `apps/mobile/app.config.ts` version to `1.0.1`.
+  - Synced documentation (`docs/ENV.md`, `docs/LESSONS.md`, `docs/PROGRESS.md`, `CHANGELOG.md`).
+- **Verification Observed:**
+  - `pnpm --filter @kirafin/{core,ui,mobile,web} typecheck` -> PASS (`4/4` packages, 0 errors).
+  - `pnpm --filter @kirafin/{core,ui,mobile,web} lint` -> PASS (`4/4` packages, `206` files checked via Biome, 0 errors).
+  - `pnpm --filter @kirafin/{core,ui,mobile,web} test` -> PASS (`@kirafin/core`: 16 files / 77 tests; `@kirafin/ui`: 1 file / 3 tests; `@kirafin/mobile`: 8 files / 20 tests incl. `authCallback.test.ts` + expanded `onboardingGate.test.ts` & `securityAndStores.test.ts`; `@kirafin/web`: 4 files / 11 tests; 29 files / 111 tests total).
+- **Next Immediate Action:**
+  - Commit and tag `v1.0.1` to publish Release `v1.0.1`, and configure Supabase Dashboard `Authentication -> URL Configuration` (`kirafin://**`) plus `Providers -> Google`.
 
 ### Session 012 (2026-12-03, Modern Fintech Minimalism Redesign, First-Install Onboarding, NFC Fix & In-App Auto-Update)
 

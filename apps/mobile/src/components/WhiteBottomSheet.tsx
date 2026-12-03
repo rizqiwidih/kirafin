@@ -1,14 +1,14 @@
-import {
+import BottomSheet, {
   BottomSheetBackdrop,
   type BottomSheetBackdropProps,
-  BottomSheetModal,
   BottomSheetScrollView,
   BottomSheetView,
 } from '@gorhom/bottom-sheet';
 import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { X } from 'lucide-react-native';
-import { type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { type ReactNode, useCallback, useMemo, useRef } from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../hooks/useAppTheme';
 
@@ -33,20 +33,25 @@ export function WhiteBottomSheet({
 }: WhiteBottomSheetProps) {
   const { tokens } = useAppTheme();
   const insets = useSafeAreaInsets();
-  const modalRef = useRef<BottomSheetModal>(null);
+  const sheetRef = useRef<BottomSheet>(null);
 
   const resolvedSnapPoints = useMemo(
     () => (snapPoints ? [...snapPoints] : ['65%', '90%']),
     [snapPoints],
   );
 
-  useEffect(() => {
-    if (visible) {
-      modalRef.current?.present();
-    } else {
-      modalRef.current?.dismiss();
-    }
-  }, [visible]);
+  const handleClose = useCallback(() => {
+    onClose();
+  }, [onClose]);
+
+  const handleSheetChange = useCallback(
+    (index: number) => {
+      if (index === -1) {
+        onClose();
+      }
+    },
+    [onClose],
+  );
 
   const renderBackdrop = useCallback(
     (props: BottomSheetBackdropProps) => (
@@ -60,6 +65,10 @@ export function WhiteBottomSheet({
     ),
     [],
   );
+
+  if (!visible) {
+    return null;
+  }
 
   const headerNode =
     title || subtitle ? (
@@ -75,7 +84,7 @@ export function WhiteBottomSheet({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Tutup"
-          onPress={onClose}
+          onPress={handleClose}
           style={({ pressed }) => [
             styles.closeButton,
             {
@@ -91,49 +100,64 @@ export function WhiteBottomSheet({
     ) : null;
 
   return (
-    <BottomSheetModal
-      ref={modalRef}
-      snapPoints={resolvedSnapPoints}
-      onDismiss={onClose}
-      enablePanDownToClose
-      keyboardBehavior="interactive"
-      keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize"
-      backdropComponent={renderBackdrop}
-      backgroundStyle={[
-        styles.sheetBackground,
-        {
-          backgroundColor: tokens.sheetBg,
-          borderTopLeftRadius: radii.sheet,
-          borderTopRightRadius: radii.sheet,
-        },
-      ]}
-      handleIndicatorStyle={[styles.handleIndicator, { backgroundColor: tokens.sheetHandle }]}
+    <Modal
+      visible={visible}
+      transparent
+      statusBarTranslucent
+      animationType="none"
+      onRequestClose={handleClose}
     >
-      {scrollable ? (
-        <BottomSheetScrollView
-          contentContainerStyle={[
-            styles.scrollContent,
-            { paddingBottom: Math.max(insets.bottom, 24) + 16 },
+      <GestureHandlerRootView style={styles.modalRoot}>
+        <BottomSheet
+          ref={sheetRef}
+          index={0}
+          snapPoints={resolvedSnapPoints}
+          enableDynamicSizing={false}
+          enablePanDownToClose
+          onChange={handleSheetChange}
+          keyboardBehavior="interactive"
+          keyboardBlurBehavior="restore"
+          android_keyboardInputMode="adjustResize"
+          backdropComponent={renderBackdrop}
+          backgroundStyle={[
+            styles.sheetBackground,
+            {
+              backgroundColor: tokens.sheetBg,
+              borderTopLeftRadius: radii.sheet,
+              borderTopRightRadius: radii.sheet,
+            },
           ]}
-          keyboardShouldPersistTaps="handled"
+          handleIndicatorStyle={[styles.handleIndicator, { backgroundColor: tokens.sheetHandle }]}
         >
-          {headerNode}
-          {children}
-        </BottomSheetScrollView>
-      ) : (
-        <BottomSheetView
-          style={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 24) + 16 }]}
-        >
-          {headerNode}
-          {children}
-        </BottomSheetView>
-      )}
-    </BottomSheetModal>
+          {scrollable ? (
+            <BottomSheetScrollView
+              contentContainerStyle={[
+                styles.scrollContent,
+                { paddingBottom: Math.max(insets.bottom, 24) + 16 },
+              ]}
+              keyboardShouldPersistTaps="handled"
+            >
+              {headerNode}
+              {children}
+            </BottomSheetScrollView>
+          ) : (
+            <BottomSheetView
+              style={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 24) + 16 }]}
+            >
+              {headerNode}
+              {children}
+            </BottomSheetView>
+          )}
+        </BottomSheet>
+      </GestureHandlerRootView>
+    </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  modalRoot: {
+    flex: 1,
+  },
   sheetBackground: {
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
@@ -162,7 +186,7 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 20,
-    fontWeight: '700',
+    lineHeight: 27,
   },
   subtitle: {
     fontFamily: 'PlusJakartaSans_400Regular',

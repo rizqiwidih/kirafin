@@ -6,9 +6,9 @@ import {
   PlusJakartaSans_700Bold,
   useFonts,
 } from '@expo-google-fonts/plus-jakarta-sans';
-import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { darkTheme } from '@kirafin/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
@@ -21,9 +21,11 @@ import { UpdateAvailableSheet } from '../src/components/UpdateAvailableSheet';
 import { mobileRepository } from '../src/db/repository';
 import { useAppTheme } from '../src/hooks/useAppTheme';
 import { useBootstrapLocalWorkspace } from '../src/hooks/useLedgerData';
+import { completeAuthFromUrl } from '../src/services/authSession';
 import { drainAndProcessAndroidNotifications } from '../src/services/notificationCapture';
 import { resolveInitialRoute } from '../src/services/onboardingGate';
 import { getBiometricPreference, hasStoredPin } from '../src/services/pinSecurity';
+import { getMobileSupabase } from '../src/services/supabase';
 import {
   subscribeToWorkspaceRealtime,
   syncActiveWorkspaceMobile,
@@ -70,9 +72,29 @@ function AppShell({ fontsLoaded }: { readonly fontsLoaded: boolean }) {
 
   useEffect(() => {
     let active = true;
-    async function initPinState() {
-      const [pinExists, bioPref] = await Promise.all([hasStoredPin(), getBiometricPreference()]);
+    async function initPinAndSessionState() {
+      const client = getMobileSupabase();
+      const [pinExists, bioPref, sessionRes] = await Promise.all([
+        hasStoredPin(),
+        getBiometricPreference(),
+        client ? client.auth.getSession().catch(() => null) : Promise.resolve(null),
+      ]);
       if (!active) return;
+
+      const supaUser = sessionRes?.data?.session?.user;
+      if (supaUser) {
+        useSessionStore.getState().setSessionUser({
+          id: supaUser.id,
+          email: supaUser.email ?? '',
+          displayName:
+            (supaUser.user_metadata?.display_name as string | undefined) ??
+            (supaUser.user_metadata?.full_name as string | undefined) ??
+            supaUser.email?.split('@')[0] ??
+            'Member',
+          avatarUrl: (supaUser.user_metadata?.avatar_url as string | undefined) ?? null,
+        });
+      }
+
       setPinConfigured(pinExists);
       setBiometricsEnabled(bioPref);
       if (pinExists) {
@@ -80,11 +102,36 @@ function AppShell({ fontsLoaded }: { readonly fontsLoaded: boolean }) {
       }
       setPinChecked(true);
     }
-    void initPinState();
+    void initPinAndSessionState();
     return () => {
       active = false;
     };
   }, [lock, setBiometricsEnabled, setPinConfigured]);
+
+  useEffect(() => {
+    let active = true;
+    async function handleDeepLink(url: string | null) {
+      if (!url || !active) return;
+      try {
+        const completed = await completeAuthFromUrl(url);
+        if (completed && active) {
+          void queryClient.invalidateQueries();
+          router.replace(hasCompletedOnboarding ? '/(tabs)' : '/onboarding/security');
+        }
+      } catch {
+        // Error state is handled on /auth/callback route when triggered explicitly.
+      }
+    }
+
+    void Linking.getInitialURL().then((url) => handleDeepLink(url));
+    const sub = Linking.addEventListener('url', (event) => {
+      void handleDeepLink(event.url);
+    });
+    return () => {
+      active = false;
+      sub.remove();
+    };
+  }, [hasCompletedOnboarding, router]);
 
   useEffect(() => {
     if (isHydrated && pinChecked && fontsLoaded) {
@@ -123,6 +170,9 @@ function AppShell({ fontsLoaded }: { readonly fontsLoaded: boolean }) {
       if (nextState === 'background' || nextState === 'inactive') {
         markBackgrounded();
       } else if (nextState === 'active') {
+        if (!usePreferencesStore.getState().hasCompletedOnboarding) {
+          return;
+        }
         const shouldLock = evaluateResumeLock();
         if (shouldLock) {
           hideBalance();
@@ -223,6 +273,7 @@ function AppShell({ fontsLoaded }: { readonly fontsLoaded: boolean }) {
         <Stack.Screen name="(auth)/pin-lock" options={{ headerShown: false }} />
         <Stack.Screen name="(auth)/login" options={{ title: 'Masuk Akun' }} />
         <Stack.Screen name="(auth)/register" options={{ title: 'Daftar Akun' }} />
+        <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
         <Stack.Screen name="settings/index" options={{ title: 'Pengaturan' }} />
         <Stack.Screen name="workspace/switcher" options={{ title: 'Workspace' }} />
         <Stack.Screen name="workspace/members" options={{ title: 'Anggota & Peran' }} />
@@ -291,9 +342,7 @@ export default function RootLayout() {
       <ShareIntentProvider>
         <SafeAreaProvider>
           <QueryClientProvider client={queryClient}>
-            <BottomSheetModalProvider>
-              <AppShell fontsLoaded={fontsLoaded} />
-            </BottomSheetModalProvider>
+            <AppShell fontsLoaded={fontsLoaded} />
           </QueryClientProvider>
         </SafeAreaProvider>
       </ShareIntentProvider>

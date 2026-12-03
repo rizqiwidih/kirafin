@@ -64,6 +64,21 @@ export default function WorkspaceSwitcherScreen() {
 
   async function handleSignOut() {
     await signOutAndWipeLocalData(queryClient);
+    mobileRepository.createWorkspaceWithDefaults({
+      name: locale === 'id' ? 'Pribadi' : 'Personal',
+      type: 'personal',
+      locale,
+      userId: 'offline-local-user',
+    });
+    const freshList = mobileRepository.listWorkspaces().map((ws) => ({
+      id: ws.id,
+      name: ws.name,
+      type: ws.type as WorkspaceType,
+      role: 'admin' as const,
+      baseCurrency: ws.baseCurrency,
+      paydayDay: ws.paydayDay,
+    }));
+    setWorkspaces(freshList, freshList[0]?.id);
     router.replace('/(auth)/login');
   }
 
@@ -73,13 +88,13 @@ export default function WorkspaceSwitcherScreen() {
       contentContainerStyle={[styles.content, { padding: spacing.md }]}
     >
       <View style={styles.headerRow}>
-        <Text style={[styles.title, { color: tokens.textPrimary }]}>Workspaces</Text>
+        <Text style={[styles.title, { color: tokens.textPrimary }]}>Workspace</Text>
         <Pressable
           accessibilityRole="button"
           onPress={() => setShowCreateModal(true)}
-          style={[styles.primaryBtn, { backgroundColor: tokens.accent, borderRadius: radii.sm }]}
+          style={[styles.primaryBtn, { backgroundColor: tokens.accent, borderRadius: radii.full }]}
         >
-          <Text style={[styles.btnText, { color: tokens.onAccent }]}>Create Workspace</Text>
+          <Text style={[styles.btnText, { color: tokens.onAccent }]}>+ Buat Workspace</Text>
         </Pressable>
       </View>
 

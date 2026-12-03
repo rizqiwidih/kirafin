@@ -11,18 +11,22 @@ export function resolveInitialRoute(params: {
     return 'hold';
   }
 
-  if (!params.hasCompletedOnboarding) {
-    if (params.currentSegment === 'onboarding' || params.currentSegment === '(auth)') {
-      return null;
-    }
-    return '/onboarding';
-  }
-
   if (params.isLocked) {
-    if (params.currentSegment === '(auth)') {
+    if (params.currentSegment === '(auth)' || params.currentSegment === 'auth') {
       return null;
     }
     return '/(auth)/pin-lock';
+  }
+
+  if (!params.hasCompletedOnboarding) {
+    if (
+      params.currentSegment === 'onboarding' ||
+      params.currentSegment === '(auth)' ||
+      params.currentSegment === 'auth'
+    ) {
+      return null;
+    }
+    return '/onboarding';
   }
 
   if (params.currentSegment === 'onboarding') {

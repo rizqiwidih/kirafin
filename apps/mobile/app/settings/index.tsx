@@ -87,7 +87,12 @@ export default function SettingsHubScreen() {
           icon: KeyRound,
           label: copy.settingsHub.pinAndBiometrics,
           value: hasConfiguredPin ? 'PIN Aktif' : 'Belum diatur',
-          onPress: () => router.push('/(auth)/pin-lock'),
+          onPress: () =>
+            router.push(
+              hasConfiguredPin
+                ? { pathname: '/(auth)/pin-lock', params: { mode: 'manage' } }
+                : '/(auth)/pin-lock',
+            ),
         },
       ],
     },

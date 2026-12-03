@@ -151,7 +151,6 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 21,
-    fontWeight: '700',
     lineHeight: 28,
   },
   subtitle: {
@@ -186,7 +185,7 @@ const styles = StyleSheet.create({
   primaryBtnText: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 15,
-    fontWeight: '700',
+    lineHeight: 20,
   },
   secondaryBtn: {
     minHeight: TOUCH_TARGET_MIN_PX + 2,
@@ -197,6 +196,6 @@ const styles = StyleSheet.create({
   secondaryBtnText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 14,
-    fontWeight: '600',
+    lineHeight: 20,
   },
 });

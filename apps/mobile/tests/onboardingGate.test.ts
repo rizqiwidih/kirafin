@@ -46,7 +46,7 @@ describe('resolveInitialRoute cold-start route guard', () => {
     ).toBeNull();
   });
 
-  it('enforces PIN lock for returning locked users and exits /onboarding once completed', () => {
+  it('enforces PIN lock for locked users, exits /onboarding once completed, and preserves deep-link auth callback', () => {
     expect(
       resolveInitialRoute({
         isHydrated: true,
@@ -56,6 +56,26 @@ describe('resolveInitialRoute cold-start route guard', () => {
         currentSegment: '(tabs)',
       }),
     ).toBe('/(auth)/pin-lock');
+
+    expect(
+      resolveInitialRoute({
+        isHydrated: true,
+        pinChecked: true,
+        hasCompletedOnboarding: false,
+        isLocked: true,
+        currentSegment: 'onboarding',
+      }),
+    ).toBe('/(auth)/pin-lock');
+
+    expect(
+      resolveInitialRoute({
+        isHydrated: true,
+        pinChecked: true,
+        hasCompletedOnboarding: false,
+        isLocked: false,
+        currentSegment: 'auth',
+      }),
+    ).toBeNull();
 
     expect(
       resolveInitialRoute({

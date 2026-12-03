@@ -80,7 +80,6 @@ function KirafinBottomBar({ state, descriptors, navigation }: TabBarProps) {
             {
               color: iconColor,
               fontFamily: isFocused ? 'PlusJakartaSans_700Bold' : 'PlusJakartaSans_500Medium',
-              fontWeight: isFocused ? '700' : '500',
             },
           ]}
         >
@@ -316,7 +315,6 @@ const styles = StyleSheet.create({
   avatarInitials: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 15,
-    fontWeight: '700',
   },
   workspacePill: {
     flexDirection: 'row',
@@ -330,7 +328,6 @@ const styles = StyleSheet.create({
   workspacePillText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 13,
-    fontWeight: '600',
     flexShrink: 1,
   },
   headerRight: {
@@ -360,7 +357,6 @@ const styles = StyleSheet.create({
   addPillText: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 13,
-    fontWeight: '700',
   },
   iconBtn: {
     width: TOUCH_TARGET_MIN_PX,

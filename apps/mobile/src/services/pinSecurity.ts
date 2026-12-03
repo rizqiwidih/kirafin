@@ -1,12 +1,16 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
-import { hashPinWithSalt, type StoredPinPayload, verifyPinAgainstPayload } from './pinCrypto';
+import {
+  hashPinWithSaltAsync,
+  type StoredPinPayload,
+  verifyPinAgainstPayloadAsync,
+} from './pinCrypto';
 
 const PIN_STORAGE_KEY = 'kirafin_pin_hash_v1';
 const BIOMETRIC_PREF_KEY = 'kirafin_biometrics_enabled_v1';
 
 export async function saveUserPin(pin: string): Promise<void> {
-  const payload = hashPinWithSalt(pin);
+  const payload = await hashPinWithSaltAsync(pin);
   await SecureStore.setItemAsync(PIN_STORAGE_KEY, JSON.stringify(payload), {
     keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   });
@@ -20,8 +24,12 @@ export async function hasStoredPin(): Promise<boolean> {
 export async function verifyStoredPin(pin: string): Promise<boolean> {
   const raw = await SecureStore.getItemAsync(PIN_STORAGE_KEY);
   if (!raw) return false;
-  const payload = JSON.parse(raw) as StoredPinPayload;
-  return verifyPinAgainstPayload(pin, payload);
+  try {
+    const payload = JSON.parse(raw) as StoredPinPayload;
+    return await verifyPinAgainstPayloadAsync(pin, payload);
+  } catch {
+    return false;
+  }
 }
 
 export async function clearStoredPin(): Promise<void> {

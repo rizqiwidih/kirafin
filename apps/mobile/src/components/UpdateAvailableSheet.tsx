@@ -196,7 +196,6 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 20,
-    fontWeight: '700',
     flexShrink: 1,
   },
   versionPill: {
@@ -206,7 +205,6 @@ const styles = StyleSheet.create({
   versionText: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 12,
-    fontWeight: '700',
   },
   notesBox: {
     gap: 6,
@@ -255,7 +253,7 @@ const styles = StyleSheet.create({
   primaryBtnText: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 15,
-    fontWeight: '700',
+    lineHeight: 20,
   },
   secondaryBtn: {
     minHeight: TOUCH_TARGET_MIN_PX + 2,
@@ -266,6 +264,6 @@ const styles = StyleSheet.create({
   secondaryBtnText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 14,
-    fontWeight: '600',
+    lineHeight: 20,
   },
 });

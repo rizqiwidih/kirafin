@@ -133,6 +133,11 @@ This document records verified platform traps, architectural workarounds, and kn
 - **Cause:** Expo SDK 55 bundles `react-native-reanimated@4.2.1`, which requires `react-native-worklets@0.7.4` for `@gorhom/bottom-sheet`, while `createDownloadResumable` and `getContentUriAsync` live under `expo-file-system/legacy`.
 - **Mitigation:** Pin native module versions directly against `expo/bundledNativeModules.json`, import `expo-file-system/legacy` in `updateService.ts`, and wrap Zustand `persist` AsyncStorage adapters with a safe in-memory fallback for Node Vitest suites.
 
+### KI-22: Android `BottomSheetModal` Portal Stacking, `fontWeight` Font Clipping & Supabase Deep-Link Redirects
+
+- **Cause:** `@gorhom/bottom-sheet` `BottomSheetModal` portals to root `BottomSheetModalProvider`, rendering underneath native Android `transparentModal` stack windows; pairing `fontWeight` with weight-encoded `PlusJakartaSans_*` `fontFamily` triggers Android synthetic bold/fallback clipping (noticeable on `"Lewati"`); synchronous `100_000`-round JS PBKDF2 stalls Hermes UI threads; and omitting `emailRedirectTo` in mobile `signUp()` defaults Supabase confirmation links to `http://localhost:3000`.
+- **Mitigation:** Wrap inline `@gorhom/bottom-sheet` `<BottomSheet>` inside a native `<Modal transparent statusBarTranslucent>` in `WhiteBottomSheet.tsx`; remove `fontWeight` wherever explicit `PlusJakartaSans_*` weights are specified; use `pbkdf2Async` with loading UI feedback; and pass `emailRedirectTo: kirafin://auth/callback` alongside an `app/auth/callback.tsx` route, `Linking` listener, 6-digit OTP fallback, and `/auth/v1/settings` Google provider pre-check.
+
 ---
 
 ## 5. Branding Lesson

@@ -1,5 +1,8 @@
+import { getUiCopy, type WorkspaceType } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
+import { CheckCircle2, LogOut } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -11,16 +14,28 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
-import { signInWithEmailPassword, signInWithGoogleOAuth } from '../../src/services/authSession';
-import { usePreferencesStore } from '../../src/stores';
+import {
+  signInWithEmailPassword,
+  signInWithGoogleOAuth,
+  signOutAndWipeLocalData,
+} from '../../src/services/authSession';
+import { usePreferencesStore, useSessionStore } from '../../src/stores';
 import { triggerHaptic } from '../../src/utils/haptics';
 
 export default function MobileLoginScreen() {
   const { tokens } = useAppTheme();
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const user = useSessionStore((s) => s.user);
+  const setWorkspaces = useSessionStore((s) => s.setWorkspaces);
   const hasCompletedOnboarding = usePreferencesStore((s) => s.hasCompletedOnboarding);
+  const locale = usePreferencesStore((s) => s.resolvedLocale);
+  const copy = getUiCopy(locale);
   const nextRoute = hasCompletedOnboarding ? '/(tabs)' : '/onboarding/security';
+  const isSignedIn = user.id !== 'offline-local-user' && Boolean(user.email);
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -28,7 +43,11 @@ export default function MobileLoginScreen() {
 
   async function handleEmailSignIn() {
     if (!email.trim() || !password) {
-      setErrorMsg('Masukkan alamat email dan kata sandi Anda.');
+      setErrorMsg(
+        locale === 'id'
+          ? 'Masukkan alamat email dan kata sandi Anda.'
+          : 'Enter your email address and password.',
+      );
       return;
     }
     setLoading(true);
@@ -36,7 +55,11 @@ export default function MobileLoginScreen() {
     try {
       await signInWithEmailPassword(email, password);
       void triggerHaptic('success');
-      router.replace(nextRoute);
+      if (!hasCompletedOnboarding && router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace(nextRoute);
+      }
     } catch (err) {
       void triggerHaptic('error');
       setErrorMsg(err instanceof Error ? err.message : 'Gagal masuk akun.');
@@ -51,13 +74,102 @@ export default function MobileLoginScreen() {
     try {
       await signInWithGoogleOAuth();
       void triggerHaptic('success');
-      router.replace(nextRoute);
+      if (!hasCompletedOnboarding && router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace(nextRoute);
+      }
     } catch (err) {
       void triggerHaptic('error');
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal masuk dengan Google.');
+      setErrorMsg(err instanceof Error ? err.message : copy.auth.googleNotEnabled);
     } finally {
       setLoading(false);
     }
+  }
+
+  async function handleSignOut() {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      await signOutAndWipeLocalData(queryClient);
+      mobileRepository.createWorkspaceWithDefaults({
+        name: locale === 'id' ? 'Pribadi' : 'Personal',
+        type: 'personal',
+        locale,
+        userId: 'offline-local-user',
+      });
+      const freshList = mobileRepository.listWorkspaces().map((ws) => ({
+        id: ws.id,
+        name: ws.name,
+        type: ws.type as WorkspaceType,
+        role: 'admin' as const,
+        baseCurrency: ws.baseCurrency,
+        paydayDay: ws.paydayDay,
+      }));
+      setWorkspaces(freshList, freshList[0]?.id);
+      void triggerHaptic('warning');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (isSignedIn) {
+    return (
+      <ScrollView
+        style={[styles.container, { backgroundColor: tokens.bg }]}
+        contentContainerStyle={[styles.content, { padding: spacing.lg }]}
+      >
+        <View
+          style={[
+            styles.signedInCard,
+            {
+              backgroundColor: tokens.surface,
+              borderColor: tokens.borderSubtle,
+              borderRadius: radii.md,
+              padding: spacing.lg,
+            },
+          ]}
+        >
+          <CheckCircle2 size={28} color={tokens.income} strokeWidth={2} />
+          <Text style={[styles.title, { color: tokens.textPrimary }]}>
+            {copy.auth.signedInTitle}
+          </Text>
+          <Text style={[styles.subtitle, { color: tokens.textSecondary }]}>
+            {user.displayName} · {user.email}
+          </Text>
+          <Text style={[styles.subtitle, { color: tokens.textMuted }]}>
+            {copy.auth.signedInSubtitle}
+          </Text>
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace(nextRoute))}
+          style={[styles.primaryBtn, { backgroundColor: tokens.accent, borderRadius: radii.full }]}
+        >
+          <Text style={[styles.btnText, { color: tokens.onAccent }]}>{copy.auth.backToAppBtn}</Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          disabled={loading}
+          onPress={() => void handleSignOut()}
+          style={[
+            styles.secondaryBtn,
+            {
+              backgroundColor: tokens.surface,
+              borderColor: tokens.expense,
+              borderRadius: radii.full,
+            },
+          ]}
+        >
+          <View style={styles.rowCenter}>
+            <LogOut size={16} color={tokens.expense} strokeWidth={2} />
+            <Text style={[styles.btnText, { color: tokens.expense }]}>{copy.auth.signOutBtn}</Text>
+          </View>
+        </Pressable>
+      </ScrollView>
+    );
   }
 
   return (
@@ -70,13 +182,15 @@ export default function MobileLoginScreen() {
         contentContainerStyle={[styles.content, { padding: spacing.lg }]}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={[styles.title, { color: tokens.textPrimary }]}>Masuk ke Kirafin</Text>
+        <Text style={[styles.title, { color: tokens.textPrimary }]}>{copy.auth.loginTitle}</Text>
         <Text style={[styles.subtitle, { color: tokens.textSecondary }]}>
-          Sinkronkan workspace Anda di HP dan Web, atau lanjutkan offline secara lokal.
+          {copy.auth.loginSubtitle}
         </Text>
 
         <View style={styles.fieldGroup}>
-          <Text style={[styles.label, { color: tokens.textSecondary }]}>Email</Text>
+          <Text style={[styles.label, { color: tokens.textSecondary }]}>
+            {copy.auth.emailLabel}
+          </Text>
           <TextInput
             value={email}
             onChangeText={setEmail}
@@ -97,12 +211,14 @@ export default function MobileLoginScreen() {
         </View>
 
         <View style={styles.fieldGroup}>
-          <Text style={[styles.label, { color: tokens.textSecondary }]}>Kata Sandi</Text>
+          <Text style={[styles.label, { color: tokens.textSecondary }]}>
+            {copy.auth.passwordLabel}
+          </Text>
           <TextInput
             value={password}
             onChangeText={setPassword}
             secureTextEntry
-            placeholder="Minimal 8 karakter"
+            placeholder={locale === 'id' ? 'Minimal 8 karakter' : 'Minimum 8 characters'}
             placeholderTextColor={tokens.textMuted}
             style={[
               styles.input,
@@ -117,7 +233,18 @@ export default function MobileLoginScreen() {
         </View>
 
         {errorMsg ? (
-          <Text style={[styles.errorText, { color: tokens.expense }]}>{errorMsg}</Text>
+          <View
+            style={[
+              styles.errorBox,
+              {
+                backgroundColor: tokens.surface,
+                borderColor: tokens.expense,
+                borderRadius: radii.sm,
+              },
+            ]}
+          >
+            <Text style={[styles.errorText, { color: tokens.expense }]}>{errorMsg}</Text>
+          </View>
         ) : null}
 
         <Pressable
@@ -127,7 +254,7 @@ export default function MobileLoginScreen() {
           style={[styles.primaryBtn, { backgroundColor: tokens.accent, borderRadius: radii.full }]}
         >
           <Text style={[styles.btnText, { color: tokens.onAccent }]}>
-            {loading ? 'Memproses...' : 'Masuk'}
+            {loading ? copy.auth.signingInBtn : copy.auth.signInBtn}
           </Text>
         </Pressable>
 
@@ -144,9 +271,7 @@ export default function MobileLoginScreen() {
             },
           ]}
         >
-          <Text style={[styles.btnText, { color: tokens.textPrimary }]}>
-            Lanjutkan dengan Google
-          </Text>
+          <Text style={[styles.btnText, { color: tokens.textPrimary }]}>{copy.auth.googleBtn}</Text>
         </Pressable>
 
         <Pressable
@@ -154,16 +279,18 @@ export default function MobileLoginScreen() {
           onPress={() => router.push('/(auth)/register')}
           style={styles.linkBtn}
         >
-          <Text style={[styles.linkText, { color: tokens.accentText }]}>Buat akun baru</Text>
+          <Text style={[styles.linkText, { color: tokens.accentText }]}>
+            {copy.auth.createAccountBtn}
+          </Text>
         </Pressable>
 
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.replace(nextRoute)}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace(nextRoute))}
           style={styles.linkBtn}
         >
           <Text style={[styles.linkText, { color: tokens.textSecondary }]}>
-            Lanjutkan Mode Offline
+            {copy.auth.continueOfflineBtn}
           </Text>
         </Pressable>
       </ScrollView>
@@ -174,10 +301,12 @@ export default function MobileLoginScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { gap: spacing.md, paddingTop: spacing.xl, paddingBottom: 40 },
-  title: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 24, fontWeight: '700' },
+  signedInCard: { borderWidth: 1, gap: 8 },
+  rowCenter: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 24 },
   subtitle: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, lineHeight: 20 },
   fieldGroup: { gap: 6 },
-  label: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, fontWeight: '600' },
+  label: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13 },
   input: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
@@ -185,10 +314,27 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 15,
   },
-  errorText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, fontWeight: '600' },
-  primaryBtn: { minHeight: 50, justifyContent: 'center', alignItems: 'center' },
-  secondaryBtn: { minHeight: 50, borderWidth: 1, justifyContent: 'center', alignItems: 'center' },
-  btnText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, fontWeight: '700' },
-  linkBtn: { minHeight: TOUCH_TARGET_MIN_PX, justifyContent: 'center', alignItems: 'center' },
-  linkText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, fontWeight: '600' },
+  errorBox: { borderWidth: 1, padding: 12 },
+  errorText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, lineHeight: 19 },
+  primaryBtn: {
+    minHeight: 50,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+  secondaryBtn: {
+    minHeight: 50,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+  btnText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14 },
+  linkBtn: {
+    minHeight: TOUCH_TARGET_MIN_PX,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+  },
+  linkText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 },
 });

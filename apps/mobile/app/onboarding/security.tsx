@@ -27,6 +27,7 @@ export default function OnboardingSecurityScreen() {
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const workspaces = useSessionStore((s) => s.workspaces);
   const hasConfiguredPin = useLockStore((s) => s.hasConfiguredPin);
+  const unlock = useLockStore((s) => s.unlock);
 
   const locale = usePreferencesStore((s) => s.resolvedLocale);
   const tonePersona = usePreferencesStore((s) => s.tonePersona);
@@ -58,6 +59,7 @@ export default function OnboardingSecurityScreen() {
     void triggerHaptic('medium');
     const alreadyGranted = await getReminderNotificationPermissionGranted();
     if (alreadyGranted) {
+      unlock();
       setReminderPromptDismissed(true);
       setHasCompletedOnboarding(true);
       router.replace('/(tabs)');
@@ -128,6 +130,7 @@ export default function OnboardingSecurityScreen() {
         }).catch(() => {});
       }
     }
+    unlock();
     setShowPermissionSheet(false);
     setReminderPromptDismissed(true);
     setHasCompletedOnboarding(true);
@@ -187,7 +190,11 @@ export default function OnboardingSecurityScreen() {
             accessibilityRole="button"
             onPress={() => {
               void triggerHaptic('light');
-              router.push('/(auth)/pin-lock');
+              router.push(
+                hasConfiguredPin
+                  ? { pathname: '/(auth)/pin-lock', params: { mode: 'manage' } }
+                  : '/(auth)/pin-lock',
+              );
             }}
             style={[
               styles.optionCard,
@@ -263,7 +270,6 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 24,
-    fontWeight: '700',
   },
   subtitle: {
     fontFamily: 'PlusJakartaSans_400Regular',
@@ -294,7 +300,6 @@ const styles = StyleSheet.create({
   optionTitle: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 15,
-    fontWeight: '600',
   },
   optionDesc: {
     fontFamily: 'PlusJakartaSans_400Regular',
@@ -308,10 +313,10 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET_MIN_PX + 8,
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: 20,
   },
   primaryBtnText: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 16,
-    fontWeight: '700',
   },
 });

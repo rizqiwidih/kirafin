@@ -384,6 +384,62 @@ export interface UiCopyCatalog {
     readonly importAndExport: string;
     readonly workspacesAndMembers: string;
   };
+  readonly pin: {
+    readonly createTitle: string;
+    readonly confirmTitle: string;
+    readonly unlockTitle: string;
+    readonly verifyCurrentTitle: string;
+    readonly manageTitle: string;
+    readonly setupSubtitle: string;
+    readonly unlockSubtitle: string;
+    readonly manageSubtitle: string;
+    readonly savingLabel: string;
+    readonly verifyingLabel: string;
+    readonly mismatchError: string;
+    readonly wrongPinError: string;
+    readonly cooldownPrefix: string;
+    readonly maxAttemptsError: string;
+    readonly resetButton: string;
+    readonly resetDone: string;
+    readonly changePin: string;
+    readonly removePin: string;
+    readonly biometricLabel: string;
+    readonly biometricUnavailable: string;
+    readonly backLabel: string;
+  };
+  readonly auth: {
+    readonly loginTitle: string;
+    readonly loginSubtitle: string;
+    readonly emailLabel: string;
+    readonly passwordLabel: string;
+    readonly signInBtn: string;
+    readonly signingInBtn: string;
+    readonly googleBtn: string;
+    readonly createAccountBtn: string;
+    readonly continueOfflineBtn: string;
+    readonly signedInTitle: string;
+    readonly signedInSubtitle: string;
+    readonly signOutBtn: string;
+    readonly backToAppBtn: string;
+    readonly registerTitle: string;
+    readonly registerSubtitle: string;
+    readonly displayNameLabel: string;
+    readonly registerBtn: string;
+    readonly registeringBtn: string;
+    readonly backToSignInBtn: string;
+    readonly verifyEmailTitle: string;
+    readonly verifyEmailDesc: string;
+    readonly otpLabel: string;
+    readonly verifyOtpBtn: string;
+    readonly verifyingOtpBtn: string;
+    readonly resendEmailBtn: string;
+    readonly resendSuccess: string;
+    readonly invalidSignupFields: string;
+    readonly googleNotEnabled: string;
+    readonly callbackLoading: string;
+    readonly callbackSuccess: string;
+    readonly callbackFailed: string;
+  };
 }
 
 export const UI_COPY_DICTIONARY: Record<Locale, UiCopyCatalog> = {
@@ -506,6 +562,66 @@ export const UI_COPY_DICTIONARY: Record<Locale, UiCopyCatalog> = {
       importAndExport: 'Impor & Ekspor Mutasi',
       workspacesAndMembers: 'Kelola Workspace & Anggota',
     },
+    pin: {
+      createTitle: 'Buat PIN 6-digit',
+      confirmTitle: 'Konfirmasi PIN 6-digit',
+      unlockTitle: 'Masukkan PIN Kirafin',
+      verifyCurrentTitle: 'Masukkan PIN saat ini',
+      manageTitle: 'Kelola Kunci PIN',
+      setupSubtitle: 'Saldo selalu disamarkan saat aplikasi dibuka sampai PIN diverifikasi.',
+      unlockSubtitle: 'Masukkan 6 digit PIN untuk mengakses buku kas lokal Anda.',
+      manageSubtitle: 'Ubah PIN, atur sidik jari perangkat, atau nonaktifkan kunci lokal.',
+      savingLabel: 'Menyimpan PIN...',
+      verifyingLabel: 'Memverifikasi PIN...',
+      mismatchError: 'PIN konfirmasi tidak cocok. Masukkan PIN 6-digit baru.',
+      wrongPinError: 'PIN salah. Periksa kembali lalu coba lagi.',
+      cooldownPrefix: 'Terlalu banyak percobaan. Tunggu',
+      maxAttemptsError: 'Batas percobaan PIN terlampaui. Reset PIN untuk melanjutkan.',
+      resetButton: 'Reset PIN & Data Lokal',
+      resetDone: 'PIN lokal dihapus. Buat PIN 6-digit baru.',
+      changePin: 'Ubah PIN 6-digit',
+      removePin: 'Hapus Kunci PIN',
+      biometricLabel: 'Kunci Biometrik / Sidik Jari',
+      biometricUnavailable: 'Perangkat belum mengaktifkan biometrik.',
+      backLabel: 'Kembali',
+    },
+    auth: {
+      loginTitle: 'Masuk ke Kirafin',
+      loginSubtitle:
+        'Sinkronkan workspace Anda di HP dan Web, atau lanjutkan secara lokal tanpa akun.',
+      emailLabel: 'Email',
+      passwordLabel: 'Kata Sandi',
+      signInBtn: 'Masuk',
+      signingInBtn: 'Memproses...',
+      googleBtn: 'Lanjutkan dengan Google',
+      createAccountBtn: 'Buat akun baru',
+      continueOfflineBtn: 'Lanjut Mode Lokal',
+      signedInTitle: 'Akun Cloud Aktif',
+      signedInSubtitle: 'Workspace Anda terhubung ke cadangan Supabase.',
+      signOutBtn: 'Keluar & Hapus Cache Lokal',
+      backToAppBtn: 'Kembali',
+      registerTitle: 'Buat Akun Kirafin',
+      registerSubtitle: 'Daftar akun cloud untuk sinkronisasi antar perangkat dan keluarga.',
+      displayNameLabel: 'Nama Tampilan',
+      registerBtn: 'Buat Akun',
+      registeringBtn: 'Membuat Akun...',
+      backToSignInBtn: 'Kembali ke Halaman Masuk',
+      verifyEmailTitle: 'Verifikasi Email Anda',
+      verifyEmailDesc:
+        'Ketuk tautan konfirmasi di kotak masuk email Anda, atau masukkan kode OTP 6-digit dari email konfirmasi.',
+      otpLabel: 'Kode Verifikasi (OTP)',
+      verifyOtpBtn: 'Verifikasi Kode',
+      verifyingOtpBtn: 'Memverifikasi...',
+      resendEmailBtn: 'Kirim Ulang Email Konfirmasi',
+      resendSuccess: 'Email konfirmasi baru sudah dikirim ke kotak masuk Anda.',
+      invalidSignupFields:
+        'Isi nama tampilan, alamat email valid, dan kata sandi minimal 8 karakter.',
+      googleNotEnabled:
+        'Masuk Google belum diaktifkan di Supabase Dashboard (Authentication -> Providers -> Google). Gunakan masuk Email atau Mode Lokal dulu.',
+      callbackLoading: 'Menyelesaikan autentikasi akun...',
+      callbackSuccess: 'Email terverifikasi. Mengalihkan ke aplikasi...',
+      callbackFailed: 'Tautan autentikasi tidak valid atau sudah kedaluwarsa.',
+    },
   },
   en: {
     common: {
@@ -623,6 +739,65 @@ export const UI_COPY_DICTIONARY: Record<Locale, UiCopyCatalog> = {
       kiraAiProvider: 'Kira AI Provider Settings',
       importAndExport: 'Import & Export Statements',
       workspacesAndMembers: 'Workspaces & Members',
+    },
+    pin: {
+      createTitle: 'Create a 6-digit PIN',
+      confirmTitle: 'Confirm your 6-digit PIN',
+      unlockTitle: 'Enter your Kirafin PIN',
+      verifyCurrentTitle: 'Enter current PIN',
+      manageTitle: 'Manage PIN Lock',
+      setupSubtitle: 'Balances stay masked on launch until your PIN is verified.',
+      unlockSubtitle: 'Verify your identity to access your local ledger.',
+      manageSubtitle: 'Change your PIN, toggle device biometrics, or remove local lock.',
+      savingLabel: 'Saving PIN...',
+      verifyingLabel: 'Verifying PIN...',
+      mismatchError: 'PIN confirmation did not match. Enter a new 6-digit PIN.',
+      wrongPinError: 'Incorrect PIN. Check your digits and try again.',
+      cooldownPrefix: 'Too many attempts. Wait',
+      maxAttemptsError: 'Maximum PIN attempts exceeded. Reset PIN to continue.',
+      resetButton: 'Reset PIN & Local Data',
+      resetDone: 'Local PIN cleared. Set a new 6-digit PIN.',
+      changePin: 'Change 6-digit PIN',
+      removePin: 'Remove PIN Lock',
+      biometricLabel: 'Device Biometric Lock',
+      biometricUnavailable: 'No fingerprint or face lock enrolled on this device.',
+      backLabel: 'Back',
+    },
+    auth: {
+      loginTitle: 'Sign In to Kirafin',
+      loginSubtitle: 'Sync your workspace across mobile and web, or continue offline locally.',
+      emailLabel: 'Email',
+      passwordLabel: 'Password',
+      signInBtn: 'Sign In',
+      signingInBtn: 'Signing in...',
+      googleBtn: 'Continue with Google',
+      createAccountBtn: 'Create new account',
+      continueOfflineBtn: 'Continue Local Mode',
+      signedInTitle: 'Cloud Account Connected',
+      signedInSubtitle: 'Your workspace is linked with Supabase cloud sync.',
+      signOutBtn: 'Sign Out & Clear Local Cache',
+      backToAppBtn: 'Back',
+      registerTitle: 'Create Kirafin Account',
+      registerSubtitle: 'Register a cloud account to sync wallets across devices and family.',
+      displayNameLabel: 'Display Name',
+      registerBtn: 'Create Account',
+      registeringBtn: 'Creating Account...',
+      backToSignInBtn: 'Back to Sign In',
+      verifyEmailTitle: 'Verify Your Email',
+      verifyEmailDesc:
+        'Open the confirmation link sent to your inbox, or enter the 6-digit OTP code from the email.',
+      otpLabel: 'Verification Code (OTP)',
+      verifyOtpBtn: 'Verify Code',
+      verifyingOtpBtn: 'Verifying...',
+      resendEmailBtn: 'Resend Confirmation Email',
+      resendSuccess: 'A fresh confirmation email has been sent to your inbox.',
+      invalidSignupFields:
+        'Provide your display name, a valid email, and an 8+ character password.',
+      googleNotEnabled:
+        'Google Sign-In is not enabled in Supabase Dashboard (Authentication -> Providers -> Google) yet. Use Email Sign-In or Local Mode for now.',
+      callbackLoading: 'Completing account verification...',
+      callbackSuccess: 'Email verified. Returning to app...',
+      callbackFailed: 'Verification link is invalid or expired.',
     },
   },
 };

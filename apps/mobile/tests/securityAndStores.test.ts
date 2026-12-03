@@ -3,8 +3,10 @@ import { installCryptoPolyfillOn } from '../src/polyfills/cryptoHelper';
 import {
   computeProgressiveLockoutMs,
   hashPinWithSalt,
+  hashPinWithSaltAsync,
   isValidPinFormat,
   verifyPinAgainstPayload,
+  verifyPinAgainstPayloadAsync,
 } from '../src/services/pinCrypto';
 import {
   getNicknameInitials,
@@ -14,16 +16,20 @@ import {
 } from '../src/stores';
 
 describe('@kirafin/mobile PIN PBKDF2 hashing and progressive lockout', () => {
-  it('validates 6-digit format and hashes/verifies salted PBKDF2-SHA256 PINs', () => {
+  it('validates 6-digit format and hashes/verifies salted PBKDF2-SHA256 PINs (sync and async)', async () => {
     expect(isValidPinFormat('123456')).toBe(true);
     expect(isValidPinFormat('12345')).toBe(false);
     expect(isValidPinFormat('12ab56')).toBe(false);
 
-    // Use smaller iteration count in unit test for fast verification while asserting default 100k constant.
     const defaultPayload = hashPinWithSalt('654321', new Uint8Array(16).fill(7));
     expect(defaultPayload.iterations).toBe(100_000);
     expect(verifyPinAgainstPayload('654321', defaultPayload)).toBe(true);
     expect(verifyPinAgainstPayload('111111', defaultPayload)).toBe(false);
+
+    const asyncPayload = await hashPinWithSaltAsync('246810', new Uint8Array(16).fill(9), 1_000);
+    expect(asyncPayload.iterations).toBe(1_000);
+    expect(await verifyPinAgainstPayloadAsync('246810', asyncPayload)).toBe(true);
+    expect(await verifyPinAgainstPayloadAsync('000000', asyncPayload)).toBe(false);
   });
 
   it('enforces progressive lockout cooldowns after 5 failed attempts', () => {

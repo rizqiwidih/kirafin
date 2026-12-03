@@ -109,3 +109,14 @@ agy-fix-paths
 ## 7. Runtime Environment Validation
 
 Both `apps/mobile` and `apps/web` validate required `PUBLIC` environment variables at startup using a Zod schema (`src/lib/env.ts`). Missing required variables fail fast with a clear configuration message rather than crashing later on network requests.
+
+## 8. Supabase Dashboard Authentication Configuration
+
+To support mobile email confirmation deep links and Google OAuth on physical Android devices, configure the following inside the Supabase Dashboard under **Authentication**:
+
+1. **URL Configuration -> Site URL:** `https://kirafin.vercel.app` (replace default `http://localhost:3000`).
+2. **URL Configuration -> Redirect URLs:** add:
+   - `kirafin://auth/callback`
+   - `kirafin://**`
+   - `https://kirafin.vercel.app/auth/callback`
+3. **Providers -> Google:** enable Google provider and supply Google Cloud Web OAuth Client ID + Client Secret with authorized redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`.

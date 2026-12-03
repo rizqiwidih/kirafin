@@ -1,4 +1,4 @@
-import { pbkdf2 } from '@noble/hashes/pbkdf2.js';
+import { pbkdf2, pbkdf2Async } from '@noble/hashes/pbkdf2.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 
 export const PIN_LENGTH = 6;
@@ -67,6 +67,47 @@ export function verifyPinAgainstPayload(pin: string, payload: StoredPinPayload):
   const expected = hexToBytes(payload.hashHex);
   const pinBytes = new TextEncoder().encode(pin);
   const actual = pbkdf2(sha256, pinBytes, salt, { c: payload.iterations, dkLen: expected.length });
+  return constantTimeEqual(actual, expected);
+}
+
+export async function hashPinWithSaltAsync(
+  pin: string,
+  saltBytes?: Uint8Array,
+  iterations: number = PIN_PBKDF2_ITERATIONS,
+): Promise<StoredPinPayload> {
+  if (!isValidPinFormat(pin)) {
+    throw new Error('PIN must be exactly 6 numeric digits');
+  }
+  const salt = saltBytes ?? globalThis.crypto.getRandomValues(new Uint8Array(PIN_SALT_BYTES));
+  const pinBytes = new TextEncoder().encode(pin);
+  const derived = await pbkdf2Async(sha256, pinBytes, salt, {
+    c: iterations,
+    dkLen: 32,
+    asyncTick: 10,
+  });
+  return {
+    version: 1,
+    iterations,
+    saltHex: bytesToHex(salt),
+    hashHex: bytesToHex(derived),
+  };
+}
+
+export async function verifyPinAgainstPayloadAsync(
+  pin: string,
+  payload: StoredPinPayload,
+): Promise<boolean> {
+  if (!isValidPinFormat(pin)) {
+    return false;
+  }
+  const salt = hexToBytes(payload.saltHex);
+  const expected = hexToBytes(payload.hashHex);
+  const pinBytes = new TextEncoder().encode(pin);
+  const actual = await pbkdf2Async(sha256, pinBytes, salt, {
+    c: payload.iterations,
+    dkLen: expected.length,
+    asyncTick: 10,
+  });
   return constantTimeEqual(actual, expected);
 }
 
