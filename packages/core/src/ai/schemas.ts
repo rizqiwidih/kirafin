@@ -55,7 +55,7 @@ export const AiProxyRequestSchema = z.object({
   tone: TonePersonaSchema.default('casual_friendly'),
   privacy_mode_override: z.boolean().nullable().optional().default(null),
   messages: z.array(AiProxyChatMessageSchema).default([]),
-  context_snapshot: z.record(z.unknown()).default({}),
+  context_snapshot: z.record(z.string(), z.unknown()).default({}),
   receipt_payload: z
     .object({
       ocr_text: z.string().max(128_000).nullable().optional().default(null),

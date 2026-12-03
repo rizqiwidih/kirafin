@@ -4,6 +4,13 @@
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@10.34.9",
+  "pnpm": {
+    "overrides": {
+      "decode-uri-component": ">=0.5.1",
+      "tinypool": ">=2.1.2",
+      "zod": "^4.6.6"
+    }
+  },
   "engines": {
     "node": ">=22.0.0",
     "pnpm": ">=10.0.0"
