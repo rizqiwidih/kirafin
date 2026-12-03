@@ -64,15 +64,17 @@ Do not revisit these settled decisions unless the project owner explicitly reque
   - Provisioned Supabase project `kirafin` (`dtdjiizlwzgkbrhspzty`, region `ap-southeast-1`), applied migrations `000` through `006`, executed `supabase/tests/rls.sql` cleanly (`BEGIN ... ROLLBACK` with 0 errors), and deployed all 4 Edge Functions (`invite-redeem`, `market-rates`, `ai-models`, `ai-proxy` v2 with `supabase/functions/deno.json` import map).
   - Created public GitHub repository `rizqiwidih/kirafin`, pushed `main` (`18ea918`), and configured GitHub Actions secrets (`EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_WEB_BASE_URL`) and variables (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_APP_URL`).
   - Resolved CI and native Android build blockers found in live GitHub Actions runs: added Deno import map for `@supabase/supabase-js` (`supabase-check.yml`), upgraded `zod` (`^4.6.6`) plus `tinypool` (`>=2.1.2`) and `decode-uri-component` (`>=0.5.1`) overrides (`pnpm audit --audit-level=high`), removed `secrets.*` from step-level `if:` in `.github/workflows/android-apk.yml`, pinned `react-native-screens` (`~4.23.0`) and `react-native-safe-area-context` (`~5.6.2`) to match Expo SDK 55, and switched `apps/mobile/modules/kirafin-*/android/build.gradle` to `expo-module-gradle-plugin`.
-  - Created Vercel project `kirafin` (`prj_GJ3VS12lagSYVTBj9DUX3JKKy279`) under team `team_9OGcZIEtkJXmuJN3ERZ1CDxX` with `rootDirectory: "apps/web"` and `NEXT_PUBLIC_*` environment variables.
+  - Created Vercel project `kirafin` (`prj_GJ3VS12lagSYVTBj9DUX3JKKy279`) under team `team_9OGcZIEtkJXmuJN3ERZ1CDxX` with `rootDirectory: "apps/web"` and `NEXT_PUBLIC_*` environment variables, and deployed live production `dpl_D1KFycxxzBY2PTFmCWdSV2bVPA7R` (`https://kirafin.vercel.app`, `READY`).
+  - Published initial rolling GitHub Pre-release `latest-debug` (`kirafin-latest-debug.apk` + `.sha256` from run `47098936245`) and updated `.github/workflows/android-apk.yml` to automatically publish/update `latest-debug` on every `main` build while preserving `v*.*.*` for formal Releases.
 - **Verification Observed:**
   - `supabase_mcp` `execute_sql` (`supabase/tests/rls.sql` on `dtdjiizlwzgkbrhspzty`) -> PASS (`[]`, all role assertions succeeded inside `ROLLBACK`).
   - GitHub Actions `Supabase Check` (`47097187177`) -> `success`.
-  - GitHub Actions `CI` (`47098936243`, incl. `pnpm audit --audit-level=high` & `next build`) -> `success`.
+  - GitHub Actions `CI` (`47101226894`, incl. `pnpm audit --audit-level=high` & `next build`) -> `success`.
   - GitHub Actions `Android APK Build` (`47098936245`, `gradlew assembleDebug` + `kirafin-android-apk` artifact) -> `success` (`11m4s`).
+  - Vercel production deployment `dpl_D1KFycxxzBY2PTFmCWdSV2bVPA7R` (`https://kirafin.vercel.app`) -> `READY`.
   - Local `pnpm audit --audit-level=high` -> PASS (`0` high/critical).
 - **Next Immediate Action:**
-  - User saves `AI_KEY_ENCRYPTION_SECRET` in Supabase Dashboard Secrets, connects GitHub Login Connection in Vercel Dashboard to trigger production deploy for `apps/web`, sideloads debug APK for physical device QA, configures release keystore secrets, and tags `v1.0.0`.
+  - Install `kirafin-latest-debug.apk` from `latest-debug` release for physical Android device QA, optionally disable Vercel Deployment Protection on `kirafin.vercel.app` for public `/join` links, configure release keystore secrets when ready, and tag `v1.0.0`.
 
 ### Session 010 (2026-12-03)
 
