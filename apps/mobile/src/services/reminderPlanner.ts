@@ -1,0 +1,187 @@
+import {
+  formatDynamicCopy,
+  formatMoney,
+  type Locale,
+  type TonePersona,
+  type WalletType,
+} from '@kirafin/core';
+
+export interface ReminderPlanItem {
+  readonly identifier: string;
+  readonly triggerType: 'bill_h1' | 'budget_80' | 'credit_h3';
+  readonly title: string;
+  readonly body: string;
+  readonly fireAtIso: string;
+  readonly cycleAlertKey?: string;
+}
+
+export interface PlanScheduledRemindersInput {
+  readonly referenceIsoUtc: string;
+  readonly cycleKey: string;
+  readonly cycleStartDate: string;
+  readonly cycleEndDate: string;
+  readonly locale: Locale;
+  readonly tonePersona: TonePersona;
+  readonly remindRecurringBillsH1: boolean;
+  readonly remindBudget80Pct: boolean;
+  readonly remindCreditDueH3: boolean;
+  readonly showAmountInReminderNotif: boolean;
+  readonly sentBudgetAlertKeys?: readonly string[];
+  readonly bills: ReadonlyArray<{
+    readonly id: string;
+    readonly name: string;
+    readonly amountMinor: number;
+    readonly nextDueDate: string;
+    readonly isActive: boolean;
+  }>;
+  readonly wallets: ReadonlyArray<{
+    readonly id: string;
+    readonly name: string;
+    readonly type: WalletType;
+    readonly currencyCode: string;
+    readonly cachedBalanceMinor: number;
+    readonly dueDay: number | null;
+    readonly isArchived: boolean;
+    readonly deletedAt: string | null;
+  }>;
+  readonly budgets: ReadonlyArray<{
+    readonly id: string;
+    readonly categoryId: string | null;
+    readonly categoryName: string;
+    readonly limitMinor: number;
+    readonly alertThresholdPct: number;
+  }>;
+  readonly transactions: ReadonlyArray<{
+    readonly type: string;
+    readonly categoryId: string | null;
+    readonly baseAmountMinor: number;
+    readonly occurredAt: string;
+    readonly deletedAt: string | null;
+  }>;
+}
+
+function addDaysUtc(isoDate: string, deltaDays: number): string {
+  const [yStr, mStr, dStr] = isoDate.split('-');
+  const y = Number.parseInt(yStr ?? '2026', 10);
+  const m = Number.parseInt(mStr ?? '1', 10) - 1;
+  const d = Number.parseInt(dStr ?? '1', 10);
+  const dt = new Date(Date.UTC(y, m, d + deltaDays, 2, 0, 0));
+  return dt.toISOString();
+}
+
+function clampDueDateForMonth(year: number, monthIndex0: number, dueDay: number): string {
+  const lastDay = new Date(Date.UTC(year, monthIndex0 + 1, 0)).getUTCDate();
+  const day = Math.min(dueDay, lastDay);
+  return `${year}-${String(monthIndex0 + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+export function computeNextDueDateFromDay(todayDate: string, dueDay: number): string {
+  const [yStr, mStr, dStr] = todayDate.split('-');
+  const year = Number.parseInt(yStr ?? '2026', 10);
+  const monthIdx = Number.parseInt(mStr ?? '1', 10) - 1;
+  const todayDay = Number.parseInt(dStr ?? '1', 10);
+  const thisMonthCandidate = clampDueDateForMonth(year, monthIdx, dueDay);
+  if (dueDay >= todayDay) {
+    return thisMonthCandidate;
+  }
+  const nextMonthDt = new Date(Date.UTC(year, monthIdx + 1, 1));
+  return clampDueDateForMonth(nextMonthDt.getUTCFullYear(), nextMonthDt.getUTCMonth(), dueDay);
+}
+
+export function planScheduledReminders(
+  input: PlanScheduledRemindersInput,
+): readonly ReminderPlanItem[] {
+  const planned: ReminderPlanItem[] = [];
+  const todayDate = input.referenceIsoUtc.slice(0, 10);
+  const sentKeys = new Set(input.sentBudgetAlertKeys ?? []);
+
+  if (input.remindRecurringBillsH1) {
+    for (const bill of input.bills) {
+      if (!bill.isActive) continue;
+      const fireIso = addDaysUtc(bill.nextDueDate, -1);
+      if (fireIso.slice(0, 10) < todayDate) continue;
+      const amountSuffix = input.showAmountInReminderNotif
+        ? ` (${formatMoney(bill.amountMinor, 'IDR')})`
+        : '';
+      planned.push({
+        identifier: `kirafin-reminder-bill-${bill.id}`,
+        triggerType: 'bill_h1',
+        title: input.locale === 'id' ? 'Tagihan Besok' : 'Bill Due Tomorrow',
+        body: formatDynamicCopy('reminder_bill_tomorrow', {
+          locale: input.locale,
+          tone: input.tonePersona,
+          params: { name: bill.name, amountSuffix },
+        }),
+        fireAtIso: fireIso,
+      });
+    }
+  }
+
+  if (input.remindBudget80Pct) {
+    for (const budget of input.budgets) {
+      if (budget.limitMinor <= 0) continue;
+      const cycleAlertKey = `${input.cycleKey}:${budget.id}`;
+      if (sentKeys.has(cycleAlertKey)) continue;
+
+      const spentMinor = input.transactions
+        .filter(
+          (tx) =>
+            !tx.deletedAt &&
+            tx.type === 'expense' &&
+            tx.occurredAt.slice(0, 10) >= input.cycleStartDate &&
+            tx.occurredAt.slice(0, 10) <= input.cycleEndDate &&
+            (budget.categoryId === null || tx.categoryId === budget.categoryId),
+        )
+        .reduce((sum, tx) => sum + tx.baseAmountMinor, 0);
+
+      const pct = Math.round((spentMinor * 100) / budget.limitMinor);
+      const threshold = budget.alertThresholdPct || 80;
+      if (pct >= threshold) {
+        const amountSuffix = input.showAmountInReminderNotif
+          ? ` (${formatMoney(spentMinor, 'IDR')} / ${formatMoney(budget.limitMinor, 'IDR')})`
+          : '';
+        planned.push({
+          identifier: `kirafin-reminder-budget-${budget.id}-${input.cycleKey}`,
+          triggerType: 'budget_80',
+          title: input.locale === 'id' ? 'Peringatan Anggaran' : 'Budget Alert',
+          body: formatDynamicCopy('reminder_budget_80', {
+            locale: input.locale,
+            tone: input.tonePersona,
+            params: { category: budget.categoryName, pct, amountSuffix },
+          }),
+          fireAtIso: new Date(Date.now() + 5_000).toISOString(),
+          cycleAlertKey,
+        });
+      }
+    }
+  }
+
+  if (input.remindCreditDueH3) {
+    for (const wallet of input.wallets) {
+      if (wallet.deletedAt || wallet.isArchived) continue;
+      if ((wallet.type !== 'credit_card' && wallet.type !== 'paylater') || !wallet.dueDay) {
+        continue;
+      }
+      const nextDueDate = computeNextDueDateFromDay(todayDate, wallet.dueDay);
+      const fireIso = addDaysUtc(nextDueDate, -3);
+      if (fireIso.slice(0, 10) < todayDate) continue;
+      const amountSuffix =
+        input.showAmountInReminderNotif && wallet.cachedBalanceMinor !== 0
+          ? ` (${formatMoney(Math.abs(wallet.cachedBalanceMinor), wallet.currencyCode)})`
+          : '';
+      planned.push({
+        identifier: `kirafin-reminder-credit-${wallet.id}-${nextDueDate}`,
+        triggerType: 'credit_h3',
+        title: input.locale === 'id' ? 'Jatuh Tempo Kartu' : 'Card Due in 3 Days',
+        body: formatDynamicCopy('reminder_credit_due_h3', {
+          locale: input.locale,
+          tone: input.tonePersona,
+          params: { wallet: wallet.name, days: 3, amountSuffix },
+        }),
+        fireAtIso: fireIso,
+      });
+    }
+  }
+
+  return planned;
+}

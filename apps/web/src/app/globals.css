@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="dark"] {
+  --bg: #0f1215;
+  --surface: #171c21;
+  --surface-elevated: #1f262d;
+  --text-primary: #f3f5f7;
+  --text-secondary: #9ca7b4;
+  --text-muted: #8d9aa8;
+  --accent: #10b981;
+  --accent-text: #22d399;
+  --on-accent: #071a13;
+  --income: #34d399;
+  --positive: #34d399;
+  --expense: #fb7185;
+  --danger: #fb7185;
+  --warning: #fbbf24;
+  --border-control: #5e6e80;
+  --border-subtle: #262f38;
+}
+
+[data-theme="light"] {
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --surface-elevated: #eef1f5;
+  --text-primary: #11161b;
+  --text-secondary: #4b5663;
+  --text-muted: #566370;
+  --accent: #047857;
+  --accent-text: #047857;
+  --on-accent: #ffffff;
+  --income: #047857;
+  --positive: #047857;
+  --expense: #be123c;
+  --danger: #be123c;
+  --warning: #92400e;
+  --border-control: #7d8896;
+  --border-subtle: #e2e7ee;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg);
+    color: var(--text-primary);
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--bg);
+    color: var(--text-primary);
+    font-family:
+      "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  button:not(:disabled),
+  a[href],
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+  }
+}

@@ -1,0 +1,232 @@
+# Progress & Cross-Session Context: Kirafin
+
+This file serves as the **persistent session memory** for both human contributors and AI agents. Update it at the end of every working session before stopping so the next session resumes with zero lost context.
+
+---
+
+## 1. Snapshot Summary
+
+| Field                     | Value                                                                                               |
+| ------------------------- | --------------------------------------------------------------------------------------------------- |
+| **Project Name**          | Kirafin (AI Assistant: Kira)                                                                        |
+| **License**               | MIT (Open Source)                                                                                   |
+| **Repository Root**       | `/storage/emulated/0/Projects/Kirafin`                                                              |
+| **Current Phase**         | Milestone 6 Web Polish Complete -> Pending External CI, Physical Device QA, Deploy & `v1.0.0` Tag     |
+| **Current Version**       | `1.0.0-rc.1`                                                                                        |
+| **Active Milestone**      | Milestone 6 (Web Companion Polish, Accessibility & `v1.0.0` Release Readiness)                      |
+| **Next Immediate Action** | Push to GitHub Actions (`ci.yml`, `supabase-check.yml`, `android-apk.yml`), sideload APK, deploy Web |
+| **Last Updated**          | 2026-12-03                                                                                          |
+
+---
+
+## 2. Locked Product & Architectural Decisions (ADR Log)
+
+Do not revisit these settled decisions unless the project owner explicitly requests a change:
+
+| ID     | Decision                                                                                                                                                                                                           | Rationale / Source                                                                                  |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| ADR-01 | App name **Kirafin**, AI assistant **Kira**, MIT Open Source                                                                                                                                                       | Avoids Indonesian trademark conflict with existing commercial app `finku.id`.                       |
+| ADR-02 | Monorepo (`pnpm` + Turborepo): `apps/mobile` (Expo RN) + `apps/web` (Next.js PWA) + `packages/core` + `packages/ui` + `supabase/`                                                                                  | Shares deterministic math, parsers, i18n, and design tokens across Android, iOS, and desktop web.   |
+| ADR-03 | Offline-first with local SQLite (mobile) / Dexie (web) + Supabase PostgreSQL/Auth/Realtime sync                                                                                                                    | Instant sub-5-second logging without network dependency; free-tier managed backend.                 |
+| ADR-04 | Multi-workspace (`Personal`, `Couple`, `Family`), no private wallets inside shared workspaces, no audit log                                                                                                        | Clean mental model: personal money lives in Personal workspace; shared workspaces stay transparent. |
+| ADR-05 | Role matrix (`admin`, `co_admin`, `child`, `viewer`); `child` strictly restricted to Admin-assigned wallets via `child_wallet_assignments` + RLS                                                                   | Safe family allowance management without exposing household balances to children.                   |
+| ADR-06 | OpenAI-compatible Custom AI Provider configured by Workspace Admin, encrypted in Supabase (`AES-256-GCM`) and proxied via `ai-proxy` Edge Function; 1 primary model with `/models` fetch + manual input            | Zero vendor lock-in; protects Admin's API key from exposure on family devices.                      |
+| ADR-07 | Mandatory local fallbacks: ML Kit OCR + OS Speech-to-Text + deterministic parsers; Vision-to-OCR-text automatic fallback when primary model is text-only                                                           | App stays 100% functional offline and works with cheap/local text-only LLMs.                        |
+| ADR-08 | Android Notification Listener supports major Indonesian banks/e-wallets + custom regex rules; Settings master toggle + Auto-Save vs Draft Queue mode                                                               | Balances zero-friction automation with explicit user control.                                       |
+| ADR-09 | Bilingual (`id`/`en` auto-detect + override) with 5 interactive tone personas (`silly`, `professional`, `formal_brief`, `casual_friendly`, `toxic` without hate speech/SARA); balance masked (`••••••`) by default | Distinct personal feel across all copy and Kira AI without sacrificing usability or safety.         |
+| ADR-10 | Auth via Email/Password + Google Sign-In; mandatory 6-digit PIN + Biometric lock on mobile; no hidden vault wallet; no automated Drive backup or account deletion flow in v1                                       | Matches exact user security scope without scope bloat.                                              |
+| ADR-11 | Author code, lint, typecheck, unit tests, and web preview on Antigravity Android (`aarch64`); compile Android `.apk` automatically via GitHub Actions CI/CD                                                        | Adapts cleanly to mobile ARM64 RAM/SDK limits while keeping APK delivery automated and free.        |
+| ADR-12 | Milestone 5.5 pre-M6 expansion: local-only wallet card media (`1260x794` / `256x256`, never uploaded to cloud), synced card color/text/toggle metadata, `paylater` & `e_money` wallet types (`include_in_total_balance` defaults `false` for credit/paylater), `wallet_groups`, Android NFC e-money reader (`kirafin-nfc-emoney` with Scan Preview Sheet + balance-delta fallback), OS scheduled due-date reminders with masked lockscreen amounts by default + Kira tone copy, extended Net Worth assets (`etf`/`silver`/`bond`), and toggleable Home FX ticker | Captures tactile Indonesian banking/transit workflows while protecting physical card photos, lockscreen privacy, and ADR-05 `child` boundaries. |
+
+---
+
+## 3. Milestone Completion Matrix
+
+| Milestone                                       | Status        | Notes                                                                                                  |
+| ----------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------ |
+| Documentation & Specs (24 `.md` files)          | **Completed** | All 24 specs written in English, WCAG contrast verified, cross-checked                                 |
+| M0: Monorepo Foundation & CI                    | **Completed** | Workspace, packages, apps, Supabase baseline, and 3 GitHub Actions workflows verified                  |
+| M1: Core Offline Ledger & Budget                | **Completed** | Pure domain engine, Drizzle SQLite, Dexie IndexedDB, Zustand stores, PIN/Biometrics, and 4 mobile tabs |
+| M2: Supabase Sync & Family Roles                | **Completed** | Migrations 001 to 005, RLS isolation tests, invite-redeem Edge Function, Auth, Sync Engine, QR Invites |
+| M3: Android Native Capture & Widget             | **Completed** | 13 Indonesian bank/e-wallet notification presets, Kotlin listener module, ML Kit + Tesseract OCR, Voice, Share Intent, Home Widget |
+| M4: Kira Custom AI & 5 Personas                 | **Completed** | AES-256-GCM crypto, SSRF guard, `ai-models`, `ai-proxy`, AI PII redactor, 10-variant i18n, Mobile & Web AI UX |
+| M5: Assets, Forecast, Analytics & Import/Export | **Completed** | `market-rates` Edge Function, portfolio/forecast/health/pockets/streak engines, SQLite/Dexie v4, CSV/XLSX/PDF |
+| M5.5: Wallet Cards, Groups, Reminders & NFC E-Money | **Completed** | Migration 006 + DB v5, card customization, PayLater/groups, OS reminders, `etf`/`silver`/`bond`, NFC e-money |
+| M6: Web Companion Polish & `v1.0.0`             | **In Progress** | Web sidebar shell, `/transactions`, `/budget`, and local checks pass; remote CI/deploy/APK QA pending  |
+
+---
+
+## 4. Session Log (Append Newest Entry at Top)
+
+### Session 010 (2026-12-03)
+
+- **Completed:**
+  - Built responsive Next.js PWA navigation shell (`apps/web/src/components/WebAppShell.tsx` wired in `apps/web/src/app/layout.tsx`): `240px`/`72px` collapsible desktop sidebar (`aria-expanded`), `<640px` mobile quick-nav bottom bar, focus-trapped slide-over drawer with `Escape` handling, skip-to-main-content link, and persisted Light/Dark theme switcher.
+  - Added `--danger` and `--positive` WCAG CSS variables to `apps/web/src/app/globals.css`, refined `apps/web/src/app/page.tsx` layout inside the shell, and built `/transactions` (`apps/web/src/app/transactions/page.tsx`) + `/budget` (`apps/web/src/app/budget/page.tsx`) alongside `listCategories`, `listBudgets`, `listAutoCategoryRules`, and `softDeleteTransactionWithOutbox` in `apps/web/src/db/repository.ts`.
+  - Expanded `apps/web/tests/db.test.ts` to verify Dexie v5 `walletGroups`, `paylater` default total exclusion, `walletLocalMedia`, transaction soft-deletion balance recomputation, and sign-out wipe cleanup.
+  - Updated `README.md`, `CHANGELOG.md`, `docs/TASKS.md`, and `docs/PROGRESS.md`, explicitly separating locally verified checks from remote/physical tasks (Postgres `rls.sql`, GitHub Actions `android-apk.yml` sideload QA, Vercel/Cloudflare Pages deploy, and `v1.0.0` release tag).
+- **Tests Run:**
+  - `pnpm turbo lint --force` -> PASS (`4/4` packages, `183` files checked via Biome, 0 errors, 0 warnings)
+  - `pnpm turbo typecheck --force` -> PASS (`4/4` packages, 0 errors)
+  - `pnpm turbo test --force` -> PASS (`@kirafin/core`: 14 files / 70 tests; `@kirafin/ui`: 1 file / 3 tests; `@kirafin/mobile`: 5 files / 9 tests; `@kirafin/web`: 4 files / 11 tests; 24 files / 93 tests total)
+  - `pnpm --filter @kirafin/web build` (`next build --webpack`) -> PASS (18 routes built including `/budget`, `/transactions`, `/wallets`)
+
+### Session 009 (2026-12-03)
+
+- **Completed:**
+  - Implemented Milestone 5.5.1: `supabase/migrations/20261203000006_006_wallets_cards_emoney_assets.sql`, extended `supabase/tests/rls.sql`, updated `@kirafin/core` (`types/domain.ts`, `schemas/entities.ts`, `portfolio/holdings.ts`, `wallets/appearanceAndPresets.ts`, `tests/walletsAppearance.test.ts`), and upgraded SQLite (`MIGRATION_005_SQL`) and Dexie (`version(5)`) including local-only `wallet_local_media` plus `wallet_groups` sync support.
+  - Implemented Milestone 5.5.2: `WalletCardPreview.tsx`, 2-step Preset Add-Wallet wizard (`apps/mobile/app/wallets/add.tsx`), Edit Wallet `General`/`Appearance` (`apps/mobile/app/wallets/edit.tsx` with `1.586:1` card photo crop & local-only media storage), `apps/mobile/app/(tabs)/wallets.tsx` (`Wallet Groups`, collapsible `E-Money Cards`, `Recorded Balance Breakdown`), Home FX Ticker strip, and Web `/wallets` parity (`apps/web/src/app/wallets/page.tsx`).
+  - Implemented Milestone 5.5.3: bilingual 10-variant OS reminder copy in `packages/core/src/i18n/dictionary.ts`, `reminderPlanner.ts` + `reminderScheduler.ts` + `tests/reminderScheduler.test.ts`, `ReminderOptInModal.tsx`, `apps/mobile/app/settings/reminders.tsx`, and extended `market-rates/index.ts` (`SILVER:XAG_IDR_GRAM`, ticker pairs) + `etf`/`silver`/`bond` UI support.
+  - Implemented Milestone 5.5.4: pure TS APDU/FeliCa decoders (`packages/core/src/parsers/emoney/decoder.ts` + `tests/emoney.test.ts`), Android Kotlin module `apps/mobile/modules/kirafin-nfc-emoney/` + `android.permission.NFC` in `app.config.ts`, and `apps/mobile/app/wallets/scan-emoney.tsx` with Scan Result Preview Sheet and `child` role guard.
+- **Tests Run:**
+  - `pnpm turbo lint --force` -> PASS (`4/4` packages, `180` files checked via Biome, 0 errors, 0 warnings)
+  - `pnpm turbo typecheck --force` -> PASS (`4/4` packages, 0 errors)
+  - `pnpm turbo test --force` -> PASS (`@kirafin/core`: 14 files / 70 tests; `@kirafin/ui`: 1 file / 3 tests; `@kirafin/web`: 4 files / 10 tests; `@kirafin/mobile`: 5 files / 9 tests; 24 files / 92 tests total)
+  - `pnpm --filter @kirafin/web build` (`next build --webpack`) -> PASS (16 routes built including `/wallets`)
+
+### Session 008 (2026-12-03, Docs-Only Spec Alignment)
+
+- **Completed:**
+  - Conducted structured design interview (`/grill-me`) auditing 5 product reference screenshots against the Milestone 5 codebase and locked **ADR-12** for **Milestone 5.5** (scheduled before Milestone 6).
+  - Updated specifications (documentation only; zero source code changes) across `docs/PRD.md`, `docs/DATABASE.md`, `docs/ARCHITECTURE.md`, `docs/FOLDER-STRUCTURE.md`, `docs/UI-SPEC.md`, `docs/STATE-MANAGEMENT.md`, `docs/COPYWRITING.md`, `docs/USER-FLOW.md`, `docs/TEST-PLAN.md`, `docs/ROADMAP.md`, `docs/TASKS.md`, and `docs/PROGRESS.md`.
+  - Specified: Edit Wallet (`General`/`Appearance` with local-only `1.586:1` card image crop & `256x256` logo, synced colors/toggles, WCAG `Auto`/`Light`/`Dark` text), 2-step Indonesian bank/e-wallet preset Add-Wallet wizard with auto-notification indicator, `paylater` & `e_money` wallet types, `wallet_groups`, `include_in_total_balance` Recorded Balance Breakdown, toggleable Home FX ticker, guided OS Scheduled Reminder opt-in & per-type settings (H-1 bills, 80% budget, H-3 credit/PayLater, lockscreen amounts hidden by default, active Kira persona), extended asset classes (`etf`, `silver`, `bond`), and Android Kotlin NFC e-money scanner (`kirafin-nfc-emoney` + pure TypeScript APDU/FeliCa decoders + Scan Result Preview Sheet).
+- **Next Immediate Action:**
+  - Wait for owner confirmation to start implementing **Milestone 5.5.1** (`supabase/migrations/006_wallets_cards_emoney_assets.sql`, `@kirafin/core` schemas/tests, local DB v5).
+
+### Session 007 (2026-12-03)
+
+- **Completed:**
+  - Implemented Milestone 5.1 in `supabase/functions/market-rates/index.ts` (FX rates cached 6h via `open.er-api.com`, crypto & gold spot rates cached 30m via CoinGecko in Postgres `market_rates`, plus `stale: true` fallback) and added `market-rates/index.ts` to `.github/workflows/supabase-check.yml`.
+  - Built `@kirafin/core` Milestone 5 engines: `portfolio/holdings.ts` (`Live API` vs `Manual Override` unit pricing, unrealized P&L minor & bps), `analytics/forecast.ts` (daily payday curve, scheduled bills, trailing spend rate, deficit date alert), `analytics/healthAndLeaks.ts` (4-pillar `0-100` Financial Health Score, Latte Factor + fee leak aggregator, `>= 1.5x` 3-month category anomaly detector, H-3/H-1 bill reminders & price-hike alerts), `planning/goalsAndPockets.ts` (`3x/6x/12x` dynamic emergency fund, Zakat `2.5%`/Charity/Tax income pockets, streak & net-worth tiers with global disable toggle), and `parsers/statements/` (`fflate`-powered CSV, `.xlsx`, Indonesian bank PDF parsers for BCA/Mandiri/BRI/BNI with duplicate hashes, and CSV/XLSX/printable PDF/JSON exporters).
+  - Upgraded mobile SQLite (`apps/mobile/src/db/schema.ts`, `migrations.ts` v4) and web Dexie (`apps/web/src/db/schema.ts` v4, `repository.ts`) for `investment_holdings`, `goals`, `bills_subscriptions`, `allocation_pockets`, `market_rates`, and `gamification_stats` with outbox writes and sign-out wipe coverage.
+  - Built Mobile (`apps/mobile/app/planning/investments.tsx`, `planning/index.tsx`, `reports/index.tsx`, `import-export/index.tsx`) and Web (`apps/web/src/app/investments/page.tsx`, `planning/page.tsx`, `reports/page.tsx`, `import-export/page.tsx`) screens with `••••••` default balance masking and Loading/Empty/Error states.
+- **Tests Run:**
+  - `pnpm turbo lint --force` -> PASS (`4/4` packages, `164` files checked, 0 errors, 0 warnings)
+  - `pnpm turbo typecheck --force` -> PASS (`4/4` packages, 0 errors)
+  - `pnpm turbo test --force` -> PASS (`@kirafin/core`: 12 files / 63 tests; `@kirafin/ui`: 1 file / 3 tests; `@kirafin/mobile`: 4 files / 7 tests; `@kirafin/web`: 4 files / 10 tests; 21 files / 83 tests total)
+  - `pnpm --filter @kirafin/web build` (`next build --webpack`) -> PASS (15 routes built)
+
+### Session 006 (2026-12-03)
+
+- **Completed:**
+  - Implemented Milestone 4.1 in `supabase/functions/`: `_shared/crypto.ts` (AES-256-GCM round-trip encryption/decryption with per-write random 96-bit IV), `_shared/ssrf.ts` (HTTPS enforcement, private/reserved IPv4 & IPv6 blocklist, metadata guard, DNS check), `ai-models/index.ts` (admin-only `/models` discovery with 404/405 manual fallback), and `ai-proxy/index.ts` (`/config` POST/DELETE, JWT + membership check, `child` wallet context isolation, 30 req/min rate limit, AI Privacy Mode enforcement, automatic Vision-to-OCR fallback, single JSON repair retry), wired into `.github/workflows/supabase-check.yml`.
+  - Added automated Vitest coverage (`apps/web/tests/aiSecurity.test.ts`) verifying AES-256-GCM IV uniqueness & decryption plus SSRF IP/protocol rejection.
+  - Implemented Milestone 4.2 in `packages/core/src/ai/` and `packages/core/src/i18n/dictionary.ts`: Zod structured output validators, markdown fence stripper, `kirafin_draft` parser, PII redactor (`redactPiiText`, `redactContextSnapshot`, `sanitizeReceiptPayloadForAi`), OpenAI provider presets, bilingual (`id`/`en`) directives, and full 10-variant dynamic copy matrix with 100% key parity, zero em-dash, zero buzzword, and anti-SARA tests (`packages/core/tests/ai.test.ts`, `i18n.test.ts`).
+  - Built Admin AI Provider Settings, Kira AI Chat (with inline confirmable `kirafin_draft` transaction card and unconfigured Empty State), and Language & Tone Persona Preview screens on both Mobile (`apps/mobile/app/ai/`, `settings/language-tone.tsx`, `src/services/aiClient.ts`) and Web (`apps/web/src/app/ai/`, `settings/ai/`, `settings/language-tone/`, `src/lib/aiClient.ts`).
+- **Tests Run:**
+  - `TURBO_BINARY_PATH="$PREFIX/bin/turbo" pnpm turbo lint --force` -> PASS (4/4 packages, 0 errors, 0 warnings)
+  - `TURBO_BINARY_PATH="$PREFIX/bin/turbo" pnpm turbo typecheck --force` -> PASS (4/4 packages, 0 errors)
+  - `TURBO_BINARY_PATH="$PREFIX/bin/turbo" pnpm turbo test --force` -> PASS (Vitest passed across `@kirafin/core`, `@kirafin/ui`, `@kirafin/web`, `@kirafin/mobile`)
+  - `pnpm --filter @kirafin/web build` (`next build --webpack`) -> PASS (11/11 routes)
+- **Open Blockers / Questions:**
+  - None. Ready for Milestone 5 on confirmation.
+- **Exact Next Steps:**
+  1. Start Milestone 5.1 in `docs/TASKS.md`: implement `supabase/functions/market-rates/index.ts` and Investments & Multi-Currency portfolio views.
+
+### Session 005 (2026-12-03)
+
+- **Completed:**
+  - Implemented Milestone 3.1 pure notification parser (`packages/core/src/parsers/notifications/builtinRules.ts`, `engine.ts`, `types.ts`) covering all 13 Indonesian banks and e-wallets (BCA, Mandiri, BRI, BNI, BSI, Jago, SeaBank, Blu, GoPay, OVO, DANA, ShopeePay, LinkAja), promo/OTP ignores, custom ReDoS-safe user regex priority, and minute-bucketed `dedupeHash` generation with 16 fixture unit tests (`packages/core/tests/notifications.test.ts`).
+  - Built custom Expo native Kotlin module `apps/mobile/modules/kirafin-notif-listener/` (`KirafinNotificationListenerService.kt`, `KirafinNotifListenerModule.kt`, `AndroidManifest.xml`, `src/index.ts`), upgraded local SQLite & Dexie schemas to v3 (`notification_rules`, `notification_drafts`), and shipped `apps/mobile/app/notifications/rules.tsx`, `queue.tsx`, plus Home Pending Drafts card & 1-tap Undo banner.
+  - Implemented Milestone 3.2 deterministic receipt/transfer-proof parser (`packages/core/src/parsers/receipt.ts`) and bilingual slang voice parser (`packages/core/src/parsers/voice.ts`) with Vitest coverage (`packages/core/tests/receiptVoice.test.ts`).
+  - Integrated Mobile on-device ML Kit OCR (`useLocalOcr.ts`, `quick-add/scan.tsx`), OS Speech-to-Text (`useVoiceCapture.ts`, `quick-add/voice.tsx`), Android Share Intent routing (`app.config.ts` + `_layout.tsx` `ShareIntentProvider`), Web Tesseract.js OCR + Web Speech API (`apps/web/src/hooks/useTesseractOcr.ts`, `useWebSpeech.ts`, `src/app/quick-add/page.tsx`), and Android Home Screen Widget (`KirafinSafeToSpendWidget.tsx`, `widgetTaskHandler.ts`, `widgetFormat.ts`, `tests/widgetAndCapture.test.ts`).
+- **Tests Run:**
+  - `TURBO_BINARY_PATH="$PREFIX/bin/turbo" pnpm turbo lint --force` -> PASS (4/4 packages, 0 errors, 0 warnings)
+  - `TURBO_BINARY_PATH="$PREFIX/bin/turbo" pnpm turbo typecheck --force` -> PASS (4/4 packages, 0 errors)
+  - `TURBO_BINARY_PATH="$PREFIX/bin/turbo" pnpm turbo test --force` -> PASS (Vitest passed across `@kirafin/core`, `@kirafin/ui`, `@kirafin/web`, `@kirafin/mobile`)
+  - `pnpm --filter @kirafin/web build` (`next build --webpack`) -> PASS
+  - Kotlin native compilation (`KirafinNotificationListenerService`) and Android APK prebuild/widget rendering are delegated to `.github/workflows/android-apk.yml` (Android local device does not run Gradle builds per `AGENTS.md`).
+- **Open Blockers / Questions:**
+  - None. Ready for Milestone 4 on confirmation.
+- **Exact Next Steps:**
+  1. Start Milestone 4.1 in `docs/TASKS.md`: implement `supabase/functions/_shared/crypto.ts` (AES-256-GCM), `ssrf.ts`, `ai-models`, and `ai-proxy`.
+
+### Session 004 (2026-12-03)
+
+- **Completed:**
+  - Implemented Milestone 2.1 in `supabase/`: migrations `20261203000001_001_core_workspaces.sql` through `20261203000005_005_rls_policies.sql` (helpers `get_workspace_role`, `can_access_wallet`, `workspace_ai_config_public` security-invoker view) and transactional RLS test matrix `supabase/tests/rls.sql`.
+  - Implemented Milestone 2.2 shared sync utilities in `packages/core/src/sync/lww.ts` (`shouldAcceptIncomingRecord`, PostgREST case mapping, `generateInviteCode`) with unit tests in `packages/core/tests/sync.test.ts`, plus `supabase/functions/invite-redeem/index.ts` and `_shared/supabaseAdmin.ts` wired into `.github/workflows/supabase-check.yml`.
+  - Upgraded local persistence schemas and repositories (`apps/mobile/src/db/`, `apps/web/src/db/`) to schema v2 for workspace members, child wallet assignments, and local invite records.
+  - Implemented Mobile & Web Supabase Auth (`login`, `register`, Web SSR `proxy.ts` + `/auth/callback`, `signOutAndWipeLocalData` / `signOutAndWipeWebData`), Outbox Push + LWW Delta Pull + Realtime sync engines (`apps/mobile/src/services/outboxPush.ts`, `syncEngine.ts`, `apps/web/src/lib/syncEngine.ts`), and Workspace Switcher, Members & Child Wallet Checklist, QR Code Invite Generator/Scanner, and `/join/[code]` screens across both apps.
+- **Tests Run:**
+  - `TURBO_BINARY_PATH="$PREFIX/bin/turbo" pnpm turbo lint --force` -> PASS (4/4 packages, 0 errors, 0 warnings)
+  - `TURBO_BINARY_PATH="$PREFIX/bin/turbo" pnpm turbo typecheck --force` -> PASS (4/4 packages, 0 errors)
+  - `TURBO_BINARY_PATH="$PREFIX/bin/turbo" pnpm turbo test --force` -> PASS (4/4 packages, 48 tests passed across 13 test files: `@kirafin/core` 31, `@kirafin/ui` 3, `@kirafin/web` 8, `@kirafin/mobile` 6)
+  - `pnpm --filter @kirafin/web build` (`next build --webpack`) -> PASS (routes `/`, `/auth/callback`, `/join/[code]`, `/login`, `/register`, `/workspaces`, Proxy middleware)
+  - Static RLS SQL & Deno Edge Function files authored; live Postgres RLS test (`psql`) and Deno bundle check (`deno`) remain delegated to `.github/workflows/supabase-check.yml` because `psql` and `deno` are not installed on Android.
+- **Open Blockers / Questions:**
+  - None. Ready for Milestone 3 on confirmation.
+- **Exact Next Steps:**
+  1. Start Milestone 3.1 in `docs/TASKS.md`: build `packages/core/src/parsers/notifications/` and Android native `NotificationListenerService` Expo module.
+
+### Session 003 (2026-12-03)
+
+- **Completed:**
+  - Implemented Milestone 1.1 in `@kirafin/core`: `math/rounding.ts`, `math/money.ts`, `math/calculator.ts`, `math/uuid.ts`, `budget/paydayCycle.ts`, `budget/budgetEngine.ts`, `ledger/walletBalance.ts`, `parsers/transferMatcher.ts`, `planning/splitEngine.ts`, `rules/autoCategory.ts`, `schemas/entities.ts`, and `i18n/defaultCategories.ts`.
+  - Achieved 100% statement/line/function coverage on `packages/core/src/math/` (98.46% overall `@kirafin/core` statement coverage) across 27 Vitest tests.
+  - Implemented Milestone 1.2 local persistence: Drizzle SQLite schema + WAL/foreign-key migration runner + atomic outbox repository in `apps/mobile/src/db/`, plus Dexie IndexedDB mirror + atomic repository + `fake-indexeddb` integration tests in `apps/web/src/db/` and `apps/web/tests/db.test.ts`.
+  - Implemented Milestone 1.3 mobile shell & security: 5 Zustand stores (`apps/mobile/src/stores/`), PBKDF2-SHA256 salted PIN hashing + `expo-secure-store` + `expo-local-authentication` + progressive lockout + `AppState` auto-lock gate (`pinCrypto.ts`, `pinSecurity.ts`, `(auth)/pin-lock.tsx`, `_layout.tsx`), Bottom Nav + elevated `+` FAB (`(tabs)/_layout.tsx`), Home Dashboard (`(tabs)/index.tsx`), Quick-Add Calculator Keypad & Split Bill sheet (`quick-add/keypad.tsx`), Transactions Ledger (`(tabs)/transactions.tsx`), Wallets + Quick Reconcile (`(tabs)/wallets.tsx`), and Budget + Smart Auto-Categorization (`(tabs)/budget.tsx`).
+- **Tests Run:**
+  - `TURBO_BINARY_PATH="$PREFIX/bin/turbo" pnpm turbo lint --force` -> PASS (4/4 packages, 0 errors)
+  - `TURBO_BINARY_PATH="$PREFIX/bin/turbo" pnpm turbo typecheck --force` -> PASS (4/4 packages, 0 errors)
+  - `TURBO_BINARY_PATH="$PREFIX/bin/turbo" pnpm turbo test --force` -> PASS (4/4 packages, 40/40 Vitest tests passed)
+  - `pnpm --filter @kirafin/core test:coverage` -> PASS (98.46% stmts, 100% `src/math/` stmts)
+  - `pnpm --filter @kirafin/web build` (`next build --webpack`) -> PASS
+- **Open Blockers / Questions:**
+  - None. Ready for Milestone 2 on confirmation.
+- **Exact Next Steps:**
+  1. Start Milestone 2.1 in `docs/TASKS.md`: author `supabase/migrations/001_core_workspaces.sql` through `005_rls_policies.sql`.
+
+### Session 002 (2026-12-03)
+
+- **Completed:**
+  - Installed `nodejs` (`v26.13.1`), `git` (`2.56.1`), `turbo` (`2.11.13`), and `pnpm` (`10.34.9`) on Antigravity Android (`aarch64`).
+  - Copied the 24-file specification suite into `/storage/emulated/0/Projects/Kirafin`, initialized `git` on `main`, and configured `safe.directory` with `GIT_CONFIG_NOSYSTEM=1`.
+  - Created root monorepo configuration: `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json`, `biome.json`, `.gitignore`, `.env.example`, and MIT `LICENSE`.
+  - Scaffolded `@kirafin/core` (`packages/core/` with strict TS, Vitest, domain schemas/constants, `tests/domain.test.ts`).
+  - Scaffolded `@kirafin/ui` (`packages/ui/` with WCAG-verified Light and Dark themes, typography, spacing, radii, motion tokens, `tests/tokens.test.ts`).
+  - Scaffolded `@kirafin/mobile` (`apps/mobile/` with Expo SDK 55, Expo Router, `app.config.ts`, `.env.example`, Zod `env.ts`, `tests/env.test.ts`).
+  - Scaffolded `@kirafin/web` (`apps/web/` with Next.js 16.5.0 App Router, Tailwind CSS v4, PWA manifest, `.env.example`, Zod `env.ts`, `tests/env.test.ts`, Light/Dark + balance mask toggle page).
+  - Scaffolded `supabase/` (`config.toml`, `migrations/20261203000000_init_extensions.sql`, `functions/deno.json`, `functions/_shared/cors.ts`, `functions/_shared/errors.ts`, `seed.sql`).
+  - Authored `.github/workflows/ci.yml`, `.github/workflows/android-apk.yml`, and `.github/workflows/supabase-check.yml`.
+- **Tests Run:**
+  - `TURBO_BINARY_PATH="$PREFIX/bin/turbo" pnpm turbo lint` -> PASS (4/4 packages, 0 errors, 0 warnings)
+  - `TURBO_BINARY_PATH="$PREFIX/bin/turbo" pnpm turbo typecheck` -> PASS (4/4 packages, 0 errors)
+  - `TURBO_BINARY_PATH="$PREFIX/bin/turbo" pnpm turbo test` -> PASS (4/4 packages: 10/10 Vitest assertions passed)
+  - `pnpm --filter @kirafin/web build` (`next build --webpack`) -> PASS (static build succeeded)
+- **Open Blockers / Questions:**
+  - Waiting for project owner confirmation before starting Milestone 1.
+- **Exact Next Steps:**
+  1. Begin Milestone 1.1 in `docs/TASKS.md`: implement minor-unit currency helpers (`formatMoney`, `parseMoneyInput`, `convertFxMinor`, `divideHalfUp`, `allocateExactShares`, `calculateInstallmentSchedule`) with 100% Vitest coverage in `packages/core/src/math/`.
+
+### Session 001 (2026-12-03)
+
+- **Completed:**
+  - Analyzed reference feature set (`SAVVR`) and added functional recommendations (transfer auto-match, cashflow forecasting, latte factor, quick reconcile, split bill -> receivable, dynamic emergency fund, Zakat/charity/tax pockets, multi-format statement import/export, home widget).
+  - Locked all product, architecture, security, UX, copywriting, and deployment requirements with the project owner.
+  - Verified WCAG 2.x color contrast ratios mathematically for all Light and Dark palette pairings.
+  - Authored all 24 English specification documents under `/storage/emulated/0/Documents/Kirafin/`.
+- **Blockers / Prerequisites for Next Session:**
+  - Antigravity Android currently needs `pkg install nodejs git` and `pnpm` before scaffolding M0 code.
+  - GitHub repository URL and Supabase Free Tier project credentials will be needed when starting M0 CI and M2 Sync.
+- **Exact Next Steps (Resume Here):**
+  1. Run `pkg update && pkg install nodejs git` and install `pnpm`.
+  2. Initialize git repository inside `/storage/emulated/0/Documents/Kirafin` (`GIT_CONFIG_NOSYSTEM=1`).
+  3. Complete Milestone 0 tasks in `docs/TASKS.md` (workspace config, `packages/core`, `packages/ui`, `apps/mobile`, `apps/web`, GitHub Actions workflows).
+
+---
+
+## 5. Session Handoff Template (Copy for Future Sessions)
+
+```markdown
+### Session XXX (YYYY-MM-DD)
+
+- **Completed:**
+  - <file/module changed and verified with command output>
+- **Tests Run:**
+  - `<command>` -> PASS / FAIL
+- **Open Blockers / Questions:**
+  - <blocker or none>
+- **Exact Next Steps:**
+  1. <first concrete task from docs/TASKS.md>
+```

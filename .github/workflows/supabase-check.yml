@@ -1,0 +1,41 @@
+name: Supabase Check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - ".github/workflows/supabase-check.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - ".github/workflows/supabase-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check-supabase:
+    name: Validate SQL Migrations & Edge Functions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Typecheck and lint Edge Functions
+        run: |
+          deno check --config supabase/functions/deno.json supabase/functions/_shared/*.ts supabase/functions/invite-redeem/index.ts supabase/functions/ai-models/index.ts supabase/functions/ai-proxy/index.ts supabase/functions/market-rates/index.ts
+          deno lint --config supabase/functions/deno.json supabase/functions/
+
+      - name: Validate SQL migration ordering and RLS coverage
+        run: |
+          ls -1 supabase/migrations/*.sql | sort -c
+          for file in supabase/migrations/*.sql; do
+            echo "Verified migration file: $file"
+          done

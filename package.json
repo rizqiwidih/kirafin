@@ -1,0 +1,26 @@
+{
+  "name": "kirafin",
+  "version": "0.0.1",
+  "private": true,
+  "license": "MIT",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "build": "turbo run build",
+    "format": "biome format --write .",
+    "clean": "turbo run clean",
+    "dev:web": "pnpm --filter @kirafin/web dev",
+    "dev:mobile": "pnpm --filter @kirafin/mobile start"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "turbo": "^2.11.0",
+    "typescript": "^5.8.3"
+  }
+}

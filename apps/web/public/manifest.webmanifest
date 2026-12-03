@@ -1,0 +1,10 @@
+{
+  "name": "Kirafin",
+  "short_name": "Kirafin",
+  "description": "Offline-first personal, couple, and family finance manager.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0F1215",
+  "theme_color": "#10B981",
+  "orientation": "portrait-primary"
+}
