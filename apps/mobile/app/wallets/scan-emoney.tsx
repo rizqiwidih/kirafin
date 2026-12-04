@@ -36,6 +36,7 @@ import {
 } from '../../src/hooks/useLedgerData';
 import { usePreferencesStore, usePrivacyStore, useSessionStore } from '../../src/stores';
 import { triggerHaptic } from '../../src/utils/haptics';
+import { canUseLedger } from '../../src/workspace/permissions';
 
 export default function ScanEmoneyScreen() {
   const { tokens } = useAppTheme();
@@ -65,8 +66,8 @@ export default function ScanEmoneyScreen() {
   const [errorCode, setErrorCode] = useState<EmoneyNfcErrorCode | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const canManage = activeRole === 'admin' || activeRole === 'co_admin';
-  const canRecord = activeRole !== 'viewer';
+  const canManage = canUseLedger(activeRole);
+  const canRecord = canUseLedger(activeRole);
   const paramWallet = wallets.find((w) => w.id === paramWalletId) ?? null;
 
   useEffect(() => {
@@ -631,7 +632,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   guideText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 14,
     fontWeight: '600',
     textAlign: 'center',
@@ -643,7 +644,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   loadingCaption: {
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 12,
   },
   alertBox: {
@@ -655,7 +656,7 @@ const styles = StyleSheet.create({
   },
   alertCopy: { flex: 1 },
   alertText: {
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 13,
     lineHeight: 19,
   },
@@ -663,12 +664,12 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   cardTitle: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 15,
     fontWeight: '700',
   },
   cardBody: {
-    fontFamily: 'PlusJakartaSans_400Regular',
+    fontFamily: 'SpaceGrotesk_400Regular',
     fontSize: 13,
     lineHeight: 19,
   },
@@ -676,7 +677,7 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
     paddingHorizontal: 14,
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 15,
   },
   buttonRow: {
@@ -693,7 +694,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
   },
   primaryBtnText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 15,
     fontWeight: '700',
   },
@@ -707,7 +708,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   secondaryBtnText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 14,
     fontWeight: '600',
   },
@@ -721,11 +722,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   issuerLabel: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 13,
   },
   resultBalance: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 28,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
@@ -738,7 +739,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   rowLabel: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 13,
     fontWeight: '600',
   },

@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   brandWordmark: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 20,
     letterSpacing: -0.4,
     flexShrink: 1,
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   skipText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 14,
     lineHeight: 20,
     includeFontPadding: false,
@@ -228,13 +228,13 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   slideTitle: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 28,
     lineHeight: 35,
     letterSpacing: -0.6,
   },
   slideDesc: {
-    fontFamily: 'PlusJakartaSans_400Regular',
+    fontFamily: 'SpaceGrotesk_400Regular',
     fontSize: 15,
     lineHeight: 23,
   },
@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   ctaText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 16,
     lineHeight: 22,
   },
@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   existingCloudText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 13,
     textAlign: 'center',
   },

@@ -1,141 +1,115 @@
--- Supabase RLS Isolation Role Matrix Verification (TEST-PLAN.md Section 3.1)
--- Executes inside a rolled-back transaction against Postgres with auth.users fixtures.
+-- Owner/member RLS isolation matrix (TEST-PLAN.md section 3.1).
+-- Executes inside a rolled-back transaction against Postgres with auth fixtures.
 
 BEGIN;
 
 DO $$
 DECLARE
-  v_admin_id UUID := '0195a000-0000-7000-8000-000000000101';
-  v_coadmin_id UUID := '0195a000-0000-7000-8000-000000000102';
-  v_child_id UUID := '0195a000-0000-7000-8000-000000000103';
-  v_viewer_id UUID := '0195a000-0000-7000-8000-000000000104';
+  v_owner_id UUID := '0195a000-0000-7000-8000-000000000101';
+  v_member_id UUID := '0195a000-0000-7000-8000-000000000102';
   v_outsider_id UUID := '0195a000-0000-7000-8000-000000000105';
+  v_new_member_id UUID := '0195a000-0000-7000-8000-000000000106';
   v_ws_id UUID := '0195a000-0000-7000-8000-000000000201';
   v_wallet_a UUID := '0195a000-0000-7000-8000-000000000301';
   v_wallet_b UUID := '0195a000-0000-7000-8000-000000000302';
   v_count INTEGER;
   v_failed BOOLEAN;
 BEGIN
-  -- Seed auth users and Family workspace as superuser.
+  -- Seed auth users. The workspace insert trigger creates the owner membership.
   INSERT INTO auth.users (id, email) VALUES
-    (v_admin_id, 'admin@kirafin.test'),
-    (v_coadmin_id, 'coadmin@kirafin.test'),
-    (v_child_id, 'child@kirafin.test'),
-    (v_viewer_id, 'viewer@kirafin.test'),
-    (v_outsider_id, 'outsider@kirafin.test')
+    (v_owner_id, 'owner@kirafin.test'),
+    (v_member_id, 'member@kirafin.test'),
+    (v_outsider_id, 'outsider@kirafin.test'),
+    (v_new_member_id, 'newmember@kirafin.test')
   ON CONFLICT (id) DO NOTHING;
 
   INSERT INTO public.workspaces (id, name, type, created_by)
-  VALUES (v_ws_id, 'Family Test', 'family', v_admin_id);
+  VALUES (v_ws_id, 'Shared Household', 'family', v_owner_id);
 
-  INSERT INTO public.workspace_members (id, workspace_id, user_id, role) VALUES
-    ('0195a000-0000-7000-8000-000000000401', v_ws_id, v_admin_id, 'admin'),
-    ('0195a000-0000-7000-8000-000000000402', v_ws_id, v_coadmin_id, 'co_admin'),
-    ('0195a000-0000-7000-8000-000000000403', v_ws_id, v_child_id, 'child'),
-    ('0195a000-0000-7000-8000-000000000404', v_ws_id, v_viewer_id, 'viewer');
+  INSERT INTO public.workspace_members (id, workspace_id, user_id, role)
+  VALUES ('0195a000-0000-7000-8000-000000000402', v_ws_id, v_member_id, 'member');
 
   INSERT INTO public.wallets (id, workspace_id, name, type, opening_balance_minor, cached_balance_minor) VALUES
-    (v_wallet_a, v_ws_id, 'Child Allowance', 'e_wallet', 200000, 200000),
-    (v_wallet_b, v_ws_id, 'Household Bank', 'bank', 10000000, 10000000);
+    (v_wallet_a, v_ws_id, 'Household Bank', 'bank', 10000000, 10000000),
+    (v_wallet_b, v_ws_id, 'Daily Cash', 'cash', 500000, 500000);
 
-  INSERT INTO public.child_wallet_assignments (workspace_id, user_id, wallet_id, assigned_by)
-  VALUES (v_ws_id, v_child_id, v_wallet_a, v_admin_id);
-
-  INSERT INTO public.transactions (id, workspace_id, wallet_id, type, amount_minor, base_amount_minor, occurred_at, created_by) VALUES
-    ('0195a000-0000-7000-8000-000000000501', v_ws_id, v_wallet_a, 'expense', 15000, 15000, now(), v_child_id),
-    ('0195a000-0000-7000-8000-000000000502', v_ws_id, v_wallet_b, 'expense', 250000, 250000, now(), v_admin_id);
-
-  -- 1 & 2. Test child role isolation under authenticated role.
-  PERFORM set_config('role', 'authenticated', true);
-  PERFORM set_config('request.jwt.claim.sub', v_child_id::text, true);
-
-  SELECT count(*) INTO v_count FROM public.wallets WHERE workspace_id = v_ws_id;
-  IF v_count <> 1 THEN
-    RAISE EXCEPTION 'Expected child to see exactly 1 assigned wallet, saw %', v_count;
-  END IF;
-
-  SELECT count(*) INTO v_count FROM public.transactions WHERE workspace_id = v_ws_id;
-  IF v_count <> 1 THEN
-    RAISE EXCEPTION 'Expected child to see exactly 1 transaction on Wallet A, saw %', v_count;
-  END IF;
-
-  -- Child insert into Wallet A succeeds.
   INSERT INTO public.transactions (id, workspace_id, wallet_id, type, amount_minor, base_amount_minor, occurred_at, created_by)
-  VALUES ('0195a000-0000-7000-8000-000000000503', v_ws_id, v_wallet_a, 'expense', 5000, 5000, now(), v_child_id);
+  VALUES ('0195a000-0000-7000-8000-000000000501', v_ws_id, v_wallet_a, 'expense', 15000, 15000, now(), v_owner_id);
 
-  -- Child insert into Wallet B must fail RLS.
-  v_failed := FALSE;
-  BEGIN
-    INSERT INTO public.transactions (id, workspace_id, wallet_id, type, amount_minor, base_amount_minor, occurred_at, created_by)
-    VALUES ('0195a000-0000-7000-8000-000000000504', v_ws_id, v_wallet_b, 'expense', 5000, 5000, now(), v_child_id);
-  EXCEPTION WHEN insufficient_privilege THEN
-    v_failed := TRUE;
-  END;
-  IF NOT v_failed THEN
-    RAISE EXCEPTION 'Expected child insert into unassigned Wallet B to fail RLS';
-  END IF;
+  INSERT INTO public.workspace_ai_configs (
+    workspace_id, base_url, encrypted_api_key, encryption_iv, encryption_tag,
+    api_key_last4, model_id, updated_by
+  ) VALUES (
+    v_ws_id, 'https://api.example.test', 'ciphertext', 'iv', 'tag',
+    '1234', 'test-model', v_owner_id
+  );
 
-  -- Child cannot create wallet groups or customize wallets (ADR-05 / ADR-12).
-  v_failed := FALSE;
-  BEGIN
-    INSERT INTO public.wallet_groups (id, workspace_id, name)
-    VALUES ('0195a000-0000-7000-8000-000000000701', v_ws_id, 'Child Illegal Group');
-  EXCEPTION WHEN insufficient_privilege THEN
-    v_failed := TRUE;
-  END;
-  IF NOT v_failed THEN
-    RAISE EXCEPTION 'Expected child insert into wallet_groups to fail RLS';
-  END IF;
+  -- 1. A member reads and writes ledger data.
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config('request.jwt.claim.sub', v_member_id::text, true);
 
-  v_failed := FALSE;
-  BEGIN
-    UPDATE public.wallets SET color_token = 'rose' WHERE id = v_wallet_a;
-  EXCEPTION WHEN insufficient_privilege THEN
-    v_failed := TRUE;
-  END;
-  IF NOT v_failed THEN
-    -- Also verify row was untouched even if Postgres returned 0 affected rows.
-    PERFORM 1 FROM public.wallets WHERE id = v_wallet_a AND color_token = 'rose';
-    IF FOUND THEN
-      RAISE EXCEPTION 'Expected child wallet customization update to fail RLS';
-    END IF;
-  END IF;
-
-  -- 3. Viewer can read but cannot write.
-  PERFORM set_config('request.jwt.claim.sub', v_viewer_id::text, true);
   SELECT count(*) INTO v_count FROM public.wallets WHERE workspace_id = v_ws_id;
   IF v_count <> 2 THEN
-    RAISE EXCEPTION 'Expected viewer to see 2 wallets, saw %', v_count;
+    RAISE EXCEPTION 'Expected member to see 2 wallets, saw %', v_count;
   END IF;
 
+  INSERT INTO public.transactions (id, workspace_id, wallet_id, type, amount_minor, base_amount_minor, occurred_at, created_by)
+  VALUES ('0195a000-0000-7000-8000-000000000502', v_ws_id, v_wallet_b, 'expense', 5000, 5000, now(), v_member_id);
+
+  -- 2. A member cannot manage membership, invites, or workspace settings.
   v_failed := FALSE;
   BEGIN
-    INSERT INTO public.transactions (id, workspace_id, wallet_id, type, amount_minor, base_amount_minor, occurred_at, created_by)
-    VALUES ('0195a000-0000-7000-8000-000000000505', v_ws_id, v_wallet_a, 'expense', 5000, 5000, now(), v_viewer_id);
+    INSERT INTO public.workspace_members (id, workspace_id, user_id, role)
+    VALUES ('0195a000-0000-7000-8000-000000000403', v_ws_id, v_new_member_id, 'member');
   EXCEPTION WHEN insufficient_privilege THEN
     v_failed := TRUE;
   END;
   IF NOT v_failed THEN
-    RAISE EXCEPTION 'Expected viewer insert to fail RLS';
+    RAISE EXCEPTION 'Expected member insert into workspace_members to fail RLS';
   END IF;
 
-  -- 4 & 5. co_admin cannot write workspace_invites; admin cannot select encrypted_api_key.
-  PERFORM set_config('request.jwt.claim.sub', v_coadmin_id::text, true);
   v_failed := FALSE;
   BEGIN
     INSERT INTO public.workspace_invites (id, workspace_id, invite_code, role, created_by, expires_at)
-    VALUES ('0195a000-0000-7000-8000-000000000601', v_ws_id, 'KRF-TEST01', 'viewer', v_coadmin_id, now() + interval '1 day');
+    VALUES ('0195a000-0000-7000-8000-000000000601', v_ws_id, 'KRF-MEMBER', 'member', v_member_id, now() + interval '1 day');
   EXCEPTION WHEN insufficient_privilege THEN
     v_failed := TRUE;
   END;
   IF NOT v_failed THEN
-    RAISE EXCEPTION 'Expected co_admin invite creation to fail RLS';
+    RAISE EXCEPTION 'Expected member invite creation to fail RLS';
   END IF;
 
-  PERFORM set_config('request.jwt.claim.sub', v_admin_id::text, true);
-  INSERT INTO public.wallet_groups (id, workspace_id, name, sort_order)
-  VALUES ('0195a000-0000-7000-8000-000000000702', v_ws_id, 'Household Cards', 1);
+  UPDATE public.workspaces SET name = 'Renamed by member' WHERE id = v_ws_id;
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'Expected member workspace settings update to touch 0 rows, touched %', v_count;
+  END IF;
+  IF (SELECT name FROM public.workspaces WHERE id = v_ws_id) <> 'Shared Household' THEN
+    RAISE EXCEPTION 'Member changed the workspace name despite RLS';
+  END IF;
 
+  -- 3. The owner manages membership and invites.
+  PERFORM set_config('request.jwt.claim.sub', v_owner_id::text, true);
+
+  INSERT INTO public.workspace_members (id, workspace_id, user_id, role)
+  VALUES ('0195a000-0000-7000-8000-000000000404', v_ws_id, v_new_member_id, 'member');
+
+  INSERT INTO public.workspace_invites (id, workspace_id, invite_code, role, created_by, expires_at)
+  VALUES ('0195a000-0000-7000-8000-000000000602', v_ws_id, 'KRF-OWNER1', 'member', v_owner_id, now() + interval '1 day');
+
+  -- 4. The last owner cannot demote themselves.
+  v_failed := FALSE;
+  BEGIN
+    UPDATE public.workspace_members SET role = 'member'
+    WHERE workspace_id = v_ws_id AND user_id = v_owner_id;
+  EXCEPTION WHEN raise_exception OR insufficient_privilege THEN
+    v_failed := TRUE;
+  END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'Expected last-owner demotion to fail';
+  END IF;
+
+  -- 5. No client role can read the encrypted API key column.
   v_failed := FALSE;
   BEGIN
     EXECUTE 'SELECT encrypted_api_key FROM public.workspace_ai_configs LIMIT 1';
@@ -146,11 +120,17 @@ BEGIN
     RAISE EXCEPTION 'Expected direct SELECT of encrypted_api_key to fail column privilege check';
   END IF;
 
-  -- 6. Outsider sees 0 rows.
+  -- 6. An outsider sees no wallet or transaction rows.
   PERFORM set_config('request.jwt.claim.sub', v_outsider_id::text, true);
-  SELECT count(*) INTO v_count FROM public.workspaces;
+
+  SELECT count(*) INTO v_count FROM public.wallets;
   IF v_count <> 0 THEN
-    RAISE EXCEPTION 'Expected outsider to see 0 workspaces, saw %', v_count;
+    RAISE EXCEPTION 'Expected outsider to see 0 wallets, saw %', v_count;
+  END IF;
+
+  SELECT count(*) INTO v_count FROM public.transactions;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'Expected outsider to see 0 transactions, saw %', v_count;
   END IF;
 END $$;
 

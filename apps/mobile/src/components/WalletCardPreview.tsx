@@ -234,23 +234,23 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   logoFallbackText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 10,
   },
   cardName: {
     flexShrink: 1,
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 15,
   },
   typeBadge: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 12,
   },
   balanceSection: {
     justifyContent: 'center',
   },
   balanceAmount: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 24,
     fontVariant: ['tabular-nums'],
   },
@@ -266,11 +266,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   quickLogText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 13,
   },
   currencyTag: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 12,
   },
 });

@@ -267,13 +267,8 @@ export async function signInWithGoogleOAuth() {
   return completed;
 }
 
-// Clears Supabase session, SQLite workspace data, PIN hash, widget cache, and memory stores (SECURITY.md).
-export async function signOutAndWipeLocalData(queryClient?: QueryClient): Promise<void> {
-  const client = getMobileSupabase();
-  if (client) {
-    await client.auth.signOut().catch(() => {});
-  }
-
+// Clears SQLite workspace data, PIN hash, widget cache, and memory stores (SECURITY.md).
+export async function wipeLocalData(queryClient?: QueryClient): Promise<void> {
   mobileRepository.clearAllLocalWorkspaceData();
   await clearStoredPin();
   await SecureStore.deleteItemAsync(WIDGET_SNAPSHOT_KEY).catch(() => {});
@@ -284,4 +279,13 @@ export async function signOutAndWipeLocalData(queryClient?: QueryClient): Promis
   useSessionStore.getState().clearSession();
   useSyncStore.getState().clearSyncState();
   queryClient?.clear();
+}
+
+// Clears Supabase session, then every local artefact (SECURITY.md).
+export async function signOutAndWipeLocalData(queryClient?: QueryClient): Promise<void> {
+  const client = getMobileSupabase();
+  if (client) {
+    await client.auth.signOut().catch(() => {});
+  }
+  await wipeLocalData(queryClient);
 }

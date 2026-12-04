@@ -5,11 +5,13 @@ on:
     branches: [main]
     paths:
       - "supabase/**"
+      - "scripts/**"
       - ".github/workflows/supabase-check.yml"
   pull_request:
     branches: [main]
     paths:
       - "supabase/**"
+      - "scripts/**"
       - ".github/workflows/supabase-check.yml"
 
 permissions:
@@ -30,12 +32,49 @@ jobs:
 
       - name: Typecheck and lint Edge Functions
         run: |
-          deno check --config supabase/functions/deno.json supabase/functions/_shared/*.ts supabase/functions/invite-redeem/index.ts supabase/functions/ai-models/index.ts supabase/functions/ai-proxy/index.ts supabase/functions/market-rates/index.ts
+          deno check --config supabase/functions/deno.json supabase/functions/_shared/*.ts supabase/functions/invite-redeem/index.ts supabase/functions/ai-models/index.ts supabase/functions/ai-proxy/index.ts supabase/functions/market-rates/index.ts supabase/functions/delete-account/index.ts
           deno lint --config supabase/functions/deno.json supabase/functions/
 
-      - name: Validate SQL migration ordering and RLS coverage
+      - name: Validate SQL migration ordering
         run: |
           ls -1 supabase/migrations/*.sql | sort -c
           for file in supabase/migrations/*.sql; do
             echo "Verified migration file: $file"
           done
+
+  postgres-harness:
+    name: Migrations and RLS Harness
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Apply migrations and run SQL assertions
+        run: bash scripts/db-test.sh
+
+      - name: Run staged legacy-role migration assertions
+        run: |
+          psql -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE staged_role_migration'
+          PGDATABASE=staged_role_migration \
+            DB_PRE_007_FIXTURE=supabase/tests/fixtures/roles_before.sql \
+            bash scripts/db-test.sh

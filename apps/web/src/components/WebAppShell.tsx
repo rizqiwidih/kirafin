@@ -38,26 +38,41 @@ const NAV_GROUPS: readonly NavGroup[] = [
       { href: '/ai', label: 'Ask Kira AI', shortLabel: 'KR' },
       { href: '/import-export', label: 'Import & Export', shortLabel: 'IO' },
       { href: '/workspaces', label: 'Workspaces', shortLabel: 'WS' },
+      { href: '/wallets/statement', label: 'Card Statement', shortLabel: 'CS' },
+      { href: '/reports/streak', label: 'Streak', shortLabel: 'ST' },
+      { href: '/profile', label: 'Profile', shortLabel: 'PR' },
+      { href: '/settings/categories', label: 'Categories', shortLabel: 'CT' },
       { href: '/settings/ai', label: 'AI Settings', shortLabel: 'AI' },
       { href: '/settings/language-tone', label: 'Language & Tone', shortLabel: 'LN' },
     ],
   },
 ];
 
-const STANDALONE_PREFIXES = ['/login', '/register', '/auth/', '/join/'] as const;
+const STANDALONE_PREFIXES = [
+  '/login',
+  '/register',
+  '/auth/',
+  '/join/',
+  '/kalkulator-kpr',
+  '/kalkulator-budget-50-30-20',
+  '/install',
+  '/delete-account',
+  '/privacy',
+  '/terms',
+] as const;
 
 export function WebAppShell({ children }: { readonly children: ReactNode }) {
   const pathname = usePathname();
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [theme, setTheme] = useState<'dark' | 'light'>('light');
 
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const drawerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const saved = window.localStorage.getItem('kirafin-web-theme');
-    const resolved = saved === 'light' ? 'light' : 'dark';
+    const resolved = saved === 'dark' ? 'dark' : 'light';
     setTheme(resolved);
     document.documentElement.setAttribute('data-theme', resolved);
   }, []);

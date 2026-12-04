@@ -46,7 +46,7 @@ export function useBootstrapLocalWorkspace() {
       id: ws.id,
       name: ws.name,
       type: ws.type as 'personal' | 'couple' | 'family',
-      role: 'admin' as const,
+      role: 'owner' as const,
       baseCurrency: ws.baseCurrency,
       paydayDay: ws.paydayDay,
     }));

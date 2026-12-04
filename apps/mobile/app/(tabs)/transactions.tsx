@@ -20,6 +20,7 @@ import {
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DuplicateSuggestions } from '../../src/components/DuplicateSuggestions';
 import { EmptyStateCard, ErrorStateCard, LoadingStateCard } from '../../src/components/StateViews';
 import { WhiteBottomSheet } from '../../src/components/WhiteBottomSheet';
 import { mobileRepository } from '../../src/db/repository';
@@ -32,6 +33,7 @@ import {
 } from '../../src/hooks/useLedgerData';
 import { usePreferencesStore, usePrivacyStore, useSessionStore } from '../../src/stores';
 import { triggerHaptic } from '../../src/utils/haptics';
+import { canUseLedger } from '../../src/workspace/permissions';
 
 type FilterKind = 'all' | 'expense' | 'income' | 'transfer' | 'adjustment';
 
@@ -130,7 +132,7 @@ export default function TransactionsScreen() {
       >
         <Text
           style={{
-            fontFamily: 'PlusJakartaSans_700Bold',
+            fontFamily: 'SpaceGrotesk_700Bold',
             fontSize: 22,
             letterSpacing: -0.4,
             color: tokens.textPrimary,
@@ -206,6 +208,13 @@ export default function TransactionsScreen() {
           { padding: spacing.md, paddingBottom: Math.max(108, insets.bottom + 94) },
         ]}
       >
+        {activeWorkspaceId ? (
+          <DuplicateSuggestions
+            workspaceId={activeWorkspaceId}
+            transactions={transactions}
+            onDismissed={() => void invalidate(activeWorkspaceId)}
+          />
+        ) : null}
         {transactionsQuery.isLoading ? (
           <LoadingStateCard label={copy.common.loadingData} />
         ) : transactionsQuery.error ? (
@@ -232,16 +241,8 @@ export default function TransactionsScreen() {
                   ? 'Catat pengeluaran atau pemasukan pertama Anda dengan tombol + di bawah.'
                   : 'Record your first expense or income using the + button below.'
               }
-              actionLabel={
-                activeRole !== 'viewer'
-                  ? locale === 'id'
-                    ? 'Catat Transaksi'
-                    : 'Log Transaction'
-                  : undefined
-              }
-              onAction={
-                activeRole !== 'viewer' ? () => router.push('/quick-add/keypad') : undefined
-              }
+              actionLabel={locale === 'id' ? 'Catat Transaksi' : 'Log Transaction'}
+              onAction={() => router.push('/quick-add/keypad')}
             />
           ) : (
             <EmptyStateCard
@@ -384,7 +385,7 @@ export default function TransactionsScreen() {
               </Text>
             </View>
 
-            {activeRole !== 'viewer' ? (
+            {canUseLedger(activeRole) ? (
               <View style={styles.modalRow}>
                 <Pressable
                   accessibilityRole="button"
@@ -439,7 +440,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontFamily: 'PlusJakartaSans_400Regular',
+    fontFamily: 'SpaceGrotesk_400Regular',
     fontSize: 14,
   },
   chipsRow: { gap: TOUCH_TARGET_GAP_MIN_PX },
@@ -449,11 +450,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     justifyContent: 'center',
   },
-  chipText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, fontWeight: '600' },
+  chipText: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 13, fontWeight: '600' },
   listContent: { gap: spacing.md, paddingBottom: 96 },
   dayGroup: { gap: 6 },
   dayHeader: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 12,
     fontWeight: '600',
     paddingHorizontal: 2,
@@ -474,18 +475,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   rowText: { flex: 1, gap: 2 },
-  rowTitle: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, fontWeight: '600' },
-  rowMeta: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12 },
+  rowTitle: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 14, fontWeight: '600' },
+  rowMeta: { fontFamily: 'SpaceGrotesk_400Regular', fontSize: 12 },
   rowAmount: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 14,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   sheetDetailCard: { gap: 4 },
-  sheetLabel: { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12 },
+  sheetLabel: { fontFamily: 'SpaceGrotesk_500Medium', fontSize: 12 },
   sheetAmount: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 24,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
@@ -499,5 +500,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  btnText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, fontWeight: '700' },
+  btnText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 14, fontWeight: '700' },
 });

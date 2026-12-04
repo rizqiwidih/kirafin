@@ -27,7 +27,7 @@ export default function WorkspaceAiSettingsScreen() {
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const activeRole = useSessionStore((s) => s.activeRole);
   const userId = useSessionStore((s) => s.user.id);
-  const isAdmin = activeRole === 'admin';
+  const isAdmin = activeRole === 'owner';
   const isSignedIn = userId !== 'offline-local-user';
 
   const [loading, setLoading] = useState(true);
@@ -550,22 +550,22 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 16,
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
   },
   label: {
     fontSize: 12,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     marginTop: 4,
   },
   bodyText: {
     fontSize: 14,
     lineHeight: 20,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
   },
   helper: {
     fontSize: 12,
     lineHeight: 17,
-    fontFamily: 'PlusJakartaSans_400Regular',
+    fontFamily: 'SpaceGrotesk_400Regular',
   },
   presetRow: {
     flexDirection: 'row',
@@ -581,7 +581,7 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontSize: 12,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
   },
   input: {
     minHeight: TOUCH_TARGET_MIN_PX,
@@ -589,7 +589,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     paddingHorizontal: 12,
     fontSize: 14,
-    fontFamily: 'PlusJakartaSans_400Regular',
+    fontFamily: 'SpaceGrotesk_400Regular',
   },
   modelBox: {
     gap: spacing.xs,
@@ -614,7 +614,7 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: {
     fontSize: 14,
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
   },
   secondaryBtn: {
     minHeight: TOUCH_TARGET_MIN_PX,

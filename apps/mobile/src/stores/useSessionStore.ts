@@ -38,7 +38,7 @@ const DEFAULT_OFFLINE_USER: SessionUser = {
 export const useSessionStore = create<SessionState>((set) => ({
   user: DEFAULT_OFFLINE_USER,
   activeWorkspaceId: null,
-  activeRole: 'admin',
+  activeRole: 'owner',
   workspaces: [],
   setSessionUser: (user) => set({ user }),
   setWorkspaces: (workspaces, preferredId) =>
@@ -48,7 +48,7 @@ export const useSessionStore = create<SessionState>((set) => ({
       return {
         workspaces,
         activeWorkspaceId: found?.id ?? null,
-        activeRole: found?.role ?? 'admin',
+        activeRole: found?.role ?? 'owner',
       };
     }),
   switchWorkspace: (workspaceId) =>
@@ -64,7 +64,7 @@ export const useSessionStore = create<SessionState>((set) => ({
     set({
       user: DEFAULT_OFFLINE_USER,
       activeWorkspaceId: null,
-      activeRole: 'admin',
+      activeRole: 'owner',
       workspaces: [],
     }),
 }));

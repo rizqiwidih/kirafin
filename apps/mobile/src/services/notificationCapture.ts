@@ -49,7 +49,7 @@ function resolveOrAutoCreateWalletId(params: {
 }): string | null {
   const wallets = mobileRepository.listWallets({
     workspaceId: params.workspaceId,
-    role: 'admin',
+    role: 'owner',
     userId: params.userId,
   });
 
@@ -213,7 +213,7 @@ export async function processNotificationEvents(params: {
   if (autoSavedCount > 0) {
     const recent = mobileRepository.listTransactions({
       workspaceId: params.workspaceId,
-      role: 'admin',
+      role: 'owner',
       userId: params.userId,
       limit: 60,
     });

@@ -42,7 +42,7 @@ flowchart LR
 - Supabase PostgreSQL migrations and complete Row Level Security (RLS) policies, including `child_wallet_assignments` isolation.
 - Supabase Auth with Email/Password and Google Sign-In on mobile and web.
 - Deterministic Outbox Push + Delta Pull Sync Engine and active-workspace Supabase Realtime subscriptions.
-- Multi-workspace switcher (`Personal`, `Couple`, `Family`), role management (`admin`, `co_admin`, `child`, `viewer`), and `invite-redeem` Edge Function supporting Invite Code, Deep Link, and QR Code.
+- Multi-workspace switcher (`Personal`, `Couple`, `Family`), owner/member role management, and `invite-redeem` Edge Function supporting Invite Code, Deep Link, and QR Code.
 
 ## Milestone 3: Android Native Capture, Local Fallbacks & Widget (`v0.4.0`)
 

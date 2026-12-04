@@ -11,10 +11,10 @@ This file serves as the **persistent session memory** for both human contributor
 | **Project Name**          | Kirafin (AI Assistant: Kira)                                                                        |
 | **License**               | MIT (Open Source)                                                                                   |
 | **Repository Root**       | `/storage/emulated/0/Projects/Kirafin`                                                              |
-| **Current Phase**         | `v1.0.3`: Live NFC Chip History, System Locale, Reliable PIN & Notif Capture, Collapsible Sheet, Free FX/Gold Ticker, APK Auto-Cleanup & Supabase RLS Fix |
-| **Current Version**       | `1.0.3`                                                                                             |
-| **Active Milestone**      | Milestone 6 (`v1.0.3` Release)                                                                      |
-| **Next Immediate Action** | Apply `20261204000007_fix_workspace_bootstrap_rls.sql` on Supabase if needed and install APK `v1.0.3` |
+| **Current Phase**         | SAVVR parity rewrite, unreleased: owner/member roles, SAVVR design system, migrations `010`-`016`, public calculators |
+| **Current Version**       | `1.0.3` (rewrite not released)                                                                      |
+| **Active Milestone**      | SAVVR parity (unreleased branch work)                                                               |
+| **Next Immediate Action** | `pnpm install`, then typecheck/lint/test/web build, then push branch and open PR so CI runs `postgres-harness` |
 | **Last Updated**          | 2026-12-04                                                                                          |
 
 ---
@@ -29,13 +29,14 @@ Do not revisit these settled decisions unless the project owner explicitly reque
 | ADR-02 | Monorepo (`pnpm` + Turborepo): `apps/mobile` (Expo RN) + `apps/web` (Next.js PWA) + `packages/core` + `packages/ui` + `supabase/`                                                                                  | Shares deterministic math, parsers, i18n, and design tokens across Android, iOS, and desktop web.   |
 | ADR-03 | Offline-first with local SQLite (mobile) / Dexie (web) + Supabase PostgreSQL/Auth/Realtime sync                                                                                                                    | Instant sub-5-second logging without network dependency; free-tier managed backend.                 |
 | ADR-04 | Multi-workspace (`Personal`, `Couple`, `Family`), no private wallets inside shared workspaces, no audit log                                                                                                        | Clean mental model: personal money lives in Personal workspace; shared workspaces stay transparent. |
-| ADR-05 | Role matrix (`admin`, `co_admin`, `child`, `viewer`); `child` strictly restricted to Admin-assigned wallets via `child_wallet_assignments` + RLS                                                                   | Safe family allowance management without exposing household balances to children.                   |
+| ADR-05 (superseded 2026-12-04 by ADR-13) | Legacy four-role matrix and per-child wallet assignment | Replaced by the flat owner/member model. |
 | ADR-06 | OpenAI-compatible Custom AI Provider configured by Workspace Admin, encrypted in Supabase (`AES-256-GCM`) and proxied via `ai-proxy` Edge Function; 1 primary model with `/models` fetch + manual input            | Zero vendor lock-in; protects Admin's API key from exposure on family devices.                      |
 | ADR-07 | Mandatory local fallbacks: ML Kit OCR + OS Speech-to-Text + deterministic parsers; Vision-to-OCR-text automatic fallback when primary model is text-only                                                           | App stays 100% functional offline and works with cheap/local text-only LLMs.                        |
 | ADR-08 | Android Notification Listener supports major Indonesian banks/e-wallets + custom regex rules; Settings master toggle + Auto-Save vs Draft Queue mode                                                               | Balances zero-friction automation with explicit user control.                                       |
 | ADR-09 | Bilingual (`id`/`en` auto-detect + override) with 5 interactive tone personas (`silly`, `professional`, `formal_brief`, `casual_friendly`, `toxic` without hate speech/SARA); balance masked (`••••••`) by default | Distinct personal feel across all copy and Kira AI without sacrificing usability or safety.         |
 | ADR-10 | Auth via Email/Password + Google Sign-In; mandatory 6-digit PIN + Biometric lock on mobile; no hidden vault wallet; no automated Drive backup or account deletion flow in v1                                       | Matches exact user security scope without scope bloat.                                              |
 | ADR-11 | Author code, lint, typecheck, unit tests, and web preview on Antigravity Android (`aarch64`); compile Android `.apk` automatically via GitHub Actions CI/CD                                                        | Adapts cleanly to mobile ARM64 RAM/SDK limits while keeping APK delivery automated and free.        |
+| ADR-13 | Workspace roles are exactly `owner` and `member`. One active owner per workspace, enforced by a partial unique index and a trigger. Members read and write every wallet in the workspace; the owner alone manages invites, membership, workspace settings, AI config, category merge, and workspace deletion. Migration 007 maps the earliest admin to owner and everyone else to member. Account deletion transfers ownership to the earliest remaining member and keeps shared ledger history with nullable authorship. | Removes child/viewer complexity while preserving family sharing. Supersedes ADR-05. |
 | ADR-12 | Milestone 5.5 pre-M6 expansion: local-only wallet card media (`1260x794` / `256x256`, never uploaded to cloud), synced card color/text/toggle metadata, `paylater` & `e_money` wallet types (`include_in_total_balance` defaults `false` for credit/paylater), `wallet_groups`, Android NFC e-money reader (`kirafin-nfc-emoney` with Scan Preview Sheet + balance-delta fallback), OS scheduled due-date reminders with masked lockscreen amounts by default + Kira tone copy, extended Net Worth assets (`etf`/`silver`/`bond`), and toggleable Home FX ticker | Captures tactile Indonesian banking/transit workflows while protecting physical card photos, lockscreen privacy, and ADR-05 `child` boundaries. |
 
 ---
@@ -57,6 +58,28 @@ Do not revisit these settled decisions unless the project owner explicitly reque
 ---
 
 ## 4. Session Log (Append Newest Entry at Top)
+
+### Session 016 (2026-12-04) - SAVVR Parity Rewrite
+
+- **Completed:**
+  - Reduced workspace roles to `owner`/`member` across schema, RLS, clients, invites, docs, and local DBs (migrations `008`-`009`, SQLite v6, Dexie v6). Added single-owner index and last-owner trigger, RLS harness `scripts/db-test.sh`, and CI `postgres-harness` job.
+  - Added atomic account deletion: `delete_account(p_user_id)` RPC, `delete-account` Edge Function, mobile deletion flow, nullable authorship, and `supabase/tests/delete_account.sql`.
+  - Adopted the SAVVR design system: tokens, Space Grotesk, radii, light default, contrast gate, screenshot script, and aligned `DESIGN.md`.
+  - Added seven migrations (`010`-`016`): couple loans, credit card statements, duplicate dismissals, owner category merge RPC, e-money terminals, avatar fields, and the atomic account-deletion RPC. Added nine core engines with Vitest coverage (loans, statements, duplicates, merge guard, terminals, avatar, streak, KPR, 50/30/20) plus mobile/web persistence and screens.
+  - Added public web calculators, install/privacy/terms/delete-account pages, web workspace/role updates, and new-table pull support in both sync engines.
+- **Verification (static only):**
+  - `deno lint` parse across apps/packages/functions -> no parse errors.
+  - `bash -n scripts/db-test.sh` -> OK; migration filenames sorted; no legacy role strings in runtime code; no em dash in new copy.
+  - **Not run:** `pnpm install`, `turbo typecheck/lint/test`, web build, SQL harness, any device/QA pass.
+- **Open Blockers / Questions:**
+  - `pnpm-lock.yaml` lacks `space-grotesk` and `playwright`; `pnpm install` required before push.
+  - `typedRoutes` temporarily disabled in `apps/mobile/app.config.ts`; re-enable after Expo regenerates route types.
+  - Screen render tests from the plan are absent (mobile runner has no React Native renderer installed).
+  - E-money terminal mapping has engine, table, repository, and sync; `scan-emoney.tsx` exposes no terminal id yet, so the UI is not wired.
+- **Exact Next Steps:**
+  1. Run `pnpm install`, then `pnpm turbo typecheck lint test` and `pnpm --filter @kirafin/web build` in an ext4 workdir or CI.
+  2. Push branch `feat/savvr-parity` and open a PR so `supabase-check.yml` runs both SQL jobs.
+  3. Fix CI failures at the root cause, then merge only after the owner reviews.
 
 ### Session 015 (2026-12-04, `v1.0.3` Live Cloud Outbox, NFC History, System Locale, PIN & Notif Persistence, APK Cleanup, Ticker & UI Polish)
 

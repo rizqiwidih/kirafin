@@ -72,7 +72,7 @@ Kirafin/
 │   │   │   │                             # prompt builders, Zod structured output validators
 │   │   │   ├── i18n/                     # Bilingual (id/en) dictionaries x 5 tone personas
 │   │   │   ├── schemas/                  # Zod schemas for all domain entities & sync mutations
-│   │   │   ├── permissions/              # Role matrix helpers (admin/co_admin/child/viewer)
+│   │   │   ├── permissions/              # Role matrix helpers (owner/member)
 │   │   │   └── index.ts
 │   │   ├── tests/                        # Vitest test suites (strict 100% financial math coverage)
 │   │   └── package.json

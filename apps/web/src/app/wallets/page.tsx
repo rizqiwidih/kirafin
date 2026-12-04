@@ -120,7 +120,7 @@ export default function WebWalletsPage() {
       setWorkspaceId(ws?.id ?? null);
       if (ws) {
         const [wRows, gRows, mMap] = await Promise.all([
-          repo.listWallets({ workspaceId: ws.id, role: 'admin', userId: LOCAL_USER_ID }),
+          repo.listWallets({ workspaceId: ws.id, role: 'owner', userId: LOCAL_USER_ID }),
           repo.listWalletGroups(ws.id),
           repo.listWalletLocalMediaMap(),
         ]);

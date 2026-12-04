@@ -62,13 +62,13 @@ Kirafin enforces a **strict testing standard** across all financial logic, notif
 
 ### 3.1 Supabase RLS Role Matrix Tests (`supabase/tests/rls.sql`)
 
-Run against local/CI Postgres with 4 test identities in the same Family workspace (`admin`, `co_admin`, `child` assigned only Wallet A, `viewer`, plus `outsider`):
+Run against local/CI Postgres with 3 test identities in the same shared workspace (`owner`, `member`, plus `outsider`):
 
-1. `child` can `SELECT`, `INSERT`, `UPDATE`, `DELETE` transactions ONLY on Wallet A.
-2. `child` receives 0 rows when querying Wallet B and HTTP `403`/RLS violation when attempting to insert a transaction or transfer into Wallet B.
-3. `viewer` can `SELECT` workspace records but is rejected on any write mutation.
-4. Only `admin` can write `workspace_ai_configs`, `workspace_members`, `child_wallet_assignments`, and `workspace_invites`.
-5. **No role** (including `admin` via client JWT) can `SELECT` `encrypted_api_key`, `encryption_iv`, or `encryption_tag` directly via PostgREST.
+1. `member` can `SELECT`, `INSERT`, `UPDATE`, and `DELETE` transactions in every wallet of the workspace.
+2. `member` is rejected when inserting into `workspace_members` or `workspace_invites`, or when updating workspace settings.
+3. `owner` can insert members and invites, and can read the public AI config view.
+4. The last active `owner` cannot demote themselves or be removed; the trigger raises an exception.
+5. **No role** (including `owner` via client JWT) can `SELECT` `encrypted_api_key`, `encryption_iv`, or `encryption_tag` directly via PostgREST.
 6. `outsider` receives 0 rows across every table.
 
 ### 3.2 Edge Function Security Tests (`supabase/functions/`)
@@ -77,13 +77,14 @@ Run against local/CI Postgres with 4 test identities in the same Family workspac
 - SSRF unit tests: reject `http://`, `http://127.0.0.1`, `https://169.254.169.254`, `https://10.0.0.1`, `https://192.168.1.5`, and HTTP `302` redirect targets.
 - `ai-models`: normalizes standard `{ data: [{ id }] }` response AND returns `{ models: [], provider_supports_models_endpoint: false }` cleanly when upstream returns `404`.
 - `ai-proxy`: simulates an upstream `400` / `415` unsupported-vision error and verifies automatic retry using `receipt_payload.ocr_text` returning `used_fallback_ocr: true`.
-- `invite-redeem`: rejects expired, revoked, and max-used codes; atomically inserts `workspace_members` + `child_wallet_assignments` for `child` invites.
+- `invite-redeem`: rejects expired, revoked, and max-used codes; returns `409 ALREADY_MEMBER` before consuming a use; inserts `workspace_members` with role `member`.
+- `delete-account`: rejects unauthenticated calls; the atomic `delete_account` RPC transfers an owned shared workspace to the earliest remaining member, soft-deletes a workspace with no other member, and keeps ledger rows with `created_by IS NULL`. Verified by `supabase/tests/delete_account.sql`.
 
 ### 3.3 Offline Sync & Conflict Tests
 
 - Create 10 mutations offline -> reconnect -> push outbox -> verify idempotency when pushed twice (duplicate `client_mutation_id` does not duplicate rows).
 - Concurrent offline spending by two spouses on the same shared wallet -> verify post-sync `cached_balance_minor` equals exact `opening_balance + SUM(both transactions)`.
-- Role downgrade conflict (user demoted to `viewer` while offline) -> verify failed mutation isolates cleanly without blocking sync pulls.
+- Role conflict (a removed member pushes while offline) -> verify the failed mutation isolates cleanly without blocking sync pulls.
 
 ---
 

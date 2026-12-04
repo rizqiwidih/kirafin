@@ -9,8 +9,12 @@ import {
   Cloud,
   Download,
   FileSpreadsheet,
+  HelpCircle,
   KeyRound,
   Languages,
+  Tags,
+  Trash2,
+  UserRound,
   Users,
 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -155,6 +159,30 @@ export default function SettingsHubScreen() {
           label: copy.settingsHub.importAndExport,
           value: '',
           onPress: () => router.push('/import-export'),
+        },
+        {
+          icon: HelpCircle,
+          label: locale === 'id' ? 'Bantuan dan legal' : 'Help and legal',
+          value: '',
+          onPress: () => router.push('/legal/help'),
+        },
+        {
+          icon: UserRound,
+          label: locale === 'id' ? 'Profil dan avatar' : 'Profile and avatar',
+          value: '',
+          onPress: () => router.push('/profile'),
+        },
+        {
+          icon: Tags,
+          label: locale === 'id' ? 'Gabung kategori' : 'Merge categories',
+          value: '',
+          onPress: () => router.push('/settings/categories'),
+        },
+        {
+          icon: Trash2,
+          label: locale === 'id' ? 'Hapus akun' : 'Delete account',
+          value: '',
+          onPress: () => router.push('/settings/delete-account'),
         },
       ],
     },
@@ -402,7 +430,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 18,
     fontWeight: '700',
   },
@@ -411,7 +439,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   profileLabel: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 12,
     fontWeight: '600',
   },
@@ -425,7 +453,7 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
     paddingHorizontal: 12,
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 14,
   },
   saveNameBtn: {
@@ -435,7 +463,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   saveNameText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 13,
     fontWeight: '700',
   },
@@ -443,7 +471,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sectionTitle: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 13,
     fontWeight: '600',
     paddingHorizontal: 4,
@@ -461,7 +489,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   segmentText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 13,
     fontWeight: '700',
   },
@@ -478,12 +506,12 @@ const styles = StyleSheet.create({
   },
   menuLabel: {
     flex: 1,
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 14,
     fontWeight: '500',
   },
   menuValue: {
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 12,
   },
   versionRow: {
@@ -492,7 +520,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   versionValue: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 13,
     fontVariant: ['tabular-nums'],
   },
@@ -505,12 +533,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
   },
   updateBtnText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 14,
     fontWeight: '700',
   },
   updateMessage: {
-    fontFamily: 'PlusJakartaSans_400Regular',
+    fontFamily: 'SpaceGrotesk_400Regular',
     fontSize: 12,
     textAlign: 'center',
   },

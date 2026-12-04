@@ -16,6 +16,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `supabase/` baseline (`config.toml`, `migrations/20261203000000_init_extensions.sql`, `functions/_shared/cors.ts`, `functions/_shared/errors.ts`, `functions/deno.json`, `seed.sql`).
 - GitHub Actions CI/CD workflows (`.github/workflows/ci.yml`, `android-apk.yml`, `supabase-check.yml`).
 
+### Changed
+
+- Workspace roles are now exactly `owner` and `member`; the child/viewer model, child wallet assignments, and role selection on invites are removed (ADR-13, supersedes ADR-05).
+- Design system replaced with the SAVVR visual language: light default, lime accent, Space Grotesk, pill/sheet/card/control radii, WCAG AA text pairs.
+- Invite redemption joins as `member` and returns `409 ALREADY_MEMBER` for an existing member instead of consuming a use.
+- Account deletion is atomic and transfers an owned shared workspace to the earliest remaining member.
+
+### Added (SAVVR parity rewrite)
+
+- Couple loans and repayments, credit card statements, duplicate dismissal, owner-only category merge, e-money terminal mapping, local avatar, dedicated streak screen, and couple hub/review/wallet views.
+- Public KPR and 50/30/20 calculators with SAVVR test vectors, plus install, privacy, terms, and delete-account public pages.
+- Postgres migration/RLS harness (`scripts/db-test.sh`), `postgres-harness` CI job, `delete_account` RPC test, and sync pull support for the new tables.
+
+### Removed
+
+- `child`/`viewer` roles, `child_wallet_assignments`, `workspace_invites.assigned_wallet_ids`, and the admin/co-admin role picker.
+
 ### Planned
 
 - Milestone 0: Monorepo scaffolding (`apps/mobile`, `apps/web`, `packages/core`, `packages/ui`, `supabase/`) and GitHub Actions CI + Android APK workflows.

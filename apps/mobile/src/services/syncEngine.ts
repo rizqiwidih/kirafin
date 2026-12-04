@@ -20,8 +20,13 @@ import {
   billsSubscriptionsTable,
   budgetsTable,
   categoriesTable,
+  coupleLoanPaymentsTable,
+  coupleLoansTable,
+  creditCardStatementsTable,
   debtPaymentsTable,
   debtsReceivablesTable,
+  duplicateDismissalsTable,
+  emoneyTerminalsTable,
   goalsTable,
   investmentHoldingsTable,
   syncCursorsTable,
@@ -57,6 +62,11 @@ const SYNC_TABLES = [
   'goals',
   'bills_subscriptions',
   'allocation_pockets',
+  'couple_loans',
+  'couple_loan_payments',
+  'credit_card_statements',
+  'duplicate_dismissals',
+  'emoney_terminals',
 ] as const;
 
 let activeSyncPromise: Promise<{ restoredCloudCount: number }> | null = null;
@@ -101,9 +111,10 @@ export function createSupabaseRestTransport(): SyncTransport | null {
   return {
     async upsertRow(tableName, snakePayload) {
       const cleanPayload = prepareOutgoingPayload(tableName, snakePayload);
+      const conflictTarget = UPSERT_CONFLICT_TARGETS[tableName] ?? 'id';
       const { error, status } = await client
         .from(tableName)
-        .upsert(cleanPayload, { onConflict: 'id' });
+        .upsert(cleanPayload, { onConflict: conflictTarget });
       if (!error) return { ok: true, status: status || 200 };
       return { ok: false, status: status || 500, errorMessage: error.message };
     },
@@ -287,7 +298,7 @@ export async function ensureCloudWorkspaceProvisioned(workspaceId: string): Prom
     id: generateUuidV7(),
     workspace_id: workspaceId,
     user_id: user.id,
-    role: 'admin',
+    role: 'owner',
     joined_at: nowIso,
     updated_at: nowIso,
     deleted_at: null,
@@ -314,6 +325,13 @@ const OUTBOX_PUSH_ORDER: Record<string, number> = {
   transactions: 11,
   transaction_splits: 12,
   debt_payments: 13,
+};
+
+const UPSERT_CONFLICT_TARGETS: Record<string, string> = {
+  workspace_members: 'workspace_id,user_id',
+  credit_card_statements: 'wallet_id,cycle_key',
+  duplicate_dismissals: 'workspace_id,signature',
+  emoney_terminals: 'workspace_id,terminal_id',
 };
 
 const pendingSyncTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -588,6 +606,78 @@ export async function syncActiveWorkspaceMobile(workspaceId: string): Promise<vo
                   .run();
               else db.insert(allocationPocketsTable).values(record).run();
             }
+          } else if (tableName === 'couple_loans') {
+            const existing = db
+              .select()
+              .from(coupleLoansTable)
+              .where(eq(coupleLoansTable.id, id))
+              .get();
+            if (shouldAcceptIncomingRecord(existing, incomingMeta)) {
+              const record = camel as unknown as typeof coupleLoansTable.$inferInsert;
+              if (existing)
+                db.update(coupleLoansTable).set(record).where(eq(coupleLoansTable.id, id)).run();
+              else db.insert(coupleLoansTable).values(record).run();
+            }
+          } else if (tableName === 'couple_loan_payments') {
+            const existing = db
+              .select()
+              .from(coupleLoanPaymentsTable)
+              .where(eq(coupleLoanPaymentsTable.id, id))
+              .get();
+            if (shouldAcceptIncomingRecord(existing, incomingMeta)) {
+              const record = camel as unknown as typeof coupleLoanPaymentsTable.$inferInsert;
+              if (existing)
+                db.update(coupleLoanPaymentsTable)
+                  .set(record)
+                  .where(eq(coupleLoanPaymentsTable.id, id))
+                  .run();
+              else db.insert(coupleLoanPaymentsTable).values(record).run();
+            }
+          } else if (tableName === 'credit_card_statements') {
+            const existing = db
+              .select()
+              .from(creditCardStatementsTable)
+              .where(eq(creditCardStatementsTable.id, id))
+              .get();
+            if (shouldAcceptIncomingRecord(existing, incomingMeta)) {
+              const record = camel as unknown as typeof creditCardStatementsTable.$inferInsert;
+              if (existing)
+                db.update(creditCardStatementsTable)
+                  .set(record)
+                  .where(eq(creditCardStatementsTable.id, id))
+                  .run();
+              else db.insert(creditCardStatementsTable).values(record).run();
+            }
+          } else if (tableName === 'duplicate_dismissals') {
+            const existing = db
+              .select()
+              .from(duplicateDismissalsTable)
+              .where(eq(duplicateDismissalsTable.id, id))
+              .get();
+            if (shouldAcceptIncomingRecord(existing, incomingMeta)) {
+              const record = camel as unknown as typeof duplicateDismissalsTable.$inferInsert;
+              if (existing)
+                db.update(duplicateDismissalsTable)
+                  .set(record)
+                  .where(eq(duplicateDismissalsTable.id, id))
+                  .run();
+              else db.insert(duplicateDismissalsTable).values(record).run();
+            }
+          } else if (tableName === 'emoney_terminals') {
+            const existing = db
+              .select()
+              .from(emoneyTerminalsTable)
+              .where(eq(emoneyTerminalsTable.id, id))
+              .get();
+            if (shouldAcceptIncomingRecord(existing, incomingMeta)) {
+              const record = camel as unknown as typeof emoneyTerminalsTable.$inferInsert;
+              if (existing)
+                db.update(emoneyTerminalsTable)
+                  .set(record)
+                  .where(eq(emoneyTerminalsTable.id, id))
+                  .run();
+              else db.insert(emoneyTerminalsTable).values(record).run();
+            }
           }
         }
       });
@@ -689,7 +779,7 @@ export async function syncAllWorkspacesOnAuthChange(): Promise<{ restoredCloudCo
           const camelWs = mapRecordToCamelCase(
             rawWs,
           ) as unknown as typeof workspacesTable.$inferInsert;
-          const role = roleByWsId.get(camelWs.id) ?? 'admin';
+          const role = roleByWsId.get(camelWs.id) ?? 'owner';
           mobileRepository.upsertLocalWorkspaceFromCloud(camelWs, role, user.id);
           restoredCloudCount += 1;
         }
@@ -702,7 +792,7 @@ export async function syncAllWorkspacesOnAuthChange(): Promise<{ restoredCloudCo
       id: ws.id,
       name: ws.name,
       type: ws.type as WorkspaceType,
-      role: roleMap.get(ws.id) ?? 'admin',
+      role: roleMap.get(ws.id) ?? 'owner',
       baseCurrency: ws.baseCurrency,
       paydayDay: ws.paydayDay,
     }));

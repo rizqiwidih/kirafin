@@ -5,25 +5,27 @@
 
 ## 1. Color System
 
-- **Dark Canvas (Default):** `#0E110E` background, `#161A16` surface cards, `#1D221D` elevated cards, `#FFFFFF` primary text, `#8E928E` secondary muted text.
-- **Light Canvas (WCAG AA Parity):** `#F6F7F5` background, `#FFFFFF` surface cards, `#F4F4F5` grouped surfaces, `#111111` primary text, `#525852` secondary muted text, `#3F6212` high-contrast olive link/active text.
-- **Interactive Bottom Sheets & Modals (Mobile):** `#FFFFFF` crisp sheet surface, `#F4F4F5` grouped rows/cards, `#D4D4D8` drag handle, `rgba(14, 17, 14, 0.72)` backdrop.
-- **Primary Accent:** `#C8F71F` (Acid Lime / Volt) paired with `#111111` dark foreground on primary CTAs (`Simpan`, `Izinkan notifikasi`, `Update Sekarang`, `Lanjut`, `+ Tambah`).
-- **Profile Avatar Accent:** `#7A9A1E` (Olive Lime) with `#FFFFFF` initials.
-- **Semantic Status:** Income `#22C55E` (Dark) / `#15803D` (Light), Expense `#FB7185` (Dark) / `#BE123C` (Light), Warning `#FBBF24` (Dark) / `#92400E` (Light), Auto-Capture Notification Dot `#16A34A`.
+Light is the default presentation; dark keeps full parity.
+
+- **Canvas:** light `#F5F5F5`, dark `#0D0D0D`. **Ink:** `#121212` / `#FFFFFF`.
+- **Surfaces:** `#FFFFFF` / `#1C1C1C`; soft `#F2F2F2` / `#262626`; line `#ECECEC` / `#333333`.
+- **Accent:** `#D4FF00` with `#121212` foreground, taken from the captured reference artifact.
+- **Semantic:** income `#157A41` / `#3CC77A`, expense `#C42F36` / `#FF6B70`, warning `#B45309` / `#FBBF24`.
+- **Sheets:** white in both themes, handle `#D4D4D8`, border `#ECECEC`.
+- **Two AA corrections from the captured values:** light warning is darker than `#E59A00`, and dark muted text is `#9A9A9A` instead of `#6B6B6B`, so every text pair keeps 4.5:1 on its surface.
 
 ## 2. Typography & Numeric Hierarchy
 
-- **Font Family:** `Plus Jakarta Sans` (`400`, `500`, `600`, `700`) via `expo-font`.
+- **Font Family:** `Space Grotesk` (`400`, `500`, `600`, `700`). Chosen because it is the reference artifact's typeface, not as a default sans.
 - **Tabular Numbers:** `tabular-nums` mandatory on every balance, ledger row, budget limit, and currency input.
-- **Nested Currency Typography:** Hero balances render `Rp` prefix and main integer groups at large bold weight (`700`), while the trailing 3 digits (`.xxx`) render smaller and dimmed for rapid scanning.
+- **Nested Currency Typography:** Hero balances render `Rp` prefix and main integer groups at large bold weight, while the trailing digits render smaller and dimmed for rapid scanning.
 
 ## 3. Geometry, Cards & Iconography
 
-- **Bottom Sheets:** Top corners `28px` (`borderTopLeftRadius: 28`, `borderTopRightRadius: 28`), `36x4px` centered `#D4D4D8` drag handle, keyboard-aware `BottomSheetTextInput`.
-- **Pill Controls:** `9999px` on primary CTA buttons, header `+ Tambah`, modal close `×`, and segmented tabs (`Umum` / `Tampilan`).
-- **Wallet Cards:** Standard ISO bank card aspect ratio `1.586:1` with `20px` border radius, optional local-only cropped photo (`1260x794`), square logo (`256x256`), and luminance-checked contrast scrim.
-- **Icons & Illustrations:** `lucide-react-native` (1.75px stroke matching Plus Jakarta Sans; excludes generic AI cliché glyphs) and custom `react-native-svg` vector diagrams for onboarding and NFC card placement.
+- **Radii:** pill `999`, sheet `30`, card `20`, control `14`, chip `9`.
+- **Bottom Sheets:** `30px` top corners, `40x4` handle in `sheetHandle`, keyboard-aware and restored on blur.
+- **Wallet Cards:** ISO card aspect ratio `1.586:1`, `20px` radius, local-only media.
+- **Icons:** `lucide-react-native`, kept from the existing repository and chosen for relevance to the label, never as decoration.
 
 ## 4. Accessibility & Craft Guardrails
 

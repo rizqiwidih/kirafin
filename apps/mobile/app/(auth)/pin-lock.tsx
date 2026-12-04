@@ -210,7 +210,7 @@ export default function PinLockScreen() {
         id: ws.id,
         name: ws.name,
         type: ws.type as WorkspaceType,
-        role: 'admin' as const,
+        role: 'owner' as const,
         baseCurrency: ws.baseCurrency,
         paydayDay: ws.paydayDay,
       }));
@@ -565,7 +565,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   backText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 13,
     lineHeight: 18,
   },
@@ -573,11 +573,11 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   manageTitle: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 24,
   },
   manageSubtitle: {
-    fontFamily: 'PlusJakartaSans_400Regular',
+    fontFamily: 'SpaceGrotesk_400Regular',
     fontSize: 14,
     lineHeight: 20,
   },
@@ -597,11 +597,11 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   manageRowTitle: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 15,
   },
   manageRowSub: {
-    fontFamily: 'PlusJakartaSans_400Regular',
+    fontFamily: 'SpaceGrotesk_400Regular',
     fontSize: 12,
   },
   header: {
@@ -609,16 +609,16 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   wordmark: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 16,
   },
   title: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 22,
     textAlign: 'center',
   },
   subtitle: {
-    fontFamily: 'PlusJakartaSans_400Regular',
+    fontFamily: 'SpaceGrotesk_400Regular',
     fontSize: 14,
     textAlign: 'center',
     lineHeight: 20,
@@ -644,11 +644,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   processingText: {
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 13,
   },
   errorText: {
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 13,
     textAlign: 'center',
   },
@@ -662,7 +662,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   recoveryButtonText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 14,
   },
   padContainer: {
@@ -684,7 +684,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   padText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 20,
     fontVariant: ['tabular-nums'],
   },

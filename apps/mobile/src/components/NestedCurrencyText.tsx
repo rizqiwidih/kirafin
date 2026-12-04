@@ -49,6 +49,8 @@ export function NestedCurrencyText({
 
   return (
     <Text
+      numberOfLines={1}
+      adjustsFontSizeToFit
       style={[
         styles.base,
         { fontSize: primarySize, color: mainColor, lineHeight: Math.round(primarySize * 1.18) },
@@ -71,17 +73,17 @@ export function NestedCurrencyText({
 
 const styles = StyleSheet.create({
   base: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontVariant: ['tabular-nums'],
     letterSpacing: -0.5,
   },
   prefix: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
   },
   major: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
   },
   tail: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
   },
 });

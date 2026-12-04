@@ -1,42 +1,42 @@
 @import "tailwindcss";
 
 :root,
-[data-theme="dark"] {
-  --bg: #0e110e;
-  --surface: #161a16;
-  --surface-elevated: #1d221d;
-  --text-primary: #ffffff;
-  --text-secondary: #9ca19c;
-  --text-muted: #8e928e;
-  --accent: #c8f71f;
-  --accent-text: #c8f71f;
-  --on-accent: #111111;
-  --income: #4ade80;
-  --positive: #4ade80;
-  --expense: #fb7185;
-  --danger: #fb7185;
-  --warning: #fbbf24;
-  --border-control: #646d64;
-  --border-subtle: #252b25;
+[data-theme="light"] {
+  --bg: #f5f5f5;
+  --surface: #ffffff;
+  --surface-elevated: #f2f2f2;
+  --text-primary: #121212;
+  --text-secondary: #525852;
+  --text-muted: #6b6b6b;
+  --accent: #d4ff00;
+  --accent-text: #3f6212;
+  --on-accent: #121212;
+  --income: #157a41;
+  --positive: #157a41;
+  --expense: #c42f36;
+  --danger: #c42f36;
+  --warning: #b45309;
+  --border-control: #d4d4d8;
+  --border-subtle: #ececec;
 }
 
-[data-theme="light"] {
-  --bg: #f6f7f5;
-  --surface: #ffffff;
-  --surface-elevated: #f4f4f5;
-  --text-primary: #111111;
-  --text-secondary: #525852;
-  --text-muted: #5c635c;
-  --accent: #c8f71f;
-  --accent-text: #3f6212;
-  --on-accent: #111111;
-  --income: #15803d;
-  --positive: #15803d;
-  --expense: #be123c;
-  --danger: #be123c;
-  --warning: #92400e;
-  --border-control: #787e78;
-  --border-subtle: #e4e6e3;
+[data-theme="dark"] {
+  --bg: #0d0d0d;
+  --surface: #1c1c1c;
+  --surface-elevated: #262626;
+  --text-primary: #ffffff;
+  --text-secondary: #a0a0a0;
+  --text-muted: #9a9a9a;
+  --accent: #d4ff00;
+  --accent-text: #d4ff00;
+  --on-accent: #121212;
+  --income: #3cc77a;
+  --positive: #3cc77a;
+  --expense: #ff6b70;
+  --danger: #ff6b70;
+  --warning: #fbbf24;
+  --border-control: #4a4a4a;
+  --border-subtle: #333333;
 }
 
 @layer base {
@@ -50,7 +50,8 @@
     background-color: var(--bg);
     color: var(--text-primary);
     font-family:
-      "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      var(--font-space-grotesk), "Space Grotesk", system-ui, -apple-system, BlinkMacSystemFont,
+      "Segoe UI", sans-serif;
   }
 
   button:not(:disabled),

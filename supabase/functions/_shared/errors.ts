@@ -5,6 +5,7 @@ export type EdgeErrorCode =
   | 'AI_MODEL_NOT_FOUND'
   | 'SSRF_BLOCKED'
   | 'FORBIDDEN_ROLE'
+  | 'ALREADY_MEMBER'
   | 'INVITE_EXPIRED'
   | 'RATE_LIMITED'
   | 'VALIDATION_ERROR'

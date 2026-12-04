@@ -52,7 +52,7 @@ export default function WorkspaceSwitcherScreen() {
       id: ws.id,
       name: ws.name,
       type: ws.type as WorkspaceType,
-      role: 'admin' as const,
+      role: 'owner' as const,
       baseCurrency: ws.baseCurrency,
       paydayDay: ws.paydayDay,
     }));
@@ -74,7 +74,7 @@ export default function WorkspaceSwitcherScreen() {
       id: ws.id,
       name: ws.name,
       type: ws.type as WorkspaceType,
-      role: 'admin' as const,
+      role: 'owner' as const,
       baseCurrency: ws.baseCurrency,
       paydayDay: ws.paydayDay,
     }));
@@ -129,7 +129,7 @@ export default function WorkspaceSwitcherScreen() {
       })}
 
       <View style={styles.actionsSection}>
-        {activeRole === 'admin' ? (
+        {activeRole === 'owner' ? (
           <>
             <Pressable
               accessibilityRole="button"

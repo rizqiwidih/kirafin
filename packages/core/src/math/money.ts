@@ -1,6 +1,11 @@
 import { DEFAULT_BALANCE_MASK, getCurrencyExponent } from '../types/domain';
 import { allocateExactShares, assertSafeMinorAmount, divideHalfUp } from './rounding';
 
+export function parseMoneyInputOrZero(text: string): number {
+  const digits = text.replace(/[^0-9]/g, '');
+  return digits ? Number.parseInt(digits, 10) : 0;
+}
+
 export interface FormatMoneyOptions {
   readonly masked?: boolean;
   readonly showPlusSign?: boolean;

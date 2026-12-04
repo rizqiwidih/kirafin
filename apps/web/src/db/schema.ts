@@ -12,15 +12,6 @@ import type {
 } from '@kirafin/core';
 import Dexie, { type EntityTable } from 'dexie';
 
-export interface ChildWalletAssignmentRecord {
-  readonly compositeId: string;
-  readonly workspaceId: string;
-  readonly userId: string;
-  readonly walletId: string;
-  readonly assignedBy: string;
-  readonly createdAt: string;
-}
-
 export interface DebtPaymentRecord {
   readonly id: string;
   readonly workspaceId: string;
@@ -29,6 +20,78 @@ export interface DebtPaymentRecord {
   readonly transactionId: string | null;
   readonly amountMinor: number;
   readonly paidAt: string;
+  readonly updatedAt: string;
+  readonly deletedAt: string | null;
+  readonly version: number;
+  readonly updatedByDeviceId: string;
+}
+
+export interface CoupleLoanRecord {
+  readonly id: string;
+  readonly workspaceId: string;
+  readonly lenderUserId: string;
+  readonly borrowerUserId: string;
+  readonly principalMinor: number;
+  readonly remainingMinor: number;
+  readonly dueDate: string | null;
+  readonly note: string | null;
+  readonly status: 'open' | 'settled';
+  readonly updatedAt: string;
+  readonly deletedAt: string | null;
+  readonly version: number;
+  readonly updatedByDeviceId: string;
+}
+
+export interface CoupleLoanPaymentRecord {
+  readonly id: string;
+  readonly workspaceId: string;
+  readonly loanId: string;
+  readonly amountMinor: number;
+  readonly paidAt: string;
+  readonly transactionId: string | null;
+  readonly updatedAt: string;
+  readonly deletedAt: string | null;
+  readonly version: number;
+  readonly updatedByDeviceId: string;
+}
+
+export interface CreditCardStatementRecord {
+  readonly id: string;
+  readonly workspaceId: string;
+  readonly walletId: string;
+  readonly cycleKey: string;
+  readonly statementMinor: number;
+  readonly minimumDueMinor: number;
+  readonly closeDate: string;
+  readonly dueDate: string;
+  readonly paidAt: string | null;
+  readonly paymentTransactionId: string | null;
+  readonly updatedAt: string;
+  readonly deletedAt: string | null;
+  readonly version: number;
+  readonly updatedByDeviceId: string;
+}
+
+export interface DuplicateDismissalRecord {
+  readonly id: string;
+  readonly workspaceId: string;
+  readonly signature: string;
+  readonly kind: string;
+  readonly transactionId: string | null;
+  readonly dismissedBy: string | null;
+  readonly updatedAt: string;
+  readonly deletedAt: string | null;
+  readonly version: number;
+  readonly updatedByDeviceId: string;
+}
+
+export interface EmoneyTerminalRecord {
+  readonly id: string;
+  readonly workspaceId: string;
+  readonly terminalId: string;
+  readonly label: string;
+  readonly categoryId: string | null;
+  readonly lastSeenAt: string;
   readonly updatedAt: string;
   readonly deletedAt: string | null;
   readonly version: number;
@@ -44,7 +107,7 @@ export interface WorkspaceMemberRecord {
   readonly id: string;
   readonly workspaceId: string;
   readonly userId: string;
-  readonly role: 'admin' | 'co_admin' | 'child' | 'viewer';
+  readonly role: 'owner' | 'member';
   readonly joinedAt: string;
   readonly updatedAt: string;
   readonly deletedAt: string | null;
@@ -54,8 +117,7 @@ export interface WorkspaceInviteRecord {
   readonly id: string;
   readonly workspaceId: string;
   readonly inviteCode: string;
-  readonly role: 'co_admin' | 'child' | 'viewer';
-  readonly assignedWalletIds: readonly string[];
+  readonly role: 'member';
   readonly createdBy: string;
   readonly expiresAt: string;
   readonly maxUses: number;
@@ -176,7 +238,6 @@ export class KirafinDexieDb extends Dexie {
   walletGroups!: EntityTable<WalletGroupEntity, 'id'>;
   wallets!: EntityTable<WalletEntity, 'id'>;
   walletLocalMedia!: EntityTable<WalletLocalMediaRecord, 'walletId'>;
-  childWalletAssignments!: EntityTable<ChildWalletAssignmentRecord, 'compositeId'>;
   categories!: EntityTable<CategoryEntity, 'id'>;
   transactions!: EntityTable<TransactionEntity, 'id'>;
   transactionSplits!: EntityTable<TransactionSplitEntity, 'id'>;
@@ -184,6 +245,11 @@ export class KirafinDexieDb extends Dexie {
   autoCategoryRules!: EntityTable<AutoCategoryRuleEntity, 'id'>;
   debtsReceivables!: EntityTable<DebtReceivableEntity, 'id'>;
   debtPayments!: EntityTable<DebtPaymentRecord, 'id'>;
+  coupleLoans!: EntityTable<CoupleLoanRecord, 'id'>;
+  coupleLoanPayments!: EntityTable<CoupleLoanPaymentRecord, 'id'>;
+  creditCardStatements!: EntityTable<CreditCardStatementRecord, 'id'>;
+  duplicateDismissals!: EntityTable<DuplicateDismissalRecord, 'id'>;
+  emoneyTerminals!: EntityTable<EmoneyTerminalRecord, 'id'>;
   syncOutbox!: EntityTable<SyncOutboxMutation, 'mutationId'>;
   syncCursors!: EntityTable<SyncCursorRecord, 'workspaceId'>;
   workspaceMembers!: EntityTable<WorkspaceMemberRecord, 'id'>;
@@ -230,6 +296,58 @@ export class KirafinDexieDb extends Dexie {
       walletGroups: 'id, workspaceId, [workspaceId+deletedAt]',
       wallets: 'id, workspaceId, walletGroupId, cardUidHash, [workspaceId+deletedAt]',
       walletLocalMedia: 'walletId',
+    });
+    this.version(6)
+      .stores({
+        workspaceMembers: 'id, workspaceId, [workspaceId+userId]',
+        workspaceInvites: 'id, workspaceId, inviteCode',
+        childWalletAssignments: null,
+      })
+      .upgrade(async (tx) => {
+        const members = tx.table('workspaceMembers');
+        await members.toCollection().modify((member: { role: string }) => {
+          member.role = member.role === 'admin' ? 'owner' : 'member';
+        });
+        await tx
+          .table('workspaceInvites')
+          .toCollection()
+          .modify((invite: { role: string }) => {
+            invite.role = 'member';
+          });
+
+        const rows = (await members.toArray()) as Array<{
+          id: string;
+          workspaceId: string;
+          role: string;
+          joinedAt: string;
+          deletedAt: string | null;
+        }>;
+        const owners = new Map<string, typeof rows>();
+        for (const row of rows) {
+          if (row.role !== 'owner' || row.deletedAt) continue;
+          const group = owners.get(row.workspaceId) ?? [];
+          group.push(row);
+          owners.set(row.workspaceId, group);
+        }
+        for (const group of owners.values()) {
+          group.sort((a, b) => a.joinedAt.localeCompare(b.joinedAt) || a.id.localeCompare(b.id));
+          for (const extra of group.slice(1)) {
+            await members.update(extra.id, { role: 'member' });
+          }
+        }
+      });
+    this.version(7).stores({
+      coupleLoans: 'id, workspaceId, [workspaceId+status]',
+      coupleLoanPayments: 'id, workspaceId, loanId',
+    });
+    this.version(8).stores({
+      creditCardStatements: 'id, workspaceId, walletId, [walletId+cycleKey]',
+    });
+    this.version(9).stores({
+      duplicateDismissals: 'id, workspaceId, [workspaceId+signature]',
+    });
+    this.version(10).stores({
+      emoneyTerminals: 'id, workspaceId, [workspaceId+terminalId]',
     });
   }
 }

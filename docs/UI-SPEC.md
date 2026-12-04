@@ -11,20 +11,20 @@ Fixed Bottom Navigation Bar (`64px` height + safe-area inset; every scrollable s
 | Position   | Label            | Destination                                                           | Role Visibility                                 |
 | ---------- | ---------------- | --------------------------------------------------------------------- | ----------------------------------------------- |
 | Tab 1      | **Home**         | Dashboard overview, Safe-to-Spend, drafts, recent activity            | All roles                                       |
-| Tab 2      | **Transactions** | Full searchable/filterable ledger, transfers, splits, reconcile       | All roles (`child`: assigned wallets only)      |
-| Center FAB | **`+` Add**      | Opens Quick-Add Sheet (Keypad / Voice / Scan / Transfer / Split Bill) | Hidden for `viewer`                             |
-| Tab 3      | **Budget**       | 50/30/20 split, category caps, forecast, bills, reports entry         | All roles (`child`: read-only assigned summary) |
-| Tab 4      | **Wallets**      | Wallets, credit cards, investments, goals, debts, pockets             | All roles (`child`: assigned wallets only)      |
+| Tab 2      | **Transactions** | Full searchable/filterable ledger, transfers, splits, reconcile       | All members                                     |
+| Center FAB | **`+` Add**      | Opens Quick-Add Sheet (Keypad / Voice / Scan / Transfer / Split Bill) | All members                                     |
+| Tab 3      | **Budget**       | 50/30/20 split, category caps, forecast, bills, reports entry         | All members                                     |
+| Tab 4      | **Wallets**      | Wallets, credit cards, investments, goals, debts, pockets             | All members                                     |
 
 **Top Header (Persistent on Primary Tabs):**
 
 - Left: **Profile Initials Avatar** (`#7A9A1E` circle displaying nickname initials; taps open Settings Hub) + **Workspace Switcher Pill** (shows active workspace name; opens Workspace Switcher & Family Admin sheet).
-- Right: Conditional **Pending Sync Count**, pill-shaped **+ Tambah** button (Acid Lime `#C8F71F`, hidden for `viewer`), and **Settings button** (centralizes Account, PIN Lock, Theme, Reminders, Language & Tone, Notification Rules, Kira AI, Import/Export, and Android **Cek Pembaruan**).
+- Right: Conditional **Pending Sync Count**, pill-shaped **+ Tambah** button (Acid Lime `#D4FF00`), and **Settings button** (centralizes Account, PIN Lock, Theme, Reminders, Language & Tone, Notification Rules, Kira AI, Import/Export, and Android **Cek Pembaruan**).
 
 ### 1.2 Web Companion (`apps/web`)
 
 - **Desktop (`> 1024px`):** Collapsible left navigation sidebar (`240px` expanded, `72px` icon-only with `aria-expanded` toggle and accessible `aria-label` on every item).
-  - Top of sidebar: **Workspace Switcher** + primary **Log Transaction** button (hidden for `viewer`).
+  - Top of sidebar: **Workspace Switcher** + primary **Log Transaction** button.
   - Group _Money_: `Home`, `Transactions`, `Wallets & Assets`, `Budget & Forecast`.
   - Group _Planning_: `Reports & Score`, `Goals & Emergency Fund`, `Debts & Split Bills`, `Bills & Subscriptions`, `Allocation Pockets`.
   - Group _Tools_: `Kira AI`, `Import & Export`, `Members & Roles`, `Settings`.
@@ -51,7 +51,7 @@ Fixed Bottom Navigation Bar (`64px` height + safe-area inset; every scrollable s
 2. **Net Balance & Safe-to-Spend Hero Card:**
    - Top row: Total Recorded Balance using **Nested Currency Typography** (`Rp` prefix and bold major integer digits with smaller muted `.xxx` trailing digits; default masked `••••••` with accessible Eye toggle) + subtle link `"Rincian saldo tercatat"` opening a sheet listing every wallet and its `include_in_total_balance` toggle.
    - Main highlight: **Daily Safe-to-Spend** figure (masked when balance is hidden) + `"X hari tersisa"` caption + cycle spend progress bar.
-   - Quick action row (4 concise pill actions, hidden for `viewer`): `Catat`, `Suara`, `Scan`, `Tanya Kira`.
+   - Quick action row (4 concise pill actions): `Catat`, `Suara`, `Scan`, `Tanya Kira`.
    - Below hero card: compact 2-card shortcut row (`Laporan & Skor`, `Target & Aset`). All configuration items live in **Settings Hub (`settings/index.tsx`)**.
 3. **Guided Due-Date Notification Opt-In Sheet (Mobile, First Eligible Trigger):**
    - Shown once when the user first creates a recurring bill, budget, credit card, or PayLater wallet without OS notification permission granted (dismissible via `"Not now"`):
@@ -89,12 +89,12 @@ Fixed Bottom Navigation Bar (`64px` height + safe-area inset; every scrollable s
 ### 2.5 Wallets, Card Appearance, NFC E-Money, Investments & Quick Reconcile (`(tabs)/wallets`, `wallets/*`)
 
 - **Wallet Groups & E-Money Stack:** renders custom user `Wallet Groups`, standard buckets (`Cash & Bank`, `E-Wallets`, `Credit Cards & PayLater` showing used vs limit bar + next due date + active installments), a dedicated collapsible **`E-Money Cards` card stack** (showing card count, combined masked/unmasked balance, and 1-tap `Scan E-Money` button on Android), and `Investments & Net Worth Assets`.
-- **2-Step Preset Add-Wallet Sheet (`wallets/add`, `admin` / `co_admin`):**
+- **2-Step Preset Add-Wallet Sheet (`wallets/add`, every member):**
   - Step 1: 3-column preset grid for popular Indonesian banks & e-wallets (BCA, Mandiri, BRI, BNI, BSI, Jago, SeaBank, Blu, GoPay, OVO, DANA, ShopeePay, LinkAja, plus `Other`) where auto-capture-supported providers show a subtle green dot with caption `"Transactions can be auto-logged from notifications"`.
   - Below grid (`Other types`): rows for `Credit Card` (limit, statement, installments), `PayLater` (GoPay Later, Kredivo, SPayLater), `E-Money Card` (NFC scan or manual), and `Wallet Group` (combine multiple wallets).
   - Bottom section (`Not a wallet? Track in Assets`): shortcuts to `Crypto, Stocks & ETFs` (live API price updates) and `Gold, Silver, Mutual Funds & Bonds` (included in Net Worth), all 100% free with zero paywall badges.
   - Step 2: wallet name, opening balance, currency, group assignment, `include_in_total_balance` toggle, and card/PayLater billing fields.
-- **Edit Wallet Sheet (`wallets/edit`, `admin` / `co_admin`):**
+- **Edit Wallet Sheet (`wallets/edit`, every member):**
   - Segmented tab bar: **`General`** (name, type, currency, group, credit limit / statement day / due day, `include_in_total_balance` toggle, archive) and **`Appearance`**.
   - **`Appearance` tab:**
     - Live card preview in ISO bank-card aspect ratio (`1.586 : 1`) displaying wallet logo, name, wallet type badge, masked/unmasked balance, and quick `+ Log` pill.
@@ -108,9 +108,9 @@ Fixed Bottom Navigation Bar (`64px` height + safe-area inset; every scrollable s
   - White `#FFFFFF` `@gorhom/bottom-sheet` displaying an SVG phone + card illustration with subtle pulse animation and instruction `"Tempelkan kartu di bagian belakang HP, dekat kamera, lalu tahan 2 detik"`.
   - Supports **Mandiri e-money, BCA Flazz (Gen 1 & Gen 2), BNI TapCash, BRI BRIZZI, JakCard, MegaCash, and KMT Commuter**.
   - Replaces raw `"Unrecognized"` errors with distinct actionable states: NFC disabled (`"Buka Pengaturan NFC"` shortcut), NFC unsupported on device (manual balance update fallback), premature disconnect (`ERR_TAG_LOST`: `"Kartu terlepas terlalu cepat, tempel dan tahan kembali"` + `"Coba Lagi"`), unsupported card (`ERR_UNSUPPORTED_CARD`), reading spinner, and **Scan Result Preview** with 1-tap `Simpan & Sinkronkan` (or `Tambah Kartu e-money`).
-- **Quick Reconcile Action (per wallet, `admin` / `co_admin`):** button `Adjust Balance` opens modal asking _"What is the actual balance right now?"_, computes delta live (`+Rp12.500` or `-Rp12.500`), and saves an explicit `adjustment` transaction.
+- **Quick Reconcile Action (per wallet, every member):** button `Adjust Balance` opens modal asking _"What is the actual balance right now?"_, computes delta live (`+Rp12.500` or `-Rp12.500`), and saves an explicit `adjustment` transaction.
 - **Investments Detail:** list holdings (`Gold`, `Silver`, `Stocks`, `ETFs`, `Mutual Funds`, `Bonds`, `Crypto`, `Forex`) showing quantity, avg buy price, current price (tagged `Live API` or `Manual Override`), and unrealized P&L (`+` / `-` sign + percentage), aggregated into workspace Net Worth. Includes 1-tap `Refresh Rates` and `Set Manual Price` actions.
-- **`child` Role View:** displays ONLY wallets (including assigned `e_money` cards) assigned to that child, hides unassigned wallet groups and household totals, disables Add/Edit/Delete Wallet and new-card NFC registration, and allows NFC scanning strictly on already-assigned `e_money` cards.
+- **Member view:** every member sees every wallet, group, and household total in the workspace, and can add, edit, or delete wallets and register NFC e-money cards.
 
 ### 2.6 Budget, Forecast & Bills (`(tabs)/budget`)
 
@@ -133,8 +133,8 @@ Fixed Bottom Navigation Bar (`64px` height + safe-area inset; every scrollable s
 ### 2.8 Workspace Switcher, Family Members & Invites (`workspace/*`)
 
 - **Workspace Switcher:** lists all workspaces the user belongs to (`Personal`, `Couple`, `Family`) with role badge and `+ Create Workspace` button.
-- **Members Screen (Admin):** list members, change roles (`co_admin`, `child`, `viewer`), and for `child` members open **Assigned Wallets Checklist** controlling which wallets they can access.
-- **Invite Screen (Admin):** pick role (and pre-assign wallets if `child`), select expiration, then display:
+- **Members Screen (owner only):** list members with their `owner` or `member` role, and remove a member other than yourself. Members see the same list read-only.
+- **Invite Screen (owner only):** every invite joins as `member`; select expiration, then display:
   1. Copyable **Invite Code** (`KRF-XXXXXX`)
   2. Copyable **Shareable Link** (`https://.../join/KRF-XXXXXX`)
   3. Scannable **QR Code**

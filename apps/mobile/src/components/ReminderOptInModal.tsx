@@ -149,12 +149,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 21,
     lineHeight: 28,
   },
   subtitle: {
-    fontFamily: 'PlusJakartaSans_400Regular',
+    fontFamily: 'SpaceGrotesk_400Regular',
     fontSize: 14,
     lineHeight: 20,
   },
@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
   },
   benefitText: {
     flex: 1,
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 13,
     lineHeight: 19,
   },
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   primaryBtnText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 15,
     lineHeight: 20,
   },
@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   secondaryBtnText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 14,
     lineHeight: 20,
   },

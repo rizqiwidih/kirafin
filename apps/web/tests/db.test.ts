@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import Dexie from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createWebRepository } from '../src/db/repository';
 import { KirafinDexieDb } from '../src/db/schema';
@@ -84,61 +85,41 @@ describe('@kirafin/web Dexie offline repository', () => {
     expect(updatedWallet?.cachedBalanceMinor).toBe(585_000);
   });
 
-  it('enforces child wallet assignment isolation in local queries', async () => {
-    const { db, repo } = createTestRepo();
-    const { workspace, initialWallet } = await repo.createWorkspaceWithDefaults({
-      name: 'Family',
-      type: 'family',
-      locale: 'id',
-      userId: 'admin-1',
-      openingBalanceMinor: 5_000_000,
+  it('migrates stored roles to owner and member', async () => {
+    const dbName = `kirafin_role_migration_${Math.random().toString(36).slice(2)}`;
+    const legacy = new Dexie(dbName);
+    legacy.version(2).stores({
+      workspaceMembers: 'id, workspaceId, [workspaceId+userId]',
     });
+    await legacy.open();
+    await legacy.table('workspaceMembers').bulkPut([
+      {
+        id: '1',
+        workspaceId: 'w',
+        userId: 'u1',
+        role: 'admin',
+        joinedAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+        deletedAt: null,
+      },
+      {
+        id: '2',
+        workspaceId: 'w',
+        userId: 'u2',
+        role: 'child',
+        joinedAt: '2026-01-02T00:00:00Z',
+        updatedAt: '2026-01-02T00:00:00Z',
+        deletedAt: null,
+      },
+    ]);
+    await legacy.close();
 
-    const allowanceWallet = await repo.createWallet({
-      workspaceId: workspace.id,
-      name: 'Uang Jajan',
-      type: 'e_wallet',
-      openingBalanceMinor: 250_000,
-    });
-
-    await db.childWalletAssignments.put({
-      compositeId: `${workspace.id}:child-1:${allowanceWallet.id}`,
-      workspaceId: workspace.id,
-      userId: 'child-1',
-      walletId: allowanceWallet.id,
-      assignedBy: 'admin-1',
-      createdAt: new Date().toISOString(),
-    });
-
-    await repo.recordTransactionWithOutbox({
-      workspaceId: workspace.id,
-      walletId: initialWallet.id,
-      type: 'expense',
-      amountMinor: 500_000,
-      createdBy: 'admin-1',
-    });
-    await repo.recordTransactionWithOutbox({
-      workspaceId: workspace.id,
-      walletId: allowanceWallet.id,
-      type: 'expense',
-      amountMinor: 25_000,
-      createdBy: 'child-1',
-    });
-
-    const childWallets = await repo.listWallets({
-      workspaceId: workspace.id,
-      role: 'child',
-      userId: 'child-1',
-    });
-    expect(childWallets.map((w) => w.id)).toEqual([allowanceWallet.id]);
-
-    const childTxs = await repo.listTransactions({
-      workspaceId: workspace.id,
-      role: 'child',
-      userId: 'child-1',
-    });
-    expect(childTxs).toHaveLength(1);
-    expect(childTxs[0]?.walletId).toBe(allowanceWallet.id);
+    const upgraded = new KirafinDexieDb(dbName);
+    await upgraded.open();
+    const roles = (await upgraded.workspaceMembers.toArray()).map((member) => member.role).sort();
+    expect(roles).toEqual(['member', 'owner']);
+    await upgraded.close();
+    await Dexie.delete(dbName);
   });
 
   it('persists wallet groups, local card media, soft-deletes transactions cleanly, and wipes local media on sign-out', async () => {

@@ -39,6 +39,7 @@ interface MenuTileItem {
     | '/wallets/scan-emoney'
     | '/import-export'
     | '/workspace/switcher'
+    | '/couple'
     | '/settings';
   readonly accent?: boolean;
 }
@@ -62,6 +63,22 @@ export default function MenuHubScreen() {
     readonly title: string;
     readonly items: readonly MenuTileItem[];
   }> = [
+    ...(activeWs?.type === 'couple'
+      ? [
+          {
+            title: isId ? 'Ruang Pasangan' : 'Couple Space',
+            items: [
+              {
+                key: 'couple',
+                icon: Users,
+                title: isId ? 'Hub Pasangan' : 'Couple Hub',
+                desc: isId ? 'Target, dompet & review' : 'Goals, wallets & review',
+                route: '/couple' as const,
+              },
+            ],
+          },
+        ]
+      : []),
     {
       title: isId ? 'Catat & Transaksi' : 'Ledger & Quick Capture',
       items: [
@@ -282,7 +299,7 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET_MIN_PX,
   },
   title: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 24,
     letterSpacing: -0.5,
   },
@@ -303,11 +320,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarMiniText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 12,
   },
   profileName: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 13,
     flexShrink: 1,
   },
@@ -315,7 +332,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   sectionTitle: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 12,
     textTransform: 'uppercase',
     letterSpacing: 0.7,
@@ -342,11 +359,11 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   tileTitle: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 14,
   },
   tileDesc: {
-    fontFamily: 'PlusJakartaSans_400Regular',
+    fontFamily: 'SpaceGrotesk_400Regular',
     fontSize: 12,
     lineHeight: 16,
   },

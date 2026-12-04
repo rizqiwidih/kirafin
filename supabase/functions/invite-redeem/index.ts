@@ -6,13 +6,14 @@ interface InviteRow {
   id: string;
   workspace_id: string;
   invite_code: string;
-  role: 'co_admin' | 'child' | 'viewer';
-  assigned_wallet_ids: string[];
   expires_at: string;
   max_uses: number;
   used_count: number;
   revoked_at: string | null;
 }
+
+const INVITE_COLUMNS =
+  'id, workspace_id, invite_code, expires_at, max_uses, used_count, revoked_at';
 
 function validateInviteActive(invite: InviteRow | null, nowMs: number): string | null {
   if (!invite) return 'Invite code not found.';
@@ -38,9 +39,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: invite, error } = await adminClient
         .from('workspace_invites')
-        .select(
-          'id, workspace_id, invite_code, role, assigned_wallet_ids, expires_at, max_uses, used_count, revoked_at',
-        )
+        .select(INVITE_COLUMNS)
         .eq('invite_code', code)
         .maybeSingle<InviteRow>();
 
@@ -60,9 +59,10 @@ Deno.serve(async (req: Request) => {
         .maybeSingle<{ name: string; type: string }>();
 
       return jsonOk({
+        workspace_id: invite.workspace_id,
         workspace_name: workspace?.name ?? 'Shared Workspace',
         workspace_type: workspace?.type ?? 'family',
-        role: invite.role,
+        role: 'member',
         expires_at: invite.expires_at,
       });
     }
@@ -73,17 +73,15 @@ Deno.serve(async (req: Request) => {
         return jsonError(401, 'UNAUTHORIZED', 'Authentication is required to redeem an invite.');
       }
 
-      const body = (await req.json()) as { invite_code?: string };
-      const code = body.invite_code?.trim().toUpperCase();
+      const body = (await req.json()) as { invite_code?: string; code?: string };
+      const code = (body.invite_code ?? body.code)?.trim().toUpperCase();
       if (!code) {
         return jsonError(400, 'VALIDATION_ERROR', 'invite_code is required.');
       }
 
       const { data: invite, error } = await adminClient
         .from('workspace_invites')
-        .select(
-          'id, workspace_id, invite_code, role, assigned_wallet_ids, expires_at, max_uses, used_count, revoked_at',
-        )
+        .select(INVITE_COLUMNS)
         .eq('invite_code', code)
         .maybeSingle<InviteRow>();
 
@@ -94,6 +92,19 @@ Deno.serve(async (req: Request) => {
       const invalidReason = validateInviteActive(invite, Date.now());
       if (invalidReason || !invite) {
         return jsonError(404, 'INVITE_EXPIRED', invalidReason ?? 'Invite unavailable.');
+      }
+
+      // Reject an existing member before consuming an invite use.
+      const { data: existingMember } = await adminClient
+        .from('workspace_members')
+        .select('id')
+        .eq('workspace_id', invite.workspace_id)
+        .eq('user_id', userId)
+        .is('deleted_at', null)
+        .maybeSingle<{ id: string }>();
+
+      if (existingMember) {
+        return jsonError(409, 'ALREADY_MEMBER', 'You already belong to this workspace.');
       }
 
       // Atomically claim one invite slot guarded by used_count < max_uses.
@@ -116,7 +127,7 @@ Deno.serve(async (req: Request) => {
           id: crypto.randomUUID(),
           workspace_id: invite.workspace_id,
           user_id: userId,
-          role: invite.role,
+          role: 'member',
           joined_at: nowIso,
           updated_at: nowIso,
           deleted_at: null,
@@ -128,26 +139,9 @@ Deno.serve(async (req: Request) => {
         return jsonError(500, 'INTERNAL_ERROR', memberError.message, true);
       }
 
-      if (invite.role === 'child' && invite.assigned_wallet_ids.length > 0) {
-        const assignmentRows = invite.assigned_wallet_ids.map((walletId) => ({
-          workspace_id: invite.workspace_id,
-          user_id: userId,
-          wallet_id: walletId,
-          assigned_by: userId,
-          created_at: nowIso,
-        }));
-        const { error: assignError } = await adminClient
-          .from('child_wallet_assignments')
-          .upsert(assignmentRows, { onConflict: 'workspace_id,user_id,wallet_id' });
-
-        if (assignError) {
-          return jsonError(500, 'INTERNAL_ERROR', assignError.message, true);
-        }
-      }
-
       return jsonOk({
         workspace_id: invite.workspace_id,
-        role: invite.role,
+        role: 'member',
       });
     }
 

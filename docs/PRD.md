@@ -13,7 +13,7 @@ Kirafin delivers two synchronized clients from one monorepo:
 
 1. **Individual Tracker (Personal Workspace):** wants fast daily logging, automatic Android bank/e-wallet capture, daily Safe-to-Spend visibility, emergency fund tracking, and zero friction when offline.
 2. **Couple (Shared Workspace):** shares living expenses, groceries, rent, and joint savings goals without maintaining separate manual ledgers.
-3. **Household / Family (Multi-Role Workspace):** parents manage household budgets, recurring bills, and a shared AI provider config while assigning dedicated allowance wallets to children (`child` role) or read-only reporting access to relatives (`viewer` role).
+3. **Household / Family (Shared Workspace):** one owner manages invites, workspace settings, and the shared AI provider config while every member keeps full read and write access to the shared ledger.
 
 ## 3. Core Product Principles
 
@@ -34,17 +34,17 @@ Users can belong to multiple workspaces simultaneously (for example: one Persona
 
 ### Role Matrix
 
-| Capability                                  | `admin` | `co_admin` | `child`                | `viewer`       |
-| ------------------------------------------- | ------- | ---------- | ---------------------- | -------------- |
-| View all workspace wallets & transactions   | Yes     | Yes        | Assigned wallets only  | Yes            |
-| Create / edit / delete transactions         | Yes     | Yes        | Assigned wallets only  | No             |
-| Create / edit / delete wallets              | Yes     | Yes        | No                     | No             |
-| Manage budgets, bills, goals, debts         | Yes     | Yes        | View assigned only     | View only      |
-| Configure Custom AI Base URL, Key & Model   | Yes     | No         | No                     | No             |
-| Invite / remove members & assign roles      | Yes     | No         | No                     | No             |
-| Assign wallets to `child` members           | Yes     | No         | No                     | No             |
-| Use Kira AI assistant (via workspace proxy) | Yes     | Yes        | Assigned wallets scope | Read-only chat |
-| Export workspace reports                    | Yes     | Yes        | No                     | Yes            |
+| Capability                                  | `owner` | `member` |
+| ------------------------------------------- | ------- | -------- |
+| View all workspace wallets & transactions   | Yes     | Yes      |
+| Create / edit / delete transactions         | Yes     | Yes      |
+| Create / edit / delete wallets              | Yes     | Yes      |
+| Manage budgets, bills, goals, debts         | Yes     | Yes      |
+| Configure Custom AI Base URL, Key & Model   | Yes     | No       |
+| Invite / remove members                     | Yes     | No       |
+| Change workspace settings or delete it      | Yes     | No       |
+| Use Kira AI assistant (via workspace proxy) | Yes     | Yes      |
+| Export workspace reports                    | Yes     | Yes      |
 
 ### Member Onboarding
 

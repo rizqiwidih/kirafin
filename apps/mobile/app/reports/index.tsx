@@ -9,6 +9,7 @@ import {
   updateStreakAndNetWorthTier,
 } from '@kirafin/core';
 import { radii, spacing } from '@kirafin/ui';
+import { useRouter } from 'expo-router';
 import { Flame, TrendingDown, TrendingUp } from 'lucide-react-native';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,6 +30,7 @@ import { usePreferencesStore, usePrivacyStore, useSessionStore } from '../../src
 
 export default function ReportsScreen() {
   const { tokens } = useAppTheme();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const workspaces = useSessionStore((s) => s.workspaces);
@@ -499,6 +501,13 @@ export default function ReportsScreen() {
               ? `Streak aktif: ${streakInfo.currentStreakDays} hari (rekor terpanjang: ${streakInfo.longestStreakDays} hari)`
               : `Active streak: ${streakInfo.currentStreakDays} days (best: ${streakInfo.longestStreakDays} days)`}
           </Text>
+          <Text
+            accessibilityRole="button"
+            onPress={() => router.push('/reports/streak')}
+            style={[styles.helper, { color: tokens.accentText, fontWeight: '600' }]}
+          >
+            {isId ? 'Lihat streak' : 'View streak'}
+          </Text>
         </View>
       ) : null}
 
@@ -547,12 +556,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   gaugeValue: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 24,
     fontVariant: ['tabular-nums'],
   },
   gaugeMax: {
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 11,
   },
   heroMeta: {
@@ -572,11 +581,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   pillarLabel: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 13,
   },
   pillarScore: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
@@ -596,11 +605,11 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   sectionTitle: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 15,
   },
   badgeText: {
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
@@ -620,11 +629,11 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   cashLabel: {
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 12,
   },
   cashNum: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 15,
     fontVariant: ['tabular-nums'],
   },
@@ -643,12 +652,12 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   heroAmount: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 26,
     fontVariant: ['tabular-nums'],
   },
   helper: {
-    fontFamily: 'PlusJakartaSans_400Regular',
+    fontFamily: 'SpaceGrotesk_400Regular',
     fontSize: 13,
     lineHeight: 19,
   },

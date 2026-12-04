@@ -72,6 +72,7 @@ import {
 } from '../../src/stores';
 import { triggerHaptic } from '../../src/utils/haptics';
 import { pushWidgetSnapshotUpdate } from '../../src/widget/widgetTaskHandler';
+import { canUseLedger } from '../../src/workspace/permissions';
 
 export default function HomeScreen() {
   const { tokens } = useAppTheme();
@@ -497,7 +498,7 @@ export default function HomeScreen() {
                 tailSize={19}
               />
 
-              {activeRole !== 'viewer' ? (
+              {canUseLedger(activeRole) ? (
                 <View style={styles.heroCtaRow}>
                   <Pressable
                     accessibilityRole="button"
@@ -937,7 +938,7 @@ export default function HomeScreen() {
                   ? 'Ketuk tombol + Catat di atas untuk mencatat pemasukan atau pengeluaran pertama Anda.'
                   : 'Tap + Log above to record your first income or expense.'}
               </Text>
-              {activeRole !== 'viewer' ? (
+              {canUseLedger(activeRole) ? (
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => router.push('/quick-add/keypad')}
@@ -1079,7 +1080,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarInitials: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 15,
   },
   workspacePill: {
@@ -1092,7 +1093,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   workspacePillText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 13,
     flexShrink: 1,
   },
@@ -1110,7 +1111,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   streakText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
@@ -1139,7 +1140,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   tickerItem: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
@@ -1155,7 +1156,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   heroLabel: {
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 13,
   },
   heroCtaRow: {
@@ -1172,7 +1173,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   heroPrimaryText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 14,
   },
   heroSecondaryPill: {
@@ -1184,7 +1185,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   heroSecondaryText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 13,
   },
   walletPeekTab: {
@@ -1199,7 +1200,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   walletPeekCount: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 14,
     color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
@@ -1223,19 +1224,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   cardEyebrow: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 13,
   },
   cardDateRange: {
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 11,
   },
   bigCountText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 22,
   },
   cardCaption: {
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 12,
   },
   progressTrack: {
@@ -1264,11 +1265,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   bannerTitle: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 14,
   },
   bannerSubtitle: {
-    fontFamily: 'PlusJakartaSans_400Regular',
+    fontFamily: 'SpaceGrotesk_400Regular',
     fontSize: 13,
   },
   bannerActions: {
@@ -1283,7 +1284,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   bannerBtnText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 13,
   },
   whiteSheetContainer: {
@@ -1311,7 +1312,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   sheetTitle: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 17,
   },
   sheetViewAllBtn: {
@@ -1322,7 +1323,7 @@ const styles = StyleSheet.create({
     paddingLeft: 8,
   },
   sheetViewAllText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 13,
   },
   sheetListCard: {
@@ -1334,12 +1335,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sheetEmptyTitle: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 15,
     textAlign: 'center',
   },
   sheetEmptyDesc: {
-    fontFamily: 'PlusJakartaSans_400Regular',
+    fontFamily: 'SpaceGrotesk_400Regular',
     fontSize: 13,
     lineHeight: 19,
     textAlign: 'center',
@@ -1369,15 +1370,15 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   txTitle: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 14,
   },
   txMeta: {
-    fontFamily: 'PlusJakartaSans_400Regular',
+    fontFamily: 'SpaceGrotesk_400Regular',
     fontSize: 12,
   },
   txAmount: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 14,
     fontVariant: ['tabular-nums'],
   },

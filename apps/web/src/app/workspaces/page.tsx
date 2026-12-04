@@ -1,12 +1,6 @@
 'use client';
 
-import {
-  generateInviteCode,
-  type MemberRole,
-  type WalletEntity,
-  type WorkspaceEntity,
-  type WorkspaceType,
-} from '@kirafin/core';
+import { generateInviteCode, type WorkspaceEntity, type WorkspaceType } from '@kirafin/core';
 import Link from 'next/link';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { QrCodeSvg } from '../../components/QrCodeSvg';
@@ -25,18 +19,11 @@ export default function WorkspacesPage() {
   const [workspaces, setWorkspaces] = useState<WorkspaceEntity[]>([]);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(null);
   const [members, setMembers] = useState<WorkspaceMemberRecord[]>([]);
-  const [wallets, setWallets] = useState<WalletEntity[]>([]);
   const [invites, setInvites] = useState<WorkspaceInviteRecord[]>([]);
 
   const [newWsName, setNewWsName] = useState('');
   const [newWsType, setNewWsType] = useState<WorkspaceType>('family');
-
-  const [inviteRole, setInviteRole] = useState<'co_admin' | 'child' | 'viewer'>('child');
-  const [selectedChildWallets, setSelectedChildWallets] = useState<string[]>([]);
   const [joinCodeInput, setJoinCodeInput] = useState('');
-
-  const [editingChildUserId, setEditingChildUserId] = useState<string | null>(null);
-  const [childChecklistIds, setChildChecklistIds] = useState<string[]>([]);
 
   const loadWorkspaceState = useCallback(async (preferredWorkspaceId?: string | null) => {
     setLoading(true);
@@ -54,7 +41,7 @@ export default function WorkspacesPage() {
         await repo.ensureCreatorMembership({
           workspaceId: created.workspace.id,
           userId: LOCAL_USER_ID,
-          role: 'admin',
+          role: 'owner',
         });
         list = [created.workspace];
       }
@@ -68,13 +55,11 @@ export default function WorkspacesPage() {
       setActiveWorkspaceId(targetId);
 
       if (targetId) {
-        const [wsMembers, wsWallets, wsInvites] = await Promise.all([
+        const [wsMembers, wsInvites] = await Promise.all([
           repo.listWorkspaceMembers(targetId),
-          repo.listWallets({ workspaceId: targetId, role: 'admin', userId: LOCAL_USER_ID }),
           repo.listLocalInvites(targetId),
         ]);
         setMembers(wsMembers);
-        setWallets(wsWallets);
         setInvites(wsInvites);
       }
     } catch (err) {
@@ -103,7 +88,7 @@ export default function WorkspacesPage() {
       await repo.ensureCreatorMembership({
         workspaceId: created.workspace.id,
         userId: LOCAL_USER_ID,
-        role: 'admin',
+        role: 'owner',
       });
       setNewWsName('');
       setStatusMessage(`Created workspace "${created.workspace.name}".`);
@@ -113,35 +98,12 @@ export default function WorkspacesPage() {
     }
   }
 
-  async function handleRoleChange(memberId: string, role: MemberRole) {
-    const repo = createWebRepository();
-    await repo.updateMemberRole({ memberId, role });
-    setStatusMessage(`Updated member role to ${role}.`);
-    await loadWorkspaceState(activeWorkspaceId);
-  }
-
-  async function openChildWalletChecklist(userId: string) {
+  async function handleRemoveMember(memberId: string) {
     if (!activeWorkspaceId) return;
     const repo = createWebRepository();
-    const assigned = await repo.listChildAssignedWalletIds({
-      workspaceId: activeWorkspaceId,
-      userId,
-    });
-    setEditingChildUserId(userId);
-    setChildChecklistIds(assigned);
-  }
-
-  async function handleSaveChildWallets() {
-    if (!activeWorkspaceId || !editingChildUserId) return;
-    const repo = createWebRepository();
-    await repo.setChildWalletAssignments({
-      workspaceId: activeWorkspaceId,
-      userId: editingChildUserId,
-      walletIds: childChecklistIds,
-      assignedBy: LOCAL_USER_ID,
-    });
-    setEditingChildUserId(null);
-    setStatusMessage('Saved child wallet access permissions.');
+    await repo.removeMember({ workspaceId: activeWorkspaceId, memberId });
+    setStatusMessage('Removed workspace member.');
+    await loadWorkspaceState(activeWorkspaceId);
   }
 
   async function handleCreateInvite() {
@@ -153,8 +115,7 @@ export default function WorkspacesPage() {
     await repo.saveLocalInvite({
       workspaceId: activeWorkspaceId,
       inviteCode: code,
-      role: inviteRole,
-      assignedWalletIds: inviteRole === 'child' ? selectedChildWallets : [],
+      role: 'member',
       createdBy: LOCAL_USER_ID,
       expiresAt,
       maxUses: 5,
@@ -182,6 +143,9 @@ export default function WorkspacesPage() {
     setStatusMessage('Signed out and wiped all local workspace tables.');
     await loadWorkspaceState(null);
   }
+
+  const currentRole =
+    members.find((member) => member.userId === LOCAL_USER_ID)?.role ?? ('owner' as const);
 
   return (
     <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)]">
@@ -326,7 +290,11 @@ export default function WorkspacesPage() {
             </section>
 
             <section className="flex flex-col gap-4 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
-              <h2 className="text-base font-bold">Members & Child Wallet Isolation</h2>
+              <h2 className="text-base font-bold">Members & Roles</h2>
+              <p className="text-sm text-[var(--text-secondary)]">
+                One owner keeps membership, invites, and workspace settings. Members read and write
+                the shared ledger.
+              </p>
               {members.length === 0 ? (
                 <p className="text-sm text-[var(--text-secondary)]">
                   No members synced yet for this workspace.
@@ -342,27 +310,17 @@ export default function WorkspacesPage() {
                         <span className="font-mono text-xs text-[var(--text-primary)]">
                           {member.userId}
                         </span>
-                        <select
-                          aria-label={`Role for ${member.userId}`}
-                          value={member.role}
-                          onChange={(e) =>
-                            void handleRoleChange(member.id, e.target.value as MemberRole)
-                          }
-                          className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--surface)] px-2 text-xs font-semibold"
-                        >
-                          <option value="admin">admin</option>
-                          <option value="co_admin">co_admin</option>
-                          <option value="child">child</option>
-                          <option value="viewer">viewer</option>
-                        </select>
+                        <span className="text-xs font-semibold uppercase text-[var(--text-muted)]">
+                          {member.role}
+                        </span>
                       </div>
-                      {member.role === 'child' ? (
+                      {currentRole === 'owner' && member.userId !== LOCAL_USER_ID ? (
                         <button
                           type="button"
-                          onClick={() => void openChildWalletChecklist(member.userId)}
-                          className="min-h-[44px] self-start cursor-pointer rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold"
+                          onClick={() => void handleRemoveMember(member.id)}
+                          className="min-h-[44px] self-start cursor-pointer rounded-[8px] border border-[var(--danger)] px-3 text-xs font-semibold text-[var(--danger)]"
                         >
-                          Assign Allowed Wallets
+                          Remove Member
                         </button>
                       ) : null}
                     </div>
@@ -370,67 +328,12 @@ export default function WorkspacesPage() {
                 </div>
               )}
 
-              {editingChildUserId ? (
-                <div className="rounded-[10px] border border-[var(--accent)] bg-[var(--surface-elevated)] p-4">
-                  <h3 className="text-sm font-bold">Allowed Wallets for {editingChildUserId}</h3>
-                  <div className="mt-2 flex flex-col gap-2">
-                    {wallets.map((w) => {
-                      const checked = childChecklistIds.includes(w.id);
-                      return (
-                        <label
-                          key={w.id}
-                          className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() =>
-                              setChildChecklistIds((prev) =>
-                                prev.includes(w.id)
-                                  ? prev.filter((id) => id !== w.id)
-                                  : [...prev, w.id],
-                              )
-                            }
-                          />
-                          <span>{w.name}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                  <div className="mt-3 flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void handleSaveChildWallets()}
-                      className="min-h-[44px] cursor-pointer rounded-[8px] bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)]"
-                    >
-                      Save Wallet Permissions
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingChildUserId(null)}
-                      className="min-h-[44px] cursor-pointer rounded-[8px] border border-[var(--border-control)] px-4 text-xs font-semibold"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              ) : null}
-
               <div className="border-t border-[var(--border-subtle)] pt-4">
                 <h3 className="text-sm font-bold">Create Invite (Code + Link + QR)</h3>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                  Every invite joins as a member.
+                </p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <select
-                    aria-label="Invite role"
-                    value={inviteRole}
-                    onChange={(e) =>
-                      setInviteRole(e.target.value as 'co_admin' | 'child' | 'viewer')
-                    }
-                    className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
-                  >
-                    <option value="co_admin">Co-Admin</option>
-                    <option value="child">Child</option>
-                    <option value="viewer">Viewer</option>
-                  </select>
                   <button
                     type="button"
                     onClick={() => void handleCreateInvite()}
@@ -439,34 +342,6 @@ export default function WorkspacesPage() {
                     Generate Invite
                   </button>
                 </div>
-
-                {inviteRole === 'child' && wallets.length > 0 ? (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {wallets.map((w) => {
-                      const active = selectedChildWallets.includes(w.id);
-                      return (
-                        <button
-                          key={w.id}
-                          type="button"
-                          onClick={() =>
-                            setSelectedChildWallets((prev) =>
-                              prev.includes(w.id)
-                                ? prev.filter((id) => id !== w.id)
-                                : [...prev, w.id],
-                            )
-                          }
-                          className={`min-h-[44px] cursor-pointer rounded-[8px] border px-3 text-xs font-semibold ${
-                            active
-                              ? 'border-[var(--accent)] bg-[var(--surface-elevated)]'
-                              : 'border-[var(--border-subtle)] bg-[var(--bg)]'
-                          }`}
-                        >
-                          {w.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : null}
 
                 {invites.length > 0 ? (
                   <div className="mt-4 flex flex-col gap-3">

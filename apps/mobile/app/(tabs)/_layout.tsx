@@ -6,8 +6,10 @@ import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
+import { tabBarStyle } from '../../src/navigation/style';
 import { usePreferencesStore, useSessionStore } from '../../src/stores';
 import { triggerHaptic } from '../../src/utils/haptics';
+import { canUseLedger } from '../../src/workspace/permissions';
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
@@ -33,6 +35,7 @@ function KirafinBottomBar({ state, descriptors, navigation }: TabBarProps) {
   const router = useRouter();
   const activeRole = useSessionStore((s) => s.activeRole);
   const locale = usePreferencesStore((s) => s.resolvedLocale);
+  const bar = tabBarStyle(tokens);
 
   const leftRoutes = state.routes.filter((r) => LEFT_TAB_NAMES.has(r.name));
   const rightRoutes = state.routes.filter((r) => RIGHT_TAB_NAMES.has(r.name));
@@ -42,7 +45,7 @@ function KirafinBottomBar({ state, descriptors, navigation }: TabBarProps) {
     const { options } = descriptors[route.key] ?? {};
     const label = typeof options?.title === 'string' ? options.title : route.name;
     const isFocused = state.index === index;
-    const iconColor = isFocused ? tokens.accentText : tokens.textSecondary;
+    const iconColor = isFocused ? bar.activeLabel : tokens.textSecondary;
 
     return (
       <Pressable
@@ -61,7 +64,13 @@ function KirafinBottomBar({ state, descriptors, navigation }: TabBarProps) {
             navigation.navigate(route.name);
           }
         }}
-        style={styles.tabItem}
+        style={[
+          styles.tabItem,
+          {
+            backgroundColor: isFocused ? bar.activeTint : 'transparent',
+            borderRadius: radii.full,
+          },
+        ]}
       >
         {renderTabIcon(route.name, iconColor)}
         <Text
@@ -70,7 +79,7 @@ function KirafinBottomBar({ state, descriptors, navigation }: TabBarProps) {
             styles.tabLabel,
             {
               color: iconColor,
-              fontFamily: isFocused ? 'PlusJakartaSans_700Bold' : 'PlusJakartaSans_500Medium',
+              fontFamily: isFocused ? 'SpaceGrotesk_700Bold' : 'SpaceGrotesk_500Medium',
             },
           ]}
         >
@@ -94,15 +103,16 @@ function KirafinBottomBar({ state, descriptors, navigation }: TabBarProps) {
         style={[
           styles.floatingCapsule,
           {
-            backgroundColor: tokens.surface,
-            borderColor: tokens.borderSubtle,
+            height: bar.height,
+            backgroundColor: bar.backgroundColor,
+            borderColor: bar.borderColor,
             borderRadius: radii.full,
           },
         ]}
       >
         {leftRoutes.map(renderTabButton)}
 
-        {activeRole !== 'viewer' ? (
+        {canUseLedger(activeRole) ? (
           <View style={styles.fabSlot}>
             <Pressable
               accessibilityRole="button"

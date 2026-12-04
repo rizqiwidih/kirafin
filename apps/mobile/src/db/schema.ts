@@ -73,14 +73,6 @@ export const walletLocalMediaTable = sqliteTable('wallet_local_media', {
   updatedAt: text('updated_at').notNull(),
 });
 
-export const childWalletAssignmentsTable = sqliteTable('child_wallet_assignments', {
-  workspaceId: text('workspace_id').notNull(),
-  userId: text('user_id').notNull(),
-  walletId: text('wallet_id').notNull(),
-  assignedBy: text('assigned_by').notNull(),
-  createdAt: text('created_at').notNull(),
-});
-
 export const categoriesTable = sqliteTable('categories', {
   id: text('id').primaryKey(),
   workspaceId: text('workspace_id').notNull(),
@@ -202,6 +194,78 @@ export const debtPaymentsTable = sqliteTable('debt_payments', {
   updatedByDeviceId: text('updated_by_device_id').notNull().default('local'),
 });
 
+export const coupleLoansTable = sqliteTable('couple_loans', {
+  id: text('id').primaryKey(),
+  workspaceId: text('workspace_id').notNull(),
+  lenderUserId: text('lender_user_id').notNull(),
+  borrowerUserId: text('borrower_user_id').notNull(),
+  principalMinor: integer('principal_minor').notNull(),
+  remainingMinor: integer('remaining_minor').notNull(),
+  dueDate: text('due_date'),
+  note: text('note'),
+  status: text('status').notNull().default('open'),
+  updatedAt: text('updated_at').notNull(),
+  deletedAt: text('deleted_at'),
+  version: integer('version').notNull().default(1),
+  updatedByDeviceId: text('updated_by_device_id').notNull().default('local'),
+});
+
+export const coupleLoanPaymentsTable = sqliteTable('couple_loan_payments', {
+  id: text('id').primaryKey(),
+  workspaceId: text('workspace_id').notNull(),
+  loanId: text('loan_id').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  paidAt: text('paid_at').notNull(),
+  transactionId: text('transaction_id'),
+  updatedAt: text('updated_at').notNull(),
+  deletedAt: text('deleted_at'),
+  version: integer('version').notNull().default(1),
+  updatedByDeviceId: text('updated_by_device_id').notNull().default('local'),
+});
+
+export const creditCardStatementsTable = sqliteTable('credit_card_statements', {
+  id: text('id').primaryKey(),
+  workspaceId: text('workspace_id').notNull(),
+  walletId: text('wallet_id').notNull(),
+  cycleKey: text('cycle_key').notNull(),
+  statementMinor: integer('statement_minor').notNull(),
+  minimumDueMinor: integer('minimum_due_minor').notNull(),
+  closeDate: text('close_date').notNull(),
+  dueDate: text('due_date').notNull(),
+  paidAt: text('paid_at'),
+  paymentTransactionId: text('payment_transaction_id'),
+  updatedAt: text('updated_at').notNull(),
+  deletedAt: text('deleted_at'),
+  version: integer('version').notNull().default(1),
+  updatedByDeviceId: text('updated_by_device_id').notNull().default('local'),
+});
+
+export const duplicateDismissalsTable = sqliteTable('duplicate_dismissals', {
+  id: text('id').primaryKey(),
+  workspaceId: text('workspace_id').notNull(),
+  signature: text('signature').notNull(),
+  kind: text('kind').notNull().default('pair'),
+  transactionId: text('transaction_id'),
+  dismissedBy: text('dismissed_by'),
+  updatedAt: text('updated_at').notNull(),
+  deletedAt: text('deleted_at'),
+  version: integer('version').notNull().default(1),
+  updatedByDeviceId: text('updated_by_device_id').notNull().default('local'),
+});
+
+export const emoneyTerminalsTable = sqliteTable('emoney_terminals', {
+  id: text('id').primaryKey(),
+  workspaceId: text('workspace_id').notNull(),
+  terminalId: text('terminal_id').notNull(),
+  label: text('label').notNull(),
+  categoryId: text('category_id'),
+  lastSeenAt: text('last_seen_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  deletedAt: text('deleted_at'),
+  version: integer('version').notNull().default(1),
+  updatedByDeviceId: text('updated_by_device_id').notNull().default('local'),
+});
+
 export const syncOutboxTable = sqliteTable('sync_outbox', {
   mutationId: text('mutation_id').primaryKey(),
   workspaceId: text('workspace_id').notNull(),
@@ -234,7 +298,6 @@ export const workspaceInvitesTable = sqliteTable('workspace_invites', {
   workspaceId: text('workspace_id').notNull(),
   inviteCode: text('invite_code').notNull(),
   role: text('role').notNull(),
-  assignedWalletIdsJson: text('assigned_wallet_ids_json').notNull().default('[]'),
   createdBy: text('created_by').notNull(),
   expiresAt: text('expires_at').notNull(),
   maxUses: integer('max_uses').notNull().default(1),

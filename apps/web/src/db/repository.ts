@@ -1,6 +1,7 @@
 import {
   type AssetClass,
   AutoCategoryRuleEntitySchema,
+  applyLoanPayment,
   BudgetEntitySchema,
   buildDefaultCategorySeeds,
   buildSplitBillPlan,
@@ -176,16 +177,7 @@ export function createWebRepository(db: KirafinDexieDb = getWebDb()) {
         .filter((w) => !w.deletedAt)
         .toArray();
 
-      if (params.role !== 'child') {
-        return allWallets;
-      }
-
-      const assignments = await db.childWalletAssignments
-        .where('[workspaceId+userId]')
-        .equals([params.workspaceId, params.userId])
-        .toArray();
-      const allowedIds = new Set(assignments.map((a) => a.walletId));
-      return allWallets.filter((w) => allowedIds.has(w.id));
+      return allWallets;
     },
 
     async createWallet(params: {
@@ -928,7 +920,7 @@ export function createWebRepository(db: KirafinDexieDb = getWebDb()) {
         id: existing?.id ?? generateUuidV7(),
         workspaceId: params.workspaceId,
         userId: params.userId,
-        role: params.role ?? 'admin',
+        role: params.role ?? 'owner',
         joinedAt: existing?.joinedAt ?? nowIso,
         updatedAt: nowIso,
         deletedAt: null,
@@ -945,55 +937,32 @@ export function createWebRepository(db: KirafinDexieDb = getWebDb()) {
         .toArray();
     },
 
-    async updateMemberRole(params: { memberId: string; role: MemberRole }) {
+    async removeMember(params: { workspaceId: string; memberId: string }) {
       const nowIso = new Date().toISOString();
-      await db.workspaceMembers.update(params.memberId, {
-        role: params.role,
-        updatedAt: nowIso,
-      });
-    },
-
-    async listChildAssignedWalletIds(params: { workspaceId: string; userId: string }) {
-      const rows = await db.childWalletAssignments
-        .where('[workspaceId+userId]')
-        .equals([params.workspaceId, params.userId])
-        .toArray();
-      return rows.map((row) => row.walletId);
-    },
-
-    async setChildWalletAssignments(params: {
-      workspaceId: string;
-      userId: string;
-      walletIds: readonly string[];
-      assignedBy: string;
-    }) {
-      const nowIso = new Date().toISOString();
-      await db.transaction('rw', [db.childWalletAssignments], async () => {
-        const existing = await db.childWalletAssignments
-          .where('[workspaceId+userId]')
-          .equals([params.workspaceId, params.userId])
-          .toArray();
-        for (const item of existing) {
-          await db.childWalletAssignments.delete(item.compositeId);
-        }
-        for (const walletId of params.walletIds) {
-          await db.childWalletAssignments.put({
-            compositeId: `${params.workspaceId}:${params.userId}:${walletId}`,
-            workspaceId: params.workspaceId,
-            userId: params.userId,
-            walletId,
-            assignedBy: params.assignedBy,
-            createdAt: nowIso,
-          });
-        }
+      const member = await db.workspaceMembers.get(params.memberId);
+      if (!member) {
+        return;
+      }
+      const updated = { ...member, deletedAt: nowIso, updatedAt: nowIso };
+      await db.transaction('rw', [db.workspaceMembers, db.syncOutbox], async () => {
+        await db.workspaceMembers.put(updated);
+        await db.syncOutbox.put(
+          createOutboxEntry(
+            params.workspaceId,
+            'workspace_members',
+            params.memberId,
+            'upsert',
+            updated,
+            nowIso,
+          ),
+        );
       });
     },
 
     async saveLocalInvite(params: {
       workspaceId: string;
       inviteCode: string;
-      role: 'co_admin' | 'child' | 'viewer';
-      assignedWalletIds: readonly string[];
+      role: 'member';
       createdBy: string;
       expiresAt: string;
       maxUses: number;
@@ -1004,7 +973,6 @@ export function createWebRepository(db: KirafinDexieDb = getWebDb()) {
         workspaceId: params.workspaceId,
         inviteCode: params.inviteCode,
         role: params.role,
-        assignedWalletIds: [...params.assignedWalletIds],
         createdBy: params.createdBy,
         expiresAt: params.expiresAt,
         maxUses: params.maxUses,
@@ -1088,6 +1056,328 @@ export function createWebRepository(db: KirafinDexieDb = getWebDb()) {
         );
       });
       return record;
+    },
+
+    async listEmoneyTerminals(workspaceId: string) {
+      return db.emoneyTerminals
+        .where('workspaceId')
+        .equals(workspaceId)
+        .filter((row) => !row.deletedAt)
+        .toArray();
+    },
+
+    async upsertEmoneyTerminalWithOutbox(params: {
+      workspaceId: string;
+      terminalId: string;
+      label: string;
+      categoryId?: string | null;
+    }) {
+      const nowIso = new Date().toISOString();
+      const existing = await db.emoneyTerminals
+        .where('[workspaceId+terminalId]')
+        .equals([params.workspaceId, params.terminalId])
+        .first();
+      const record = {
+        id: existing?.id ?? generateUuidV7(),
+        workspaceId: params.workspaceId,
+        terminalId: params.terminalId,
+        label: params.label,
+        categoryId: params.categoryId ?? existing?.categoryId ?? null,
+        lastSeenAt: nowIso,
+        updatedAt: nowIso,
+        deletedAt: null,
+        version: (existing?.version ?? 0) + 1,
+        updatedByDeviceId: 'web-local',
+      };
+      await db.transaction('rw', [db.emoneyTerminals, db.syncOutbox], async () => {
+        await db.emoneyTerminals.put(record);
+        await db.syncOutbox.put(
+          createOutboxEntry(
+            params.workspaceId,
+            'emoney_terminals',
+            record.id,
+            'upsert',
+            record,
+            nowIso,
+          ),
+        );
+      });
+      return record;
+    },
+
+    async listDuplicateDismissals(workspaceId: string) {
+      return db.duplicateDismissals
+        .where('workspaceId')
+        .equals(workspaceId)
+        .filter((row) => !row.deletedAt)
+        .toArray();
+    },
+
+    async dismissDuplicateWithOutbox(params: {
+      workspaceId: string;
+      signature: string;
+      transactionId?: string | null;
+      dismissedBy: string;
+    }) {
+      const existing = await db.duplicateDismissals
+        .where('[workspaceId+signature]')
+        .equals([params.workspaceId, params.signature])
+        .first();
+      if (existing) {
+        return existing;
+      }
+      const nowIso = new Date().toISOString();
+      const record = {
+        id: generateUuidV7(),
+        workspaceId: params.workspaceId,
+        signature: params.signature,
+        kind: 'pair',
+        transactionId: params.transactionId ?? null,
+        dismissedBy: params.dismissedBy,
+        updatedAt: nowIso,
+        deletedAt: null,
+        version: 1,
+        updatedByDeviceId: 'web-local',
+      };
+      await db.transaction('rw', [db.duplicateDismissals, db.syncOutbox], async () => {
+        await db.duplicateDismissals.put(record);
+        await db.syncOutbox.put(
+          createOutboxEntry(
+            params.workspaceId,
+            'duplicate_dismissals',
+            record.id,
+            'upsert',
+            record,
+            nowIso,
+          ),
+        );
+      });
+      return record;
+    },
+
+    async listCardStatements(workspaceId: string) {
+      return db.creditCardStatements
+        .where('workspaceId')
+        .equals(workspaceId)
+        .filter((statement) => !statement.deletedAt)
+        .toArray();
+    },
+
+    async saveCardStatementWithOutbox(params: {
+      workspaceId: string;
+      walletId: string;
+      cycleKey: string;
+      statementMinor: number;
+      minimumDueMinor: number;
+      closeDate: string;
+      dueDate: string;
+    }) {
+      const nowIso = new Date().toISOString();
+      const existing = await db.creditCardStatements
+        .where('[walletId+cycleKey]')
+        .equals([params.walletId, params.cycleKey])
+        .first();
+      const rowId = existing?.id ?? generateUuidV7();
+      const record = {
+        id: rowId,
+        workspaceId: params.workspaceId,
+        walletId: params.walletId,
+        cycleKey: params.cycleKey,
+        statementMinor: params.statementMinor,
+        minimumDueMinor: params.minimumDueMinor,
+        closeDate: params.closeDate,
+        dueDate: params.dueDate,
+        paidAt: existing?.paidAt ?? null,
+        paymentTransactionId: existing?.paymentTransactionId ?? null,
+        updatedAt: nowIso,
+        deletedAt: null,
+        version: (existing?.version ?? 0) + 1,
+        updatedByDeviceId: 'web-local',
+      };
+      await db.transaction('rw', [db.creditCardStatements, db.syncOutbox], async () => {
+        await db.creditCardStatements.put(record);
+        await db.syncOutbox.put(
+          createOutboxEntry(
+            params.workspaceId,
+            'credit_card_statements',
+            rowId,
+            'upsert',
+            record,
+            nowIso,
+          ),
+        );
+      });
+      return record;
+    },
+
+    async payCardStatementWithOutbox(params: {
+      workspaceId: string;
+      statementId: string;
+      sourceWalletId: string;
+      amountMinor: number;
+      createdBy: string;
+    }) {
+      const statement = await db.creditCardStatements.get(params.statementId);
+      if (!statement) {
+        throw new Error('Statement not found');
+      }
+      if (statement.paidAt) {
+        return {
+          statementId: statement.id,
+          transactionId: statement.paymentTransactionId ?? '',
+        };
+      }
+      const tx = await this.recordTransactionWithOutbox({
+        workspaceId: params.workspaceId,
+        walletId: params.sourceWalletId,
+        counterpartyWalletId: statement.walletId,
+        type: 'transfer',
+        amountMinor: params.amountMinor,
+        note: `Card statement ${statement.cycleKey}`,
+        createdBy: params.createdBy,
+      });
+      const nowIso = new Date().toISOString();
+      const updated = {
+        ...statement,
+        paidAt: nowIso,
+        paymentTransactionId: tx.id,
+        updatedAt: nowIso,
+        version: statement.version + 1,
+      };
+      await db.transaction('rw', [db.creditCardStatements, db.syncOutbox], async () => {
+        await db.creditCardStatements.put(updated);
+        await db.syncOutbox.put(
+          createOutboxEntry(
+            params.workspaceId,
+            'credit_card_statements',
+            statement.id,
+            'upsert',
+            updated,
+            nowIso,
+          ),
+        );
+      });
+      return { statementId: statement.id, transactionId: tx.id };
+    },
+
+    async listCoupleLoans(workspaceId: string) {
+      return db.coupleLoans
+        .where('workspaceId')
+        .equals(workspaceId)
+        .filter((loan) => !loan.deletedAt)
+        .toArray();
+    },
+
+    async listCoupleLoanPayments(loanId: string) {
+      return db.coupleLoanPayments
+        .where('loanId')
+        .equals(loanId)
+        .filter((payment) => !payment.deletedAt)
+        .toArray();
+    },
+
+    async upsertCoupleLoanWithOutbox(params: {
+      id?: string;
+      workspaceId: string;
+      lenderUserId: string;
+      borrowerUserId: string;
+      principalMinor: number;
+      remainingMinor: number;
+      dueDate?: string | null;
+      note?: string | null;
+    }) {
+      const nowIso = new Date().toISOString();
+      const rowId = params.id ?? generateUuidV7();
+      const existing = await db.coupleLoans.get(rowId);
+      const record = {
+        id: rowId,
+        workspaceId: params.workspaceId,
+        lenderUserId: params.lenderUserId,
+        borrowerUserId: params.borrowerUserId,
+        principalMinor: params.principalMinor,
+        remainingMinor: params.remainingMinor,
+        dueDate: params.dueDate ?? null,
+        note: params.note ?? null,
+        status: (params.remainingMinor === 0 ? 'settled' : 'open') as 'open' | 'settled',
+        updatedAt: nowIso,
+        deletedAt: null,
+        version: (existing?.version ?? 0) + 1,
+        updatedByDeviceId: 'web-local',
+      };
+      await db.transaction('rw', [db.coupleLoans, db.syncOutbox], async () => {
+        await db.coupleLoans.put(record);
+        await db.syncOutbox.put(
+          createOutboxEntry(params.workspaceId, 'couple_loans', rowId, 'upsert', record, nowIso),
+        );
+      });
+      return record;
+    },
+
+    async recordCoupleLoanPaymentWithOutbox(params: {
+      workspaceId: string;
+      loanId: string;
+      amountMinor: number;
+      paidAt?: string;
+      transactionId?: string | null;
+    }) {
+      const nowIso = new Date().toISOString();
+      const loan = await db.coupleLoans.get(params.loanId);
+      if (!loan) {
+        throw new Error('Couple loan not found');
+      }
+      const paymentMinor = Math.min(params.amountMinor, loan.remainingMinor);
+      if (paymentMinor <= 0) {
+        throw new Error('Payment must be positive');
+      }
+      const updated = applyLoanPayment(loan, paymentMinor);
+      const payment = {
+        id: generateUuidV7(),
+        workspaceId: params.workspaceId,
+        loanId: params.loanId,
+        amountMinor: paymentMinor,
+        paidAt: params.paidAt ?? nowIso,
+        transactionId: params.transactionId ?? null,
+        updatedAt: nowIso,
+        deletedAt: null,
+        version: 1,
+        updatedByDeviceId: 'web-local',
+      };
+      const loanRecord = {
+        ...loan,
+        remainingMinor: updated.remainingMinor,
+        status: updated.status,
+        updatedAt: nowIso,
+        version: loan.version + 1,
+      };
+      await db.transaction(
+        'rw',
+        [db.coupleLoans, db.coupleLoanPayments, db.syncOutbox],
+        async () => {
+          await db.coupleLoans.put(loanRecord);
+          await db.coupleLoanPayments.put(payment);
+          await db.syncOutbox.put(
+            createOutboxEntry(
+              params.workspaceId,
+              'couple_loans',
+              params.loanId,
+              'upsert',
+              loanRecord,
+              nowIso,
+            ),
+          );
+          await db.syncOutbox.put(
+            createOutboxEntry(
+              params.workspaceId,
+              'couple_loan_payments',
+              payment.id,
+              'upsert',
+              payment,
+              nowIso,
+            ),
+          );
+        },
+      );
+      return { loan: loanRecord, payment };
     },
 
     async listGoals(workspaceId: string) {

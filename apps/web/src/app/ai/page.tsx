@@ -62,7 +62,7 @@ export default function WebKiraChatPage() {
       const repo = createWebRepository();
       const wallets = await repo.listWallets({
         workspaceId,
-        role: 'admin',
+        role: 'owner',
         userId: 'local-owner',
       });
       const res = await invokeWebKiraProxy({
@@ -102,7 +102,7 @@ export default function WebKiraChatPage() {
     const repo = createWebRepository();
     const wallets = await repo.listWallets({
       workspaceId,
-      role: 'admin',
+      role: 'owner',
       userId: 'local-owner',
     });
     const wallet = wallets[0];

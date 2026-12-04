@@ -1,6 +1,7 @@
 import {
   type AssetClass,
   AutoCategoryRuleEntitySchema,
+  applyLoanPayment,
   BUILTIN_INDONESIAN_NOTIFICATION_RULES,
   type BudgetBucket,
   BudgetEntitySchema,
@@ -40,9 +41,13 @@ import {
   billsSubscriptionsTable,
   budgetsTable,
   categoriesTable,
-  childWalletAssignmentsTable,
+  coupleLoanPaymentsTable,
+  coupleLoansTable,
+  creditCardStatementsTable,
   debtPaymentsTable,
   debtsReceivablesTable,
+  duplicateDismissalsTable,
+  emoneyTerminalsTable,
   gamificationStatsTable,
   goalsTable,
   investmentHoldingsTable,
@@ -293,7 +298,7 @@ export const mobileRepository = {
               id: generateUuidV7(),
               workspaceId: ws.id,
               userId: authUserId,
-              role: 'admin',
+              role: 'owner',
               joinedAt: nowIso,
               updatedAt: nowIso,
               deletedAt: null,
@@ -442,32 +447,6 @@ export const mobileRepository = {
 
   listWallets(params: { workspaceId: string; role: MemberRole; userId: string }) {
     const db = getMobileDb();
-    if (params.role === 'child') {
-      const assigned = db
-        .select()
-        .from(childWalletAssignmentsTable)
-        .where(
-          and(
-            eq(childWalletAssignmentsTable.workspaceId, params.workspaceId),
-            eq(childWalletAssignmentsTable.userId, params.userId),
-          ),
-        )
-        .all();
-      const ids = assigned.map((row) => row.walletId);
-      if (ids.length === 0) return [];
-      return db
-        .select()
-        .from(walletsTable)
-        .where(
-          and(
-            eq(walletsTable.workspaceId, params.workspaceId),
-            isNull(walletsTable.deletedAt),
-            inArray(walletsTable.id, ids),
-          ),
-        )
-        .all();
-    }
-
     return db
       .select()
       .from(walletsTable)
@@ -1432,7 +1411,7 @@ export const mobileRepository = {
       id: generateUuidV7(),
       workspaceId,
       userId,
-      role: 'admin',
+      role: 'owner',
       joinedAt: nowIso,
       updatedAt: nowIso,
       deletedAt: null,
@@ -1441,71 +1420,44 @@ export const mobileRepository = {
     return row;
   },
 
-  updateMemberRole(params: { workspaceId: string; memberId: string; role: MemberRole }) {
-    const db = getMobileDb();
-    db.update(workspaceMembersTable)
-      .set({ role: params.role, updatedAt: new Date().toISOString() })
-      .where(
-        and(
-          eq(workspaceMembersTable.id, params.memberId),
-          eq(workspaceMembersTable.workspaceId, params.workspaceId),
-        ),
-      )
-      .run();
-  },
-
-  listChildAssignedWalletIds(workspaceId: string, userId: string): string[] {
-    const db = getMobileDb();
-    return db
-      .select()
-      .from(childWalletAssignmentsTable)
-      .where(
-        and(
-          eq(childWalletAssignmentsTable.workspaceId, workspaceId),
-          eq(childWalletAssignmentsTable.userId, userId),
-        ),
-      )
-      .all()
-      .map((r) => r.walletId);
-  },
-
-  setChildWalletAssignments(params: {
-    workspaceId: string;
-    userId: string;
-    walletIds: readonly string[];
-    assignedBy: string;
-  }) {
+  removeMember(params: { workspaceId: string; memberId: string }) {
     const sqlite = getMobileSqlite();
     const db = getMobileDb();
     const nowIso = new Date().toISOString();
+    const member = db
+      .select()
+      .from(workspaceMembersTable)
+      .where(eq(workspaceMembersTable.id, params.memberId))
+      .get();
+    if (!member) {
+      return;
+    }
+    const updated = { ...member, deletedAt: nowIso, updatedAt: nowIso };
     sqlite.withTransactionSync(() => {
-      db.delete(childWalletAssignmentsTable)
+      db.update(workspaceMembersTable)
+        .set({ deletedAt: nowIso, updatedAt: nowIso })
         .where(
           and(
-            eq(childWalletAssignmentsTable.workspaceId, params.workspaceId),
-            eq(childWalletAssignmentsTable.userId, params.userId),
+            eq(workspaceMembersTable.id, params.memberId),
+            eq(workspaceMembersTable.workspaceId, params.workspaceId),
           ),
         )
         .run();
-      for (const walletId of params.walletIds) {
-        db.insert(childWalletAssignmentsTable)
-          .values({
-            workspaceId: params.workspaceId,
-            userId: params.userId,
-            walletId,
-            assignedBy: params.assignedBy,
-            createdAt: nowIso,
-          })
-          .run();
-      }
+      appendOutboxSync(
+        params.workspaceId,
+        'workspace_members',
+        params.memberId,
+        'upsert',
+        updated,
+        nowIso,
+      );
     });
   },
 
   saveLocalInvite(params: {
     workspaceId: string;
     inviteCode: string;
-    role: 'co_admin' | 'child' | 'viewer';
-    assignedWalletIds: readonly string[];
+    role: 'member';
     createdBy: string;
     expiresAt: string;
     maxUses?: number;
@@ -1517,7 +1469,6 @@ export const mobileRepository = {
       workspaceId: params.workspaceId,
       inviteCode: params.inviteCode,
       role: params.role,
-      assignedWalletIdsJson: JSON.stringify(params.assignedWalletIds),
       createdBy: params.createdBy,
       expiresAt: params.expiresAt,
       maxUses: params.maxUses ?? 1,
@@ -1941,6 +1892,390 @@ export const mobileRepository = {
     return record;
   },
 
+  listEmoneyTerminals(workspaceId: string) {
+    const db = getMobileDb();
+    return db
+      .select()
+      .from(emoneyTerminalsTable)
+      .where(
+        and(
+          eq(emoneyTerminalsTable.workspaceId, workspaceId),
+          isNull(emoneyTerminalsTable.deletedAt),
+        ),
+      )
+      .all();
+  },
+
+  upsertEmoneyTerminalWithOutbox(params: {
+    workspaceId: string;
+    terminalId: string;
+    label: string;
+    categoryId?: string | null;
+  }) {
+    const sqlite = getMobileSqlite();
+    const db = getMobileDb();
+    const nowIso = new Date().toISOString();
+    const existing = db
+      .select()
+      .from(emoneyTerminalsTable)
+      .where(
+        and(
+          eq(emoneyTerminalsTable.workspaceId, params.workspaceId),
+          eq(emoneyTerminalsTable.terminalId, params.terminalId),
+        ),
+      )
+      .get();
+    const rowId = existing?.id ?? generateUuidV7();
+    const record = {
+      id: rowId,
+      workspaceId: params.workspaceId,
+      terminalId: params.terminalId,
+      label: params.label,
+      categoryId: params.categoryId ?? existing?.categoryId ?? null,
+      lastSeenAt: nowIso,
+      updatedAt: nowIso,
+      deletedAt: null,
+      version: (existing?.version ?? 0) + 1,
+      updatedByDeviceId: 'mobile-local',
+    };
+    sqlite.withTransactionSync(() => {
+      if (existing) {
+        db.update(emoneyTerminalsTable).set(record).where(eq(emoneyTerminalsTable.id, rowId)).run();
+      } else {
+        db.insert(emoneyTerminalsTable).values(record).run();
+      }
+      appendOutboxSync(params.workspaceId, 'emoney_terminals', rowId, 'upsert', record, nowIso);
+    });
+    return record;
+  },
+
+  listDuplicateDismissals(workspaceId: string) {
+    const db = getMobileDb();
+    return db
+      .select()
+      .from(duplicateDismissalsTable)
+      .where(
+        and(
+          eq(duplicateDismissalsTable.workspaceId, workspaceId),
+          isNull(duplicateDismissalsTable.deletedAt),
+        ),
+      )
+      .all();
+  },
+
+  dismissDuplicateWithOutbox(params: {
+    workspaceId: string;
+    signature: string;
+    transactionId?: string | null;
+    dismissedBy: string;
+  }) {
+    const sqlite = getMobileSqlite();
+    const db = getMobileDb();
+    const existing = db
+      .select()
+      .from(duplicateDismissalsTable)
+      .where(
+        and(
+          eq(duplicateDismissalsTable.workspaceId, params.workspaceId),
+          eq(duplicateDismissalsTable.signature, params.signature),
+        ),
+      )
+      .get();
+    if (existing) {
+      return existing;
+    }
+    const nowIso = new Date().toISOString();
+    const rowId = generateUuidV7();
+    const record = {
+      id: rowId,
+      workspaceId: params.workspaceId,
+      signature: params.signature,
+      kind: 'pair',
+      transactionId: params.transactionId ?? null,
+      dismissedBy: params.dismissedBy,
+      updatedAt: nowIso,
+      deletedAt: null,
+      version: 1,
+      updatedByDeviceId: 'mobile-local',
+    };
+    sqlite.withTransactionSync(() => {
+      db.insert(duplicateDismissalsTable).values(record).run();
+      appendOutboxSync(params.workspaceId, 'duplicate_dismissals', rowId, 'upsert', record, nowIso);
+    });
+    return record;
+  },
+
+  listCardStatements(workspaceId: string) {
+    const db = getMobileDb();
+    return db
+      .select()
+      .from(creditCardStatementsTable)
+      .where(
+        and(
+          eq(creditCardStatementsTable.workspaceId, workspaceId),
+          isNull(creditCardStatementsTable.deletedAt),
+        ),
+      )
+      .all();
+  },
+
+  saveCardStatementWithOutbox(params: {
+    workspaceId: string;
+    walletId: string;
+    cycleKey: string;
+    statementMinor: number;
+    minimumDueMinor: number;
+    closeDate: string;
+    dueDate: string;
+  }) {
+    const sqlite = getMobileSqlite();
+    const db = getMobileDb();
+    const nowIso = new Date().toISOString();
+    const existing = db
+      .select()
+      .from(creditCardStatementsTable)
+      .where(
+        and(
+          eq(creditCardStatementsTable.walletId, params.walletId),
+          eq(creditCardStatementsTable.cycleKey, params.cycleKey),
+        ),
+      )
+      .get();
+    const rowId = existing?.id ?? generateUuidV7();
+    const record = {
+      id: rowId,
+      workspaceId: params.workspaceId,
+      walletId: params.walletId,
+      cycleKey: params.cycleKey,
+      statementMinor: params.statementMinor,
+      minimumDueMinor: params.minimumDueMinor,
+      closeDate: params.closeDate,
+      dueDate: params.dueDate,
+      paidAt: existing?.paidAt ?? null,
+      paymentTransactionId: existing?.paymentTransactionId ?? null,
+      updatedAt: nowIso,
+      deletedAt: null,
+      version: (existing?.version ?? 0) + 1,
+      updatedByDeviceId: 'mobile-local',
+    };
+    sqlite.withTransactionSync(() => {
+      if (existing) {
+        db.update(creditCardStatementsTable)
+          .set(record)
+          .where(eq(creditCardStatementsTable.id, rowId))
+          .run();
+      } else {
+        db.insert(creditCardStatementsTable).values(record).run();
+      }
+      appendOutboxSync(
+        params.workspaceId,
+        'credit_card_statements',
+        rowId,
+        'upsert',
+        record,
+        nowIso,
+      );
+    });
+    return record;
+  },
+
+  payCardStatementWithOutbox(params: {
+    workspaceId: string;
+    statementId: string;
+    sourceWalletId: string;
+    amountMinor: number;
+    createdBy: string;
+  }) {
+    const db = getMobileDb();
+    const statement = db
+      .select()
+      .from(creditCardStatementsTable)
+      .where(eq(creditCardStatementsTable.id, params.statementId))
+      .get();
+    if (!statement) {
+      throw new Error('Statement not found');
+    }
+    if (statement.paidAt) {
+      return { statementId: statement.id, transactionId: statement.paymentTransactionId ?? '' };
+    }
+    const tx = this.recordTransactionWithOutbox({
+      workspaceId: params.workspaceId,
+      walletId: params.sourceWalletId,
+      counterpartyWalletId: statement.walletId,
+      type: 'transfer',
+      amountMinor: params.amountMinor,
+      note: `Card statement ${statement.cycleKey}`,
+      createdBy: params.createdBy,
+    });
+    const nowIso = new Date().toISOString();
+    db.update(creditCardStatementsTable)
+      .set({
+        paidAt: nowIso,
+        paymentTransactionId: tx.id,
+        updatedAt: nowIso,
+        version: statement.version + 1,
+      })
+      .where(eq(creditCardStatementsTable.id, statement.id))
+      .run();
+    appendOutboxSync(
+      params.workspaceId,
+      'credit_card_statements',
+      statement.id,
+      'upsert',
+      { ...statement, paidAt: nowIso, paymentTransactionId: tx.id, updatedAt: nowIso },
+      nowIso,
+    );
+    return { statementId: statement.id, transactionId: tx.id };
+  },
+
+  listCoupleLoans(workspaceId: string) {
+    const db = getMobileDb();
+    return db
+      .select()
+      .from(coupleLoansTable)
+      .where(and(eq(coupleLoansTable.workspaceId, workspaceId), isNull(coupleLoansTable.deletedAt)))
+      .all();
+  },
+
+  listCoupleLoanPayments(loanId: string) {
+    const db = getMobileDb();
+    return db
+      .select()
+      .from(coupleLoanPaymentsTable)
+      .where(
+        and(eq(coupleLoanPaymentsTable.loanId, loanId), isNull(coupleLoanPaymentsTable.deletedAt)),
+      )
+      .all();
+  },
+
+  upsertCoupleLoanWithOutbox(params: {
+    id?: string;
+    workspaceId: string;
+    lenderUserId: string;
+    borrowerUserId: string;
+    principalMinor: number;
+    remainingMinor: number;
+    dueDate?: string | null;
+    note?: string | null;
+  }) {
+    const sqlite = getMobileSqlite();
+    const db = getMobileDb();
+    const nowIso = new Date().toISOString();
+    const rowId = params.id ?? generateUuidV7();
+    const existing = db.select().from(coupleLoansTable).where(eq(coupleLoansTable.id, rowId)).get();
+    const record = {
+      id: rowId,
+      workspaceId: params.workspaceId,
+      lenderUserId: params.lenderUserId,
+      borrowerUserId: params.borrowerUserId,
+      principalMinor: params.principalMinor,
+      remainingMinor: params.remainingMinor,
+      dueDate: params.dueDate ?? null,
+      note: params.note ?? null,
+      status: params.remainingMinor === 0 ? 'settled' : 'open',
+      updatedAt: nowIso,
+      deletedAt: null,
+      version: (existing?.version ?? 0) + 1,
+      updatedByDeviceId: 'mobile-local',
+    };
+    sqlite.withTransactionSync(() => {
+      if (existing) {
+        db.update(coupleLoansTable).set(record).where(eq(coupleLoansTable.id, rowId)).run();
+      } else {
+        db.insert(coupleLoansTable).values(record).run();
+      }
+      appendOutboxSync(params.workspaceId, 'couple_loans', rowId, 'upsert', record, nowIso);
+    });
+    return record;
+  },
+
+  recordCoupleLoanPaymentWithOutbox(params: {
+    workspaceId: string;
+    loanId: string;
+    amountMinor: number;
+    paidAt?: string;
+    transactionId?: string | null;
+  }) {
+    const sqlite = getMobileSqlite();
+    const db = getMobileDb();
+    const nowIso = new Date().toISOString();
+    const loan = db
+      .select()
+      .from(coupleLoansTable)
+      .where(eq(coupleLoansTable.id, params.loanId))
+      .get();
+    if (!loan) {
+      throw new Error('Couple loan not found');
+    }
+    const paymentMinor = Math.min(params.amountMinor, loan.remainingMinor);
+    if (paymentMinor <= 0) {
+      throw new Error('Payment must be positive');
+    }
+    const updated = applyLoanPayment(
+      {
+        id: loan.id,
+        workspaceId: loan.workspaceId,
+        lenderUserId: loan.lenderUserId,
+        borrowerUserId: loan.borrowerUserId,
+        principalMinor: loan.principalMinor,
+        remainingMinor: loan.remainingMinor,
+        dueDate: loan.dueDate,
+        note: loan.note,
+        status: loan.status as 'open' | 'settled',
+      },
+      paymentMinor,
+    );
+    const paymentId = generateUuidV7();
+    const payment = {
+      id: paymentId,
+      workspaceId: params.workspaceId,
+      loanId: params.loanId,
+      amountMinor: paymentMinor,
+      paidAt: params.paidAt ?? nowIso,
+      transactionId: params.transactionId ?? null,
+      updatedAt: nowIso,
+      deletedAt: null,
+      version: 1,
+      updatedByDeviceId: 'mobile-local',
+    };
+    const loanRecord = {
+      ...loan,
+      remainingMinor: updated.remainingMinor,
+      status: updated.status,
+      updatedAt: nowIso,
+      version: loan.version + 1,
+    };
+    sqlite.withTransactionSync(() => {
+      db.update(coupleLoansTable)
+        .set({
+          remainingMinor: updated.remainingMinor,
+          status: updated.status,
+          updatedAt: nowIso,
+          version: loan.version + 1,
+        })
+        .where(eq(coupleLoansTable.id, params.loanId))
+        .run();
+      db.insert(coupleLoanPaymentsTable).values(payment).run();
+      appendOutboxSync(
+        params.workspaceId,
+        'couple_loans',
+        params.loanId,
+        'upsert',
+        loanRecord,
+        nowIso,
+      );
+      appendOutboxSync(
+        params.workspaceId,
+        'couple_loan_payments',
+        paymentId,
+        'upsert',
+        payment,
+        nowIso,
+      );
+    });
+    return { loan: loanRecord, payment };
+  },
+
   listGoals(workspaceId: string) {
     const db = getMobileDb();
     return db
@@ -2319,6 +2654,11 @@ export const mobileRepository = {
     sqlite.withTransactionSync(() => {
       db.delete(gamificationStatsTable).run();
       db.delete(marketRatesTable).run();
+      db.delete(coupleLoanPaymentsTable).run();
+      db.delete(coupleLoansTable).run();
+      db.delete(creditCardStatementsTable).run();
+      db.delete(duplicateDismissalsTable).run();
+      db.delete(emoneyTerminalsTable).run();
       db.delete(allocationPocketsTable).run();
       db.delete(billsSubscriptionsTable).run();
       db.delete(goalsTable).run();
@@ -2336,7 +2676,6 @@ export const mobileRepository = {
       db.delete(transactionSplitsTable).run();
       db.delete(transactionsTable).run();
       db.delete(categoriesTable).run();
-      db.delete(childWalletAssignmentsTable).run();
       db.delete(walletLocalMediaTable).run();
       db.delete(walletsTable).run();
       db.delete(walletGroupsTable).run();

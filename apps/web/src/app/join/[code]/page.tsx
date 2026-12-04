@@ -12,8 +12,7 @@ interface InvitePreview {
   readonly workspaceId: string;
   readonly workspaceName: string;
   readonly workspaceType: string;
-  readonly role: 'co_admin' | 'child' | 'viewer';
-  readonly assignedWalletCount: number;
+  readonly role: 'member';
   readonly expiresAt: string;
 }
 
@@ -52,28 +51,25 @@ export default function JoinByCodePage() {
         },
       );
       const body = (await response.json()) as {
-        error?: string;
+        error?: { message?: string };
         inviteCode?: string;
-        workspaceId?: string;
-        workspaceName?: string;
-        workspaceType?: string;
-        role?: 'co_admin' | 'child' | 'viewer';
-        assignedWalletCount?: number;
-        expiresAt?: string;
+        workspace_id?: string;
+        workspace_name?: string;
+        workspace_type?: string;
+        expires_at?: string;
       };
-      if (!response.ok || !body.workspaceId) {
+      if (!response.ok || !body.workspace_id) {
         setPreview(null);
-        setErrorMessage(body.error ?? 'Invite code is invalid or expired.');
+        setErrorMessage(body.error?.message ?? 'Invite code is invalid or expired.');
         return;
       }
       setPreview({
         inviteCode: body.inviteCode ?? normalizedCode,
-        workspaceId: body.workspaceId,
-        workspaceName: body.workspaceName ?? 'Shared Workspace',
-        workspaceType: body.workspaceType ?? 'family',
-        role: body.role ?? 'viewer',
-        assignedWalletCount: body.assignedWalletCount ?? 0,
-        expiresAt: body.expiresAt ?? '',
+        workspaceId: body.workspace_id,
+        workspaceName: body.workspace_name ?? 'Shared Workspace',
+        workspaceType: body.workspace_type ?? 'family',
+        role: 'member',
+        expiresAt: body.expires_at ?? '',
       });
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Unable to reach invite service.');
@@ -122,16 +118,16 @@ export default function JoinByCodePage() {
         body: JSON.stringify({ code: normalizedCode }),
       });
       const body = (await response.json()) as {
-        error?: string;
-        workspaceId?: string;
+        error?: { message?: string };
+        workspace_id?: string;
         role?: string;
       };
-      if (!response.ok || !body.workspaceId) {
-        setErrorMessage(body.error ?? 'Could not redeem invite.');
+      if (!response.ok || !body.workspace_id) {
+        setErrorMessage(body.error?.message ?? 'Could not redeem invite.');
         return;
       }
 
-      await syncActiveWorkspaceWeb(body.workspaceId);
+      await syncActiveWorkspaceWeb(body.workspace_id);
       setSuccessMessage(`Joined workspace as ${body.role ?? 'member'}. Local sync completed.`);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Network error while joining.');
@@ -194,12 +190,6 @@ export default function JoinByCodePage() {
               <p className="mt-1 text-sm text-[var(--text-secondary)]">
                 Type: {preview.workspaceType} | Assigned role: {preview.role}
               </p>
-              {preview.role === 'child' ? (
-                <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                  Pre-assigned wallets: {preview.assignedWalletCount}. Only assigned shared wallets
-                  are visible to child accounts.
-                </p>
-              ) : null}
             </div>
 
             <div className="flex justify-center">

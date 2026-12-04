@@ -32,7 +32,7 @@ export default function WebPlanningPage() {
     const [wsGoals, wsPockets, txs, cats] = await Promise.all([
       repo.listGoals(ws.id),
       repo.listAllocationPockets(ws.id),
-      repo.listTransactions({ workspaceId: ws.id, role: 'admin', userId: 'local-owner' }),
+      repo.listTransactions({ workspaceId: ws.id, role: 'owner', userId: 'local-owner' }),
       db.categories.where('workspaceId').equals(ws.id).toArray(),
     ]);
     setGoals(wsGoals);

@@ -178,8 +178,36 @@ export const DebtReceivableEntitySchema = SyncMetadataSchema.extend({
 });
 export type DebtReceivableEntity = z.infer<typeof DebtReceivableEntitySchema>;
 
+export const CoupleLoanSchema = SyncMetadataSchema.extend({
+  id: z.string().uuid(),
+  workspaceId: z.string().uuid(),
+  lenderUserId: z.string().uuid(),
+  borrowerUserId: z.string().uuid(),
+  principalMinor: SafePositiveMinorSchema,
+  remainingMinor: SafeNonNegativeMinorSchema,
+  dueDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .default(null),
+  note: z.string().trim().max(300).nullable().default(null),
+  status: z.enum(['open', 'settled']).default('open'),
+});
+export type CoupleLoanEntity = z.infer<typeof CoupleLoanSchema>;
+
+export const CoupleLoanPaymentSchema = SyncMetadataSchema.extend({
+  id: z.string().uuid(),
+  workspaceId: z.string().uuid(),
+  loanId: z.string().uuid(),
+  amountMinor: SafePositiveMinorSchema,
+  paidAt: IsoDateTimeSchema,
+  transactionId: z.string().uuid().nullable().default(null),
+});
+export type CoupleLoanPaymentEntity = z.infer<typeof CoupleLoanPaymentSchema>;
+
 export const SyncOutboxTableSchema = z.enum([
   'workspaces',
+  'workspace_members',
   'wallet_groups',
   'wallets',
   'categories',
@@ -193,6 +221,11 @@ export const SyncOutboxTableSchema = z.enum([
   'goals',
   'bills_subscriptions',
   'allocation_pockets',
+  'couple_loans',
+  'couple_loan_payments',
+  'credit_card_statements',
+  'duplicate_dismissals',
+  'emoney_terminals',
 ]);
 export type SyncOutboxTable = z.infer<typeof SyncOutboxTableSchema>;
 

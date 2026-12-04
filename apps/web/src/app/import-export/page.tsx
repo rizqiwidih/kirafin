@@ -31,8 +31,8 @@ export default function WebImportExportPage() {
     setWorkspaceId(ws.id);
     const db = getWebDb();
     const [wallets, txs, cats] = await Promise.all([
-      repo.listWallets({ workspaceId: ws.id, role: 'admin', userId: 'local-owner' }),
-      repo.listTransactions({ workspaceId: ws.id, role: 'admin', userId: 'local-owner' }),
+      repo.listWallets({ workspaceId: ws.id, role: 'owner', userId: 'local-owner' }),
+      repo.listTransactions({ workspaceId: ws.id, role: 'owner', userId: 'local-owner' }),
       db.categories.where('workspaceId').equals(ws.id).toArray(),
     ]);
     setWalletId(wallets[0]?.id ?? null);

@@ -72,23 +72,21 @@ flowchart TD
 
 ---
 
-## 5. Couple & Family Workspace Onboarding + Child Wallet Isolation
+## 5. Couple & Family Workspace Onboarding
 
-1. Admin switches to or creates a `Couple` or `Family` workspace.
-2. Admin opens `Workspace -> Invite Member`, picks role:
-   - If `co_admin` or `viewer`: sets expiry (default 48h) and generates Code, Deep Link, and QR Code.
-   - If `child`: Admin **must select one or more specific wallets** (for example `"Uang Jajan Budi"`) before generating the invite.
-3. Family member opens link, scans QR, or types code in `Join Workspace`.
-4. App calls `GET /functions/v1/invite-redeem?code=...` to preview workspace name and assigned role.
-5. Member taps `Join Workspace` (`POST /functions/v1/invite-redeem`), triggering initial delta sync for that workspace.
-6. **Child experience:** Switching to the Family workspace displays ONLY assigned wallets, transactions on those wallets, and allowance balance. Trying to view other wallets or workspace AI settings is blocked in UI and enforced by PostgreSQL RLS.
-7. **Switching workspaces:** Member taps the Workspace Switcher Pill in the top header to hop instantly between their `Personal`, `Couple`, and `Family` workspaces.
+1. The owner switches to or creates a `Couple` or `Family` workspace.
+2. The owner opens `Workspace -> Invite Member`, sets expiry (default 48h), and generates a Code, Deep Link, and QR Code. Every invite joins as `member`.
+3. The invited person opens the link, scans the QR code, or types the code in `Join Workspace`.
+4. The app calls `GET /functions/v1/invite-redeem?code=...` to preview the workspace name.
+5. The member taps `Join Workspace` (`POST /functions/v1/invite-redeem`). An existing member receives `409 ALREADY_MEMBER` without consuming a use. A successful redemption triggers the initial delta sync.
+6. **Member experience:** every member sees every wallet and transaction in the shared workspace. Membership, invites, workspace settings, AI configuration, category merge, and workspace deletion stay owner-only in the UI and in PostgreSQL RLS.
+7. **Switching workspaces:** the member taps the Workspace Switcher Pill in the top header to hop instantly between their `Personal`, `Couple`, and `Family` workspaces.
 
 ---
 
 ## 6. Admin Custom AI Provider Configuration Flow
 
-1. Workspace `admin` navigates to `Settings -> Kira AI Provider` (menu hidden/locked for non-admins).
+1. The workspace `owner` navigates to `Settings -> Kira AI Provider` (menu hidden and locked for members).
 2. Admin enables **Kira AI**, picks a preset or types any OpenAI-compatible **Base URL** (e.g. `https://openrouter.ai/api/v1`), and pastes their **API Key**.
 3. Admin taps **Fetch Available Models** (`POST /functions/v1/ai-models`):
    - If provider supports `/models`: searchable picker populates with live model IDs; admin selects one primary model.
@@ -115,13 +113,13 @@ flowchart TD
 1. User loses internet while traveling and records 6 transactions, edits 1 budget, and reconciles Cash wallet.
 2. Header shows subtle `Offline (8 pending)` status pill (using neutral icon + text, never blocking input).
 3. When connectivity returns, Sync Engine wakes automatically, pushes outbox mutations in chronological order with idempotent IDs, pulls delta changes from partner/family devices, recomputes wallet balances, clears outbox, and updates pill to synced state.
-4. If any outbox mutation fails validation or RLS (e.g., admin downgraded user to `viewer` while offline), Sync Engine isolates that single mutation into a `"Sync conflict needs review"` prompt without blocking other valid mutations.
+4. If any outbox mutation fails validation or RLS (e.g., the owner removed the user from the workspace while offline), Sync Engine isolates that single mutation into a `"Sync conflict needs review"` prompt without blocking other valid mutations.
 
 ---
 
 ## 9. Edit Wallet Card Appearance Flow (Local Media + Synced Metadata)
 
-1. `admin` or `co_admin` opens a wallet card -> taps **Edit Wallet** -> switches to the **Appearance** tab.
+1. Any workspace member opens a wallet card -> taps **Edit Wallet** -> switches to the **Appearance** tab.
 2. Live ISO card (`1.586:1`) updates instantaneously as the user:
    - Picks a card color swatch, or uploads a card background photo cropped/zoomed to `1260 x 794 px` (stored strictly in local device storage / `wallet_local_media`).
    - Picks a built-in icon/emoji or uploads a local square logo (`256 x 256 px`).

@@ -58,7 +58,7 @@ export default function OnboardingSetupScreen() {
     if (!skipWallet && selectedPreset && activeWorkspaceId) {
       const existingWallets = mobileRepository.listWallets({
         workspaceId: activeWorkspaceId,
-        role: 'admin',
+        role: 'owner',
         userId: 'offline-local-user',
       });
       if (existingWallets.length === 0) {
@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarInitials: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 20,
   },
   titleBlock: {
@@ -274,11 +274,11 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   title: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 22,
   },
   subtitle: {
-    fontFamily: 'PlusJakartaSans_400Regular',
+    fontFamily: 'SpaceGrotesk_400Regular',
     fontSize: 13,
     lineHeight: 19,
   },
@@ -286,14 +286,14 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   label: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 13,
   },
   input: {
     minHeight: TOUCH_TARGET_MIN_PX + 4,
     borderWidth: 1,
     paddingHorizontal: 14,
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 15,
   },
   presetGrid: {
@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   presetCode: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 12,
   },
   autoDot: {
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
     borderRadius: 9999,
   },
   presetName: {
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 12,
   },
   footer: {
@@ -338,7 +338,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   primaryBtnText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 16,
   },
   secondaryBtn: {
@@ -348,7 +348,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   secondaryBtnText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 14,
     lineHeight: 20,
   },

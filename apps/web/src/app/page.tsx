@@ -40,7 +40,7 @@ export default function HomePage() {
       setActiveWorkspace(current);
       if (current) {
         const [wsWallets, outboxCount] = await Promise.all([
-          repo.listWallets({ workspaceId: current.id, role: 'admin', userId: LOCAL_USER_ID }),
+          repo.listWallets({ workspaceId: current.id, role: 'owner', userId: LOCAL_USER_ID }),
           repo.countPendingOutbox(current.id),
         ]);
         setWallets(wsWallets);

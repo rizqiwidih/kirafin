@@ -28,7 +28,19 @@ const SYNC_TABLES = [
   'budgets',
   'auto_category_rules',
   'debts_receivables',
+  'couple_loans',
+  'couple_loan_payments',
+  'credit_card_statements',
+  'duplicate_dismissals',
+  'emoney_terminals',
 ] as const;
+
+const UPSERT_CONFLICT_TARGETS: Record<string, string> = {
+  workspace_members: 'workspace_id,user_id',
+  credit_card_statements: 'wallet_id,cycle_key',
+  duplicate_dismissals: 'workspace_id,signature',
+  emoney_terminals: 'workspace_id,terminal_id',
+};
 
 export function createWebSupabaseTransport(): WebSyncTransport | null {
   const client = createWebBrowserSupabaseClient();
@@ -36,9 +48,10 @@ export function createWebSupabaseTransport(): WebSyncTransport | null {
 
   return {
     async upsertRow(tableName, snakePayload) {
+      const conflictTarget = UPSERT_CONFLICT_TARGETS[tableName] ?? 'id';
       const { error, status } = await client
         .from(tableName)
-        .upsert(snakePayload, { onConflict: 'id' });
+        .upsert(snakePayload, { onConflict: conflictTarget });
       if (!error) return { ok: true, status: status || 200 };
       return { ok: false, status: status || 500, errorMessage: error.message };
     },
@@ -146,6 +159,31 @@ export async function syncActiveWorkspaceWeb(
         const existing = await db.debtsReceivables.get(id);
         if (shouldAcceptIncomingRecord(existing, meta)) {
           await db.debtsReceivables.put(camel as never);
+        }
+      } else if (tableName === 'couple_loans') {
+        const existing = await db.coupleLoans.get(id);
+        if (shouldAcceptIncomingRecord(existing, meta)) {
+          await db.coupleLoans.put(camel as never);
+        }
+      } else if (tableName === 'couple_loan_payments') {
+        const existing = await db.coupleLoanPayments.get(id);
+        if (shouldAcceptIncomingRecord(existing, meta)) {
+          await db.coupleLoanPayments.put(camel as never);
+        }
+      } else if (tableName === 'credit_card_statements') {
+        const existing = await db.creditCardStatements.get(id);
+        if (shouldAcceptIncomingRecord(existing, meta)) {
+          await db.creditCardStatements.put(camel as never);
+        }
+      } else if (tableName === 'duplicate_dismissals') {
+        const existing = await db.duplicateDismissals.get(id);
+        if (shouldAcceptIncomingRecord(existing, meta)) {
+          await db.duplicateDismissals.put(camel as never);
+        }
+      } else if (tableName === 'emoney_terminals') {
+        const existing = await db.emoneyTerminals.get(id);
+        if (shouldAcceptIncomingRecord(existing, meta)) {
+          await db.emoneyTerminals.put(camel as never);
         }
       }
     }

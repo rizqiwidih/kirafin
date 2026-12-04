@@ -28,6 +28,7 @@ import {
 } from '../../src/hooks/useLedgerData';
 import { usePreferencesStore, usePrivacyStore, useSessionStore } from '../../src/stores';
 import { triggerHaptic } from '../../src/utils/haptics';
+import { canUseLedger } from '../../src/workspace/permissions';
 
 const BUCKET_LABELS: Record<BudgetBucket, { readonly id: string; readonly en: string }> = {
   needs: { id: 'Kebutuhan', en: 'Needs' },
@@ -113,7 +114,7 @@ export default function BudgetScreen() {
 
   const budgetByCategory = new Map(budgets.map((b) => [b.categoryId, b]));
   const expenseCategories = categories.filter((c) => c.txKind === 'expense');
-  const canEdit = activeRole === 'admin' || activeRole === 'co_admin';
+  const canEdit = canUseLedger(activeRole);
 
   async function handleSaveBudgetLimit() {
     if (!activeWorkspaceId || !editingCategoryId) return;
@@ -581,7 +582,7 @@ export default function BudgetScreen() {
                     <Text
                       style={{
                         color: selected ? tokens.onAccent : tokens.sheetTextPrimary,
-                        fontFamily: 'PlusJakartaSans_600SemiBold',
+                        fontFamily: 'SpaceGrotesk_600SemiBold',
                         fontSize: 12,
                       }}
                     >
@@ -617,7 +618,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   title: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 24,
     letterSpacing: -0.5,
   },
@@ -636,7 +637,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cycleBadgeText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 13,
     fontVariant: ['tabular-nums'],
     paddingHorizontal: 4,
@@ -647,21 +648,21 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   heroEyebrow: {
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
   heroPctBadge: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 12,
   },
   heroValue: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 28,
     letterSpacing: -0.6,
     fontVariant: ['tabular-nums'],
   },
-  cycleSub: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, lineHeight: 17 },
+  cycleSub: { fontFamily: 'SpaceGrotesk_400Regular', fontSize: 12, lineHeight: 17 },
   card: { borderWidth: 1, gap: 12 },
   sectionHeader: {
     flexDirection: 'row',
@@ -669,7 +670,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 4,
   },
-  sectionTitle: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16 },
+  sectionTitle: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 16 },
   bucketRow: { gap: 6 },
   bucketHeader: {
     flexDirection: 'row',
@@ -677,16 +678,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  bucketLabel: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 },
+  bucketLabel: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 14 },
   bucketAmount: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 13,
     fontVariant: ['tabular-nums'],
   },
   barTrack: { height: 8, borderRadius: 9999, overflow: 'hidden' },
   barFill: { height: 8, borderRadius: 9999 },
   catCard: { borderWidth: 1, gap: 10 },
-  statusText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12 },
+  statusText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 12 },
   smallBtn: {
     minHeight: TOUCH_TARGET_MIN_PX - 4,
     borderWidth: 1,
@@ -695,7 +696,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  btnText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12 },
+  btnText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 12 },
   ruleRow: {
     borderWidth: 1,
     flexDirection: 'row',
@@ -706,7 +707,7 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
     paddingHorizontal: 14,
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 15,
   },
   catChipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -716,5 +717,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  saveBtnText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15 },
+  saveBtnText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 15 },
 });

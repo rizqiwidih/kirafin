@@ -177,7 +177,7 @@ export default function QuickAddVoiceScreen() {
                 <Text
                   style={{
                     color: active ? tokens.onAccent : tokens.sheetTextPrimary,
-                    fontFamily: 'PlusJakartaSans_600SemiBold',
+                    fontFamily: 'SpaceGrotesk_600SemiBold',
                     fontSize: 12,
                   }}
                 >
@@ -228,12 +228,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  micText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, fontWeight: '700' },
+  micText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 15, fontWeight: '700' },
   input: {
     minHeight: 84,
     borderWidth: 1,
     padding: 14,
-    fontFamily: 'PlusJakartaSans_400Regular',
+    fontFamily: 'SpaceGrotesk_400Regular',
     fontSize: 14,
     textAlignVertical: 'top',
   },
@@ -243,12 +243,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   previewCard: { gap: 4 },
-  previewTitle: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, fontWeight: '700' },
-  errorText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: '#BE123C' },
+  previewTitle: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 16, fontWeight: '700' },
+  errorText: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 13, color: '#BE123C' },
   saveBtn: {
     minHeight: TOUCH_TARGET_MIN_PX + 4,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  saveBtnText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, fontWeight: '700' },
+  saveBtnText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 15, fontWeight: '700' },
 });

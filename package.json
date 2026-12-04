@@ -23,10 +23,12 @@
     "format": "biome format --write .",
     "clean": "turbo run clean",
     "dev:web": "pnpm --filter @kirafin/web dev",
-    "dev:mobile": "pnpm --filter @kirafin/mobile start"
+    "dev:mobile": "pnpm --filter @kirafin/mobile start",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
+    "playwright": "^1.40.0",
     "turbo": "^2.11.0",
     "typescript": "^5.8.3"
   }

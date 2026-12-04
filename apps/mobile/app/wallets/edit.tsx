@@ -38,7 +38,6 @@ export default function EditWalletScreen() {
   const router = useRouter();
   const { walletId } = useLocalSearchParams<{ walletId?: string }>();
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
-  const activeRole = useSessionStore((s) => s.activeRole);
   const isBalanceVisible = usePrivacyStore((s) => s.isBalanceVisible);
   const locale = usePreferencesStore((s) => s.resolvedLocale);
   const invalidate = useInvalidateWorkspace();
@@ -250,12 +249,7 @@ export default function EditWalletScreen() {
       subtitle={wallet?.name ?? ''}
       snapPoints={['82%', '95%']}
     >
-      {activeRole !== 'admin' && activeRole !== 'co_admin' ? (
-        <EmptyStateCard
-          title="Akses Admin atau Co-Admin Diperlukan"
-          cause="Hanya Admin atau Co-Admin yang dapat mengubah atau menghapus dompet."
-        />
-      ) : !wallet ? (
+      {!wallet ? (
         <EmptyStateCard
           title="Dompet Tidak Ditemukan"
           cause="Dompet yang dipilih sudah dihapus atau belum ditugaskan."
@@ -292,7 +286,7 @@ export default function EditWalletScreen() {
                   <Text
                     style={{
                       color: active ? tokens.onAccent : tokens.sheetTextSecondary,
-                      fontFamily: 'PlusJakartaSans_700Bold',
+                      fontFamily: 'SpaceGrotesk_700Bold',
                       fontWeight: '700',
                       fontSize: 13,
                     }}
@@ -303,6 +297,21 @@ export default function EditWalletScreen() {
               );
             })}
           </View>
+
+          {wallet.type === 'credit_card' ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/wallets/statement')}
+              style={[
+                styles.statementBtn,
+                { borderColor: tokens.borderControl, borderRadius: radii.control },
+              ]}
+            >
+              <Text style={[styles.statementText, { color: tokens.sheetTextPrimary }]}>
+                Credit card statement
+              </Text>
+            </Pressable>
+          ) : null}
 
           <WalletCardPreview
             name={name}
@@ -647,9 +656,7 @@ export default function EditWalletScreen() {
               ]}
             >
               <Trash2 size={16} color="#B91C1C" strokeWidth={2} />
-              <Text
-                style={{ color: '#B91C1C', fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14 }}
-              >
+              <Text style={{ color: '#B91C1C', fontFamily: 'SpaceGrotesk_700Bold', fontSize: 14 }}>
                 Hapus
               </Text>
             </Pressable>
@@ -662,7 +669,7 @@ export default function EditWalletScreen() {
               <Text
                 style={{
                   color: tokens.onAccent,
-                  fontFamily: 'PlusJakartaSans_700Bold',
+                  fontFamily: 'SpaceGrotesk_700Bold',
                   fontSize: 15,
                 }}
               >
@@ -677,6 +684,13 @@ export default function EditWalletScreen() {
 }
 
 const styles = StyleSheet.create({
+  statementBtn: {
+    minHeight: 44,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  statementText: { fontSize: 13, fontWeight: '700' },
   container: { gap: spacing.md },
   tabSegment: { flexDirection: 'row', padding: 4, gap: 4 },
   segmentBtn: {
@@ -686,8 +700,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sectionBlock: { gap: 12 },
-  sectionLabel: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, fontWeight: '700' },
-  helper: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, lineHeight: 17 },
+  sectionLabel: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 14, fontWeight: '700' },
+  helper: { fontFamily: 'SpaceGrotesk_400Regular', fontSize: 12, lineHeight: 17 },
   mediaActionRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   uploadTile: {
     flex: 1,
@@ -699,7 +713,7 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 14,
   },
-  btnLabel: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, fontWeight: '600' },
+  btnLabel: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 13, fontWeight: '600' },
   removeChip: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
@@ -716,12 +730,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  switchLabel: { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 14 },
+  switchLabel: { fontFamily: 'SpaceGrotesk_500Medium', fontSize: 14 },
   input: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
     paddingHorizontal: 14,
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 15,
   },
   footerRow: { flexDirection: 'row', gap: 10, marginTop: 6 },

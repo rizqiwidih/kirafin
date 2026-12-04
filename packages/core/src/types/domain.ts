@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const WorkspaceTypeSchema = z.enum(['personal', 'couple', 'family']);
 export type WorkspaceType = z.infer<typeof WorkspaceTypeSchema>;
 
-export const MemberRoleSchema = z.enum(['admin', 'co_admin', 'child', 'viewer']);
+export const MemberRoleSchema = z.enum(['owner', 'member']);
 export type MemberRole = z.infer<typeof MemberRoleSchema>;
 
 export const TonePersonaSchema = z.enum([

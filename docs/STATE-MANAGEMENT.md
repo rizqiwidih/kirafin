@@ -19,7 +19,7 @@ Keep stores small, typed, and single-responsibility. Never mirror full transacti
 
 - `user`: authenticated Supabase user profile (`id`, `email`, `displayName`, `avatarUrl`).
 - `activeWorkspaceId`: currently selected workspace UUID.
-- `activeRole`: `'admin' | 'co_admin' | 'child' | 'viewer'` for the active workspace.
+- `activeRole`: `'owner' | 'member'` for the active workspace.
 - `workspaces`: lightweight list of workspaces the user belongs to (`id`, `name`, `type`, `role`).
 - Action `switchWorkspace(workspaceId)`: updates `activeWorkspaceId`, cancels in-flight queries for the old workspace, invalidates TanStack Query workspace keys, and rebinds the Supabase Realtime channel.
 

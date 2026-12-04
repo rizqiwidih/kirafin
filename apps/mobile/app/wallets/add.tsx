@@ -19,6 +19,7 @@ import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { useInvalidateWorkspace, useWalletGroupsQuery } from '../../src/hooks/useLedgerData';
 import { usePreferencesStore, useSessionStore } from '../../src/stores';
 import { triggerHaptic } from '../../src/utils/haptics';
+import { canUseLedger } from '../../src/workspace/permissions';
 
 const CURRENCIES = ['IDR', 'USD', 'SGD', 'EUR', 'JPY', 'MYR', 'AUD'] as const;
 
@@ -49,7 +50,7 @@ export default function AddWalletWizardScreen() {
   const [newGroupName, setNewGroupName] = useState('');
   const [statusError, setStatusError] = useState<string | null>(null);
 
-  const canManage = activeRole === 'admin' || activeRole === 'co_admin';
+  const canManage = canUseLedger(activeRole);
 
   function selectPreset(preset: WalletPresetDefinition) {
     void triggerHaptic('light');
@@ -408,7 +409,7 @@ export default function AddWalletWizardScreen() {
                   <Text
                     style={{
                       color: walletType === t ? tokens.onAccent : tokens.sheetTextPrimary,
-                      fontFamily: 'PlusJakartaSans_600SemiBold',
+                      fontFamily: 'SpaceGrotesk_600SemiBold',
                       fontSize: 12,
                     }}
                   >
@@ -437,7 +438,7 @@ export default function AddWalletWizardScreen() {
                 <Text
                   style={{
                     color: currencyCode === c ? tokens.onAccent : tokens.sheetTextPrimary,
-                    fontFamily: 'PlusJakartaSans_600SemiBold',
+                    fontFamily: 'SpaceGrotesk_600SemiBold',
                     fontSize: 12,
                   }}
                 >
@@ -608,7 +609,7 @@ export default function AddWalletWizardScreen() {
 
 const styles = StyleSheet.create({
   sectionStack: { gap: spacing.md },
-  sectionTitle: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, fontWeight: '700' },
+  sectionTitle: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 15, fontWeight: '700' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: TOUCH_TARGET_GAP_MIN_PX },
   presetTile: {
     width: '31.5%',
@@ -623,11 +624,11 @@ const styles = StyleSheet.create({
   presetIconBox: { width: 38, height: 28, alignItems: 'center', justifyContent: 'center' },
   presetCode: {
     color: '#FFFFFF',
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 10,
     fontWeight: '700',
   },
-  presetLabel: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, fontWeight: '600' },
+  presetLabel: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 12, fontWeight: '600' },
   autoDot: { width: 8, height: 8, borderRadius: 9999, position: 'absolute', top: 8, right: 8 },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   legendDot: { width: 8, height: 8, borderRadius: 9999 },
@@ -640,15 +641,15 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   rowTextCol: { flex: 1, gap: 2 },
-  rowTitle: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, fontWeight: '600' },
-  helper: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, lineHeight: 17 },
+  rowTitle: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 14, fontWeight: '600' },
+  helper: { fontFamily: 'SpaceGrotesk_400Regular', fontSize: 12, lineHeight: 17 },
   groupBox: { padding: 14, gap: 10 },
-  fieldLabel: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, fontWeight: '600' },
+  fieldLabel: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 12, fontWeight: '600' },
   input: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
     paddingHorizontal: 14,
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 15,
   },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -661,13 +662,13 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   backRow: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36 },
-  backText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, fontWeight: '600' },
-  errorText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: '#BE123C' },
+  backText: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 13, fontWeight: '600' },
+  errorText: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 13, color: '#BE123C' },
   primaryBtn: {
     minHeight: TOUCH_TARGET_MIN_PX + 4,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 20,
   },
-  primaryBtnText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, fontWeight: '700' },
+  primaryBtnText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 15, fontWeight: '700' },
 });

@@ -68,7 +68,6 @@ function buildToneInstruction(locale: Locale, tone: TonePersona): string {
 function sanitizeSnapshot(
   raw: Record<string, unknown>,
   privacyMode: boolean,
-  allowedChildWalletIds: Set<string> | null,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const blockedKeys = new Set([
@@ -82,14 +81,6 @@ function sanitizeSnapshot(
 
   for (const [key, value] of Object.entries(raw)) {
     if (privacyMode && blockedKeys.has(key)) {
-      continue;
-    }
-    if (key === 'wallets' && allowedChildWalletIds && Array.isArray(value)) {
-      out.wallets = value.filter((item) => {
-        if (!item || typeof item !== 'object') return false;
-        const id = (item as { id?: unknown }).id;
-        return typeof id === 'string' && allowedChildWalletIds.has(id);
-      });
       continue;
     }
     out[key] = typeof value === 'string' && privacyMode ? redactPiiText(value) : value;
@@ -311,16 +302,6 @@ Deno.serve(async (req: Request) => {
     return jsonError(403, 'FORBIDDEN_ROLE', 'Not an active member of this workspace.');
   }
 
-  let allowedChildWallets: Set<string> | null = null;
-  if (member.role === 'child') {
-    const { data: assignments } = await service
-      .from('child_wallet_assignments')
-      .select('wallet_id')
-      .eq('workspace_id', workspaceId)
-      .eq('user_id', userId);
-    allowedChildWallets = new Set((assignments ?? []).map((a) => String(a.wallet_id)));
-  }
-
   const { data: config } = await service
     .from('workspace_ai_configs')
     .select('*')
@@ -360,11 +341,7 @@ Deno.serve(async (req: Request) => {
   const tone: TonePersona = body.tone ?? 'casual_friendly';
   const effectivePrivacy = Boolean(config.privacy_mode) || body.privacy_mode_override === true;
 
-  const sanitizedSnapshot = sanitizeSnapshot(
-    body.context_snapshot ?? {},
-    effectivePrivacy,
-    allowedChildWallets,
-  );
+  const sanitizedSnapshot = sanitizeSnapshot(body.context_snapshot ?? {}, effectivePrivacy);
 
   const ocrTextRaw = body.receipt_payload?.ocr_text ?? '';
   const sanitizedOcrText = effectivePrivacy ? redactPiiText(ocrTextRaw) : ocrTextRaw;

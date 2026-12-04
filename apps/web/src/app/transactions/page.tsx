@@ -3,6 +3,7 @@
 import {
   type CategoryEntity,
   DEFAULT_BALANCE_MASK,
+  findDuplicateSuggestions,
   formatMoney,
   type TransactionEntity,
   type TxType,
@@ -26,6 +27,7 @@ export default function WebTransactionsPage() {
   const [isBalanceVisible, setIsBalanceVisible] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState<string[]>([]);
 
   const loadLedger = useCallback(async () => {
     setLoading(true);
@@ -39,14 +41,16 @@ export default function WebTransactionsPage() {
         return;
       }
       setWorkspaceId(ws.id);
-      const [txRows, walletRows, catRows] = await Promise.all([
-        repo.listTransactions({ workspaceId: ws.id, role: 'admin', userId: LOCAL_USER_ID }),
-        repo.listWallets({ workspaceId: ws.id, role: 'admin', userId: LOCAL_USER_ID }),
+      const [txRows, walletRows, catRows, dismissalRows] = await Promise.all([
+        repo.listTransactions({ workspaceId: ws.id, role: 'owner', userId: LOCAL_USER_ID }),
+        repo.listWallets({ workspaceId: ws.id, role: 'owner', userId: LOCAL_USER_ID }),
         repo.listCategories(ws.id),
+        repo.listDuplicateDismissals(ws.id),
       ]);
       setTransactions(txRows);
       setWallets(walletRows);
       setCategories(catRows);
+      setDismissed(dismissalRows.map((row) => row.signature));
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Unable to read transactions ledger.');
     } finally {
@@ -96,6 +100,18 @@ export default function WebTransactionsPage() {
     const repo = createWebRepository();
     await repo.softDeleteTransactionWithOutbox({ workspaceId, transactionId: txId });
     await loadLedger();
+  }
+
+  async function handleDismissDuplicate(signature: string, transactionId: string) {
+    if (!workspaceId) return;
+    const repo = createWebRepository();
+    await repo.dismissDuplicateWithOutbox({
+      workspaceId,
+      signature,
+      transactionId,
+      dismissedBy: LOCAL_USER_ID,
+    });
+    setDismissed((prev) => [...prev, signature]);
   }
 
   return (
@@ -165,6 +181,32 @@ export default function WebTransactionsPage() {
           </select>
         </label>
       </section>
+
+      {!loading && workspaceId
+        ? findDuplicateSuggestions(transactions, new Set(dismissed))
+            .slice(0, 3)
+            .map((pair) => (
+              <section
+                key={`${pair.signature}:${pair.second.id}`}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[var(--warning)] bg-[var(--surface)] p-4"
+              >
+                <div className="flex flex-col gap-1">
+                  <span className="text-sm font-bold">Possible duplicate</span>
+                  <span className="text-xs text-[var(--text-secondary)]">
+                    {pair.first.merchantName ?? pair.first.occurredAt.slice(0, 10)} ·{' '}
+                    {formatMoney(pair.first.amountMinor, 'IDR')}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleDismissDuplicate(pair.signature, pair.second.id)}
+                  className="min-h-[44px] rounded-[9px] border border-[var(--border-control)] px-3 text-xs font-semibold"
+                >
+                  Dismiss
+                </button>
+              </section>
+            ))
+        : null}
 
       {loading ? (
         <section className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-6 text-sm text-[var(--text-secondary)]">

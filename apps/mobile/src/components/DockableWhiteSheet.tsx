@@ -93,7 +93,7 @@ export function DockableWhiteSheet({
           onPress={toggleSnap}
           style={styles.handleHitArea}
         >
-          <View style={styles.dragHandle} />
+          <View style={[styles.dragHandle, { backgroundColor: tokens.sheetHandle }]} />
         </Pressable>
 
         <View style={styles.headerRow}>
@@ -132,8 +132,8 @@ export function DockableWhiteSheet({
 
 const styles = StyleSheet.create({
   container: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
     borderWidth: 1,
@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
     minHeight: 36,
   },
   title: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 17,
     letterSpacing: -0.2,
     flexShrink: 1,
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   collapsedHint: {
-    fontFamily: 'PlusJakartaSans_400Regular',
+    fontFamily: 'SpaceGrotesk_400Regular',
     fontSize: 12,
   },
   body: {

@@ -399,12 +399,152 @@ CREATE INDEX IF NOT EXISTS idx_wallets_group ON wallets (workspace_id, wallet_gr
 CREATE INDEX IF NOT EXISTS idx_wallets_uid ON wallets (workspace_id, card_uid_hash);
 `;
 
+const MIGRATION_006_SQL = `
+DROP TABLE IF EXISTS child_wallet_assignments;
+
+ALTER TABLE workspace_invites DROP COLUMN assigned_wallet_ids_json;
+UPDATE workspace_invites SET role = 'member';
+
+UPDATE workspace_members
+SET role = CASE WHEN role = 'admin' THEN 'owner' ELSE 'member' END;
+
+UPDATE workspace_members
+SET role = 'member'
+WHERE role = 'owner'
+  AND deleted_at IS NULL
+  AND id NOT IN (
+    SELECT id FROM (
+      SELECT id, ROW_NUMBER() OVER (
+        PARTITION BY workspace_id ORDER BY joined_at, id
+      ) AS rn
+      FROM workspace_members
+      WHERE role = 'owner' AND deleted_at IS NULL
+    ) ranked
+    WHERE ranked.rn = 1
+  );
+
+UPDATE workspace_members
+SET role = 'owner'
+WHERE deleted_at IS NULL
+  AND id IN (
+    SELECT id FROM (
+      SELECT id, ROW_NUMBER() OVER (
+        PARTITION BY workspace_id ORDER BY joined_at, id
+      ) AS rn
+      FROM workspace_members
+      WHERE deleted_at IS NULL
+    ) ranked
+    WHERE ranked.rn = 1
+  )
+  AND workspace_id NOT IN (
+    SELECT workspace_id FROM workspace_members
+    WHERE role = 'owner' AND deleted_at IS NULL
+  );
+`;
+
+const MIGRATION_007_SQL = `
+CREATE TABLE IF NOT EXISTS couple_loans (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  lender_user_id TEXT NOT NULL,
+  borrower_user_id TEXT NOT NULL,
+  principal_minor INTEGER NOT NULL,
+  remaining_minor INTEGER NOT NULL,
+  due_date TEXT,
+  note TEXT,
+  status TEXT NOT NULL DEFAULT 'open',
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  updated_by_device_id TEXT NOT NULL DEFAULT 'local'
+);
+
+CREATE TABLE IF NOT EXISTS couple_loan_payments (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  loan_id TEXT NOT NULL,
+  amount_minor INTEGER NOT NULL,
+  paid_at TEXT NOT NULL,
+  transaction_id TEXT,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  updated_by_device_id TEXT NOT NULL DEFAULT 'local'
+);
+
+CREATE INDEX IF NOT EXISTS idx_couple_loans_ws ON couple_loans (workspace_id, status);
+CREATE INDEX IF NOT EXISTS idx_couple_loan_payments_loan ON couple_loan_payments (loan_id);
+`;
+
+const MIGRATION_008_SQL = `
+CREATE TABLE IF NOT EXISTS credit_card_statements (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  wallet_id TEXT NOT NULL,
+  cycle_key TEXT NOT NULL,
+  statement_minor INTEGER NOT NULL,
+  minimum_due_minor INTEGER NOT NULL,
+  close_date TEXT NOT NULL,
+  due_date TEXT NOT NULL,
+  paid_at TEXT,
+  payment_transaction_id TEXT,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  updated_by_device_id TEXT NOT NULL DEFAULT 'local'
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_card_statement_cycle
+  ON credit_card_statements (wallet_id, cycle_key);
+`;
+
+const MIGRATION_009_SQL = `
+CREATE TABLE IF NOT EXISTS duplicate_dismissals (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  signature TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'pair',
+  transaction_id TEXT,
+  dismissed_by TEXT,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  updated_by_device_id TEXT NOT NULL DEFAULT 'local'
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_duplicate_dismissal_signature
+  ON duplicate_dismissals (workspace_id, signature);
+`;
+
+const MIGRATION_010_SQL = `
+CREATE TABLE IF NOT EXISTS emoney_terminals (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  terminal_id TEXT NOT NULL,
+  label TEXT NOT NULL,
+  category_id TEXT,
+  last_seen_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  updated_by_device_id TEXT NOT NULL DEFAULT 'local'
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_emoney_terminal
+  ON emoney_terminals (workspace_id, terminal_id);
+`;
+
 const MIGRATIONS: readonly { readonly version: number; readonly sql: string }[] = [
   { version: 1, sql: MIGRATION_001_SQL },
   { version: 2, sql: MIGRATION_002_SQL },
   { version: 3, sql: MIGRATION_003_SQL },
   { version: 4, sql: MIGRATION_004_SQL },
   { version: 5, sql: MIGRATION_005_SQL },
+  { version: 6, sql: MIGRATION_006_SQL },
+  { version: 7, sql: MIGRATION_007_SQL },
+  { version: 8, sql: MIGRATION_008_SQL },
+  { version: 9, sql: MIGRATION_009_SQL },
+  { version: 10, sql: MIGRATION_010_SQL },
 ];
 
 export function runSqliteMigrations(sqlite: SqliteExecutor): void {

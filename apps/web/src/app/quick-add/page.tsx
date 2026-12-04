@@ -47,7 +47,7 @@ export default function WebQuickAddPage() {
       await repo.ensureCreatorMembership({
         workspaceId: created.workspace.id,
         userId: LOCAL_USER_ID,
-        role: 'admin',
+        role: 'owner',
       });
       list = [created.workspace];
     }
@@ -56,7 +56,7 @@ export default function WebQuickAddPage() {
     setWorkspaceId(ws.id);
     const wsWallets = await repo.listWallets({
       workspaceId: ws.id,
-      role: 'admin',
+      role: 'owner',
       userId: LOCAL_USER_ID,
     });
     setWallets(wsWallets);

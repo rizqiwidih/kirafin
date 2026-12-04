@@ -1,5 +1,7 @@
+export const FONT_FAMILY = 'Space Grotesk';
+
 export const fontFamilies = {
-  sans: '"Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+  sans: '"Space Grotesk", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
 } as const;
 
 export interface TypographyStep {

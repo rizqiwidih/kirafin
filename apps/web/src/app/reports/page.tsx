@@ -38,8 +38,8 @@ export default function WebReportsPage() {
         paydayDay: ws.paydayDay,
       });
       const [wallets, txs, bills] = await Promise.all([
-        repo.listWallets({ workspaceId: ws.id, role: 'admin', userId: 'local-owner' }),
-        repo.listTransactions({ workspaceId: ws.id, role: 'admin', userId: 'local-owner' }),
+        repo.listWallets({ workspaceId: ws.id, role: 'owner', userId: 'local-owner' }),
+        repo.listTransactions({ workspaceId: ws.id, role: 'owner', userId: 'local-owner' }),
         repo.listBills(ws.id),
       ]);
       const budgets = await db.budgets.where('workspaceId').equals(ws.id).toArray();

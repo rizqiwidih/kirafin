@@ -59,7 +59,7 @@ export default function WebBudgetPage() {
       });
       const [catRows, txRows, budgetRows, ruleRows] = await Promise.all([
         repo.listCategories(ws.id),
-        repo.listTransactions({ workspaceId: ws.id, role: 'admin', userId: LOCAL_USER_ID }),
+        repo.listTransactions({ workspaceId: ws.id, role: 'owner', userId: LOCAL_USER_ID }),
         repo.listBudgets(ws.id, bounds.cycleKey),
         repo.listAutoCategoryRules(ws.id),
       ]);

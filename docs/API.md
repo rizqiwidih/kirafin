@@ -40,7 +40,7 @@ Prefer: resolution=merge-duplicates,return=representation
 ```
 
 - Client supplies UUIDv7 `id`, `version`, `updated_at`, and `updated_by_device_id`.
-- RLS rejects unauthorized mutations (for example a `viewer` write or a `child` writing to an unassigned wallet) with HTTP `403`.
+- RLS rejects unauthorized mutations (for example a `member` editing workspace membership or invites) with HTTP `403`.
 
 ### 1.3 Realtime Subscription
 
@@ -210,7 +210,7 @@ Returns safe non-sensitive preview: `{ "workspace_name": "Keluarga Budi", "works
 ```json
 { "invite_code": "KRF-8X92P1" }
 ```
-Atomically verifies code is not expired, revoked, or exhausted, inserts `workspace_members`, inserts any pre-configured `child_wallet_assignments` if `role === 'child'`, increments `used_count`, and returns `{ "workspace_id": "...", "role": "child" }`.
+Rejects an existing member with `409 ALREADY_MEMBER`, atomically verifies the code is not expired, revoked, or exhausted, inserts `workspace_members` with role `member`, increments `used_count`, and returns `{ "workspace_id": "...", "role": "member" }`.
 
 ---
 

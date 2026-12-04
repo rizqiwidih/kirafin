@@ -1,43 +1,26 @@
 import { generateInviteCode } from '@kirafin/core';
-import { radii, spacing, TOUCH_TARGET_GAP_MIN_PX, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
+import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { QrMatrixView } from '../../src/components/QrMatrixView';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
-import { useWalletsQuery } from '../../src/hooks/useLedgerData';
 import { getMobileSupabase } from '../../src/services/supabase';
 import { useSessionStore } from '../../src/stores';
-
-type InviteRole = 'co_admin' | 'child' | 'viewer';
 
 export default function InviteMemberScreen() {
   const { tokens } = useAppTheme();
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const currentUser = useSessionStore((s) => s.user);
-  const walletsQuery = useWalletsQuery(activeWorkspaceId);
-  const wallets = walletsQuery.data ?? [];
 
-  const [role, setRole] = useState<InviteRole>('co_admin');
-  const [selectedWalletIds, setSelectedWalletIds] = useState<string[]>([]);
   const [generatedCode, setGeneratedCode] = useState<string | null>(null);
   const [invites, setInvites] = useState(() =>
     activeWorkspaceId ? mobileRepository.listLocalInvites(activeWorkspaceId) : [],
   );
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  function toggleWallet(id: string) {
-    setSelectedWalletIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
-  }
-
   async function handleGenerateInvite() {
     if (!activeWorkspaceId) return;
-    if (role === 'child' && selectedWalletIds.length === 0) {
-      setStatusMsg('Select at least one allowance wallet for a child invite.');
-      return;
-    }
 
     const code = generateInviteCode();
     const expiresAt = new Date(Date.now() + 48 * 3600 * 1000).toISOString();
@@ -45,8 +28,7 @@ export default function InviteMemberScreen() {
     const localInvite = mobileRepository.saveLocalInvite({
       workspaceId: activeWorkspaceId,
       inviteCode: code,
-      role,
-      assignedWalletIds: role === 'child' ? selectedWalletIds : [],
+      role: 'member',
       createdBy: currentUser.id,
       expiresAt,
       maxUses: 1,
@@ -58,8 +40,7 @@ export default function InviteMemberScreen() {
         id: localInvite.id,
         workspace_id: activeWorkspaceId,
         invite_code: code,
-        role,
-        assigned_wallet_ids: role === 'child' ? selectedWalletIds : [],
+        role: 'member',
         created_by: currentUser.id,
         expires_at: expiresAt,
         max_uses: 1,
@@ -68,7 +49,7 @@ export default function InviteMemberScreen() {
 
     setGeneratedCode(code);
     setInvites(mobileRepository.listLocalInvites(activeWorkspaceId));
-    setStatusMsg('Invite ready. Share code, deep link, or QR code below.');
+    setStatusMsg('Invite ready. Share the code, link, or QR below.');
   }
 
   async function handleShare(inviteUrl: string) {
@@ -98,71 +79,19 @@ export default function InviteMemberScreen() {
       style={[styles.container, { backgroundColor: tokens.bg }]}
       contentContainerStyle={[styles.content, { padding: spacing.md }]}
     >
-      <Text style={[styles.title, { color: tokens.textPrimary }]}>Invite Workspace Member</Text>
-
-      <Text style={[styles.label, { color: tokens.textSecondary }]}>Member Role</Text>
-      <View style={styles.row}>
-        {(['co_admin', 'child', 'viewer'] as const).map((r) => (
-          <Pressable
-            key={r}
-            accessibilityRole="button"
-            onPress={() => setRole(r)}
-            style={[
-              styles.chip,
-              {
-                backgroundColor: role === r ? tokens.accent : tokens.surface,
-                borderColor: role === r ? tokens.accent : tokens.borderControl,
-                borderRadius: radii.sm,
-              },
-            ]}
-          >
-            <Text
-              style={[styles.btnText, { color: role === r ? tokens.onAccent : tokens.textPrimary }]}
-            >
-              {r}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      {role === 'child' ? (
-        <View style={styles.section}>
-          <Text style={[styles.label, { color: tokens.textSecondary }]}>
-            Pre-Assign Allowance Wallets (Required)
-          </Text>
-          {wallets.map((w) => {
-            const checked = selectedWalletIds.includes(w.id);
-            return (
-              <Pressable
-                key={w.id}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked }}
-                onPress={() => toggleWallet(w.id)}
-                style={[
-                  styles.walletRow,
-                  {
-                    backgroundColor: tokens.surface,
-                    borderColor: checked ? tokens.accent : tokens.borderControl,
-                    borderRadius: radii.sm,
-                  },
-                ]}
-              >
-                <Text style={[styles.btnText, { color: tokens.textPrimary }]}>
-                  {checked ? '[Selected] ' : '[ ] '}
-                  {w.name}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
+      <Text style={[styles.title, { color: tokens.textPrimary }]}>Invite workspace member</Text>
+      <Text style={[styles.label, { color: tokens.textSecondary }]}>
+        Every invite joins as a member. The owner keeps membership and workspace settings.
+      </Text>
 
       <Pressable
         accessibilityRole="button"
         onPress={() => void handleGenerateInvite()}
         style={[styles.primaryBtn, { backgroundColor: tokens.accent, borderRadius: radii.sm }]}
       >
-        <Text style={[styles.btnText, { color: tokens.onAccent }]}>Generate Invite Code & QR</Text>
+        <Text style={[styles.btnText, { color: tokens.onAccent }]}>
+          Generate invite code and QR
+        </Text>
       </Pressable>
 
       {statusMsg ? (
@@ -196,12 +125,12 @@ export default function InviteMemberScreen() {
               },
             ]}
           >
-            <Text style={[styles.btnText, { color: tokens.textPrimary }]}>Share Invite Link</Text>
+            <Text style={[styles.btnText, { color: tokens.textPrimary }]}>Share invite link</Text>
           </Pressable>
         </View>
       ) : null}
 
-      <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>Active Invites</Text>
+      <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>Active invites</Text>
       {invites.map((inv) => (
         <View
           key={inv.id}
@@ -244,21 +173,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: '700' },
   sectionTitle: { fontSize: 16, fontWeight: '600', marginTop: 8 },
   label: { fontSize: 13, fontWeight: '500' },
-  row: { flexDirection: 'row', gap: TOUCH_TARGET_GAP_MIN_PX },
-  chip: {
-    flex: 1,
-    minHeight: TOUCH_TARGET_MIN_PX,
-    borderWidth: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  section: { gap: 8 },
-  walletRow: {
-    minHeight: TOUCH_TARGET_MIN_PX,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
-  },
   primaryBtn: {
     minHeight: 48,
     justifyContent: 'center',

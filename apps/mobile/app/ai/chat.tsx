@@ -254,9 +254,9 @@ export default function KiraChatScreen() {
               : 'Workspace Admin must connect an OpenAI-compatible Base URL, encrypted API key, and primary model.'
           }
           actionLabel={
-            activeRole === 'admin' ? (isId ? 'Atur Penyedia AI' : 'Configure Provider') : undefined
+            activeRole === 'owner' ? (isId ? 'Atur Penyedia AI' : 'Configure Provider') : undefined
           }
-          onAction={activeRole === 'admin' ? () => router.push('/ai/settings') : undefined}
+          onAction={activeRole === 'owner' ? () => router.push('/ai/settings') : undefined}
         />
       ) : (
         <>

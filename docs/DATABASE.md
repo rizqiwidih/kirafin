@@ -43,7 +43,7 @@ erDiagram
 
 ```sql
 CREATE TYPE workspace_type AS ENUM ('personal', 'couple', 'family');
-CREATE TYPE member_role AS ENUM ('admin', 'co_admin', 'child', 'viewer');
+CREATE TYPE member_role AS ENUM ('owner', 'member');
 CREATE TYPE tone_persona AS ENUM ('silly', 'professional', 'formal_brief', 'casual_friendly', 'toxic');
 
 CREATE TABLE user_profiles (
@@ -93,9 +93,8 @@ CREATE TABLE workspace_invites (
   id UUID PRIMARY KEY,
   workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
   invite_code TEXT NOT NULL UNIQUE,
-  role member_role NOT NULL CHECK (role IN ('co_admin', 'child', 'viewer')),
-  assigned_wallet_ids UUID[] NOT NULL DEFAULT '{}',
-  created_by UUID NOT NULL REFERENCES auth.users(id),
+  role member_role NOT NULL DEFAULT 'member' CHECK (role = 'member'),
+  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
   expires_at TIMESTAMPTZ NOT NULL,
   max_uses INTEGER NOT NULL DEFAULT 1,
   used_count INTEGER NOT NULL DEFAULT 0,
@@ -452,6 +451,26 @@ CREATE TABLE gamification_stats (
 );
 ```
 
+### 3.6 SAVVR Parity Tables (migrations `010`-`016`)
+
+All tables follow the sync conventions: UUID primary key, `updated_at`, `deleted_at`, `version`, `updated_by_device_id`, RLS enabled, and owner/member policies.
+
+| Table | Key columns | Purpose |
+| --- | --- | --- |
+| `couple_loans` | `workspace_id`, `lender_user_id`, `borrower_user_id`, `principal_minor`, `remaining_minor`, `due_date`, `note`, `status` | Tracking-only loans between members; never changes a wallet balance. |
+| `couple_loan_payments` | `loan_id`, `amount_minor`, `paid_at`, `transaction_id` | Partial or full repayments. |
+| `credit_card_statements` | `wallet_id`, `cycle_key`, `statement_minor`, `minimum_due_minor`, `close_date`, `due_date`, `paid_at`, `payment_transaction_id`, unique `(wallet_id, cycle_key)` | Statement cycle and payment state. |
+| `duplicate_dismissals` | `workspace_id`, `signature`, `kind`, `transaction_id`, `dismissed_by`, unique `(workspace_id, signature)` | Dismissed duplicate suggestions. |
+| `emoney_terminals` | `workspace_id`, `terminal_id`, `label`, `category_id`, `last_seen_at`, unique `(workspace_id, terminal_id)` | Terminal id to label and category mapping. |
+
+Additional changes:
+
+- `user_profiles` gains `avatar_style` (`animal`/`food`/`object`), `avatar_seed`, and `avatar_bg` for locally rendered avatars.
+- `workspace_ai_configs.updated_by` becomes nullable with `ON DELETE SET NULL`.
+- `public.merge_categories(source_id, target_id)` moves transactions, splits, budgets, rules, recurring rules, and bills to the target, then soft-deletes the source. Owner-only, `SECURITY DEFINER`.
+- `public.delete_account(p_user_id)` revokes invites, transfers or retires owned workspaces, and deletes the auth user in one transaction. Execute is granted to `service_role` only; the Edge Function passes the authenticated user id.
+- Local mirrors: SQLite v6-v10 and Dexie v6-v10, with outbox entries for every new table and natural-key upsert targets for statements, dismissals, terminals, and workspace members.
+
 ## 4. Local-Only Tables (SQLite / Dexie, Never Synced)
 
 1. **`sync_outbox`:** `(mutation_id TEXT PRIMARY KEY, workspace_id TEXT, table_name TEXT, record_id TEXT, operation TEXT, payload_json TEXT, created_at TEXT, retry_count INTEGER, last_error TEXT)`
@@ -483,29 +502,15 @@ $$;
 CREATE OR REPLACE FUNCTION public.can_access_wallet(ws_id UUID, w_id UUID)
 RETURNS BOOLEAN
 LANGUAGE sql STABLE SECURITY DEFINER AS $$
-  SELECT CASE public.get_workspace_role(ws_id)
-    WHEN 'admin' THEN TRUE
-    WHEN 'co_admin' THEN TRUE
-    WHEN 'viewer' THEN TRUE
-    WHEN 'child' THEN EXISTS (
-      SELECT 1 FROM public.child_wallet_assignments
-      WHERE workspace_id = ws_id AND user_id = auth.uid() AND wallet_id = w_id
-    )
-    ELSE FALSE
-  END;
+  SELECT public.get_workspace_role(ws_id) IS NOT NULL;
 $$;
 ```
 
 ### Enforcement Summary
 
-- **`wallets` SELECT:** `public.can_access_wallet(workspace_id, id)`.
-- **`wallets` INSERT / UPDATE / DELETE:** `public.get_workspace_role(workspace_id) IN ('admin', 'co_admin')`. (Includes `paylater` and `e_money` cards; `child` cannot create, edit, customize, or register new NFC e-money cards, and can only scan/sync `e_money` wallets already assigned in `child_wallet_assignments`.)
-- **`wallet_groups` SELECT:** any active workspace member (`public.get_workspace_role(workspace_id) IS NOT NULL`); client queries for `child` hide groups containing zero assigned wallets and aggregate only assigned wallets.
-- **`wallet_groups` INSERT / UPDATE / DELETE:** `public.get_workspace_role(workspace_id) IN ('admin', 'co_admin')`.
-- **`transactions` SELECT:** `public.can_access_wallet(workspace_id, wallet_id)`.
-- **`transactions` INSERT / UPDATE / DELETE:**
-  - `admin` and `co_admin`: any wallet in workspace.
-  - `child`: `public.can_access_wallet(workspace_id, wallet_id)` only (and cannot create cross-wallet transfers to unassigned wallets).
-  - `viewer`: denied.
-- **`workspace_ai_configs` INSERT / UPDATE / DELETE:** `public.get_workspace_role(workspace_id) = 'admin'` only; raw ciphertext columns revoked from `authenticated` role (written and read exclusively via Edge Functions).
-- **`workspace_members` & `child_wallet_assignments` & `workspace_invites` WRITE:** `admin` only (plus `invite-redeem` Edge Function using service role after token validation).
+- **`wallets`, `categories`, `transactions`, `transaction_splits`, `budgets`, `auto_category_rules`, `recurring_rules`, `bills_subscriptions`, `goals`, `debts_receivables`, `debt_payments`, `investment_holdings`, `allocation_pockets`, `notification_rules`, `wallet_groups` SELECT / WRITE:** any active workspace member (`public.get_workspace_role(workspace_id) IS NOT NULL`). Every member sees every wallet in the workspace.
+- **`workspace_ai_configs` INSERT / UPDATE / DELETE:** `public.is_workspace_owner(workspace_id)` only; raw ciphertext columns revoked from `authenticated` role (written and read exclusively via Edge Functions).
+- **`workspaces` UPDATE / DELETE:** owner only.
+- **`workspace_members` & `workspace_invites` WRITE:** owner only (plus `invite-redeem` Edge Function using service role after token validation).
+- **Single owner invariant:** partial unique index `uq_workspace_single_owner` plus the `trg_workspace_members_keep_owner` trigger, which rejects demoting or deleting the last active owner. The service role may cross a transient zero-owner state during account-deletion transfer.
+- **Authorship:** `workspaces.created_by`, `transactions.created_by`, and `workspace_invites.created_by` are nullable with `ON DELETE SET NULL`, so deleting an auth user keeps shared ledger history.

@@ -1,12 +1,12 @@
 import '../src/polyfills/crypto';
 import {
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
+  SpaceGrotesk_400Regular,
+  SpaceGrotesk_500Medium,
+  SpaceGrotesk_600SemiBold,
+  SpaceGrotesk_700Bold,
   useFonts,
-} from '@expo-google-fonts/plus-jakarta-sans';
-import { darkTheme } from '@kirafin/ui';
+} from '@expo-google-fonts/space-grotesk';
+import { lightTheme } from '@kirafin/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
@@ -292,7 +292,7 @@ function AppShell({ fontsLoaded }: { readonly fontsLoaded: boolean }) {
   }, [hasCompletedOnboarding, hasShareIntent, resetShareIntent, router, shareIntent]);
 
   if (!isHydrated || !pinChecked) {
-    return <View style={[styles.bootGate, { backgroundColor: darkTheme.bg }]} />;
+    return <View style={[styles.bootGate, { backgroundColor: lightTheme.bg }]} />;
   }
 
   return (
@@ -301,7 +301,7 @@ function AppShell({ fontsLoaded }: { readonly fontsLoaded: boolean }) {
         screenOptions={{
           headerStyle: { backgroundColor: tokens.surface },
           headerTintColor: tokens.textPrimary,
-          headerTitleStyle: { fontFamily: 'PlusJakartaSans_600SemiBold' },
+          headerTitleStyle: { fontFamily: 'SpaceGrotesk_600SemiBold' },
           contentStyle: { backgroundColor: tokens.bg },
         }}
       >
@@ -370,10 +370,10 @@ function AppShell({ fontsLoaded }: { readonly fontsLoaded: boolean }) {
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
+    SpaceGrotesk_400Regular,
+    SpaceGrotesk_500Medium,
+    SpaceGrotesk_600SemiBold,
+    SpaceGrotesk_700Bold,
   });
 
   return (

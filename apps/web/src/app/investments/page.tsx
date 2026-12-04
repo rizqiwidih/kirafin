@@ -30,7 +30,7 @@ export default function WebInvestmentsPage() {
     setWorkspaceId(ws.id);
     const wallets = await repo.listWallets({
       workspaceId: ws.id,
-      role: 'admin',
+      role: 'owner',
       userId: 'local-owner',
     });
     setWalletId(wallets[0]?.id ?? null);

@@ -48,6 +48,7 @@ import {
 } from '../../src/hooks/useLedgerData';
 import { usePreferencesStore, usePrivacyStore, useSessionStore } from '../../src/stores';
 import { triggerHaptic } from '../../src/utils/haptics';
+import { canUseLedger } from '../../src/workspace/permissions';
 
 export default function WalletsScreen() {
   const { tokens } = useAppTheme();
@@ -89,10 +90,8 @@ export default function WalletsScreen() {
   const [summaryExpanded, setSummaryExpanded] = useState(false);
   const [emoneyStackExpanded, setEmoneyStackExpanded] = useState(false);
 
-  const canManage = activeRole === 'admin' || activeRole === 'co_admin';
-  const canScanEmoney =
-    canManage ||
-    (activeRole === 'child' && wallets.some((w) => w.type === 'e_money' && !w.deletedAt));
+  const canManage = canUseLedger(activeRole);
+  const canScanEmoney = canManage;
 
   const typedWallets: WalletEntity[] = wallets.map((w) => ({
     ...w,
@@ -247,7 +246,7 @@ export default function WalletsScreen() {
             </View>
           </View>
 
-          {activeRole !== 'child' ? (
+          {canUseLedger(activeRole) ? (
             <Pressable
               accessibilityRole="button"
               onPress={() => setSummaryExpanded((prev) => !prev)}
@@ -285,7 +284,7 @@ export default function WalletsScreen() {
             </Pressable>
           ) : null}
 
-          {summaryExpanded && activeRole !== 'child' ? (
+          {summaryExpanded && canUseLedger(activeRole) ? (
             <View
               style={[
                 styles.expandedSummaryBox,
@@ -412,11 +411,7 @@ export default function WalletsScreen() {
           <View style={styles.paddedBlock}>
             <EmptyStateCard
               title={isId ? 'Belum ada dompet' : 'No wallets yet'}
-              cause={
-                activeRole === 'child'
-                  ? 'Minta Admin workspace untuk menugaskan dompet uang saku atau e-money.'
-                  : 'Tambahkan dompet pertama atau pindai kartu e-money NFC Anda.'
-              }
+              cause={'Tambahkan dompet pertama atau pindai kartu e-money NFC Anda.'}
               actionLabel={canManage ? (isId ? 'Tambah Dompet' : 'Add Wallet') : undefined}
               onAction={canManage ? () => router.push('/wallets/add') : undefined}
             />
@@ -485,14 +480,11 @@ export default function WalletsScreen() {
                 computedLuminance={selectedMedia?.computedLuminance}
                 cardLast4={selectedWallet.cardLast4}
                 quickLogLabel={isId ? '+ Catat' : '+ Log'}
-                onQuickLogPress={
-                  activeRole !== 'viewer'
-                    ? () =>
-                        router.push({
-                          pathname: '/quick-add/keypad',
-                          params: { walletId: selectedWallet.id },
-                        })
-                    : undefined
+                onQuickLogPress={() =>
+                  router.push({
+                    pathname: '/quick-add/keypad',
+                    params: { walletId: selectedWallet.id },
+                  })
                 }
                 onEditPress={
                   canManage
@@ -612,7 +604,7 @@ export default function WalletsScreen() {
               }
             >
               <View style={styles.fourActionRow}>
-                {activeRole !== 'viewer' ? (
+                {canUseLedger(activeRole) ? (
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => {
@@ -633,7 +625,7 @@ export default function WalletsScreen() {
                   </Pressable>
                 ) : null}
 
-                {activeRole !== 'viewer' ? (
+                {canUseLedger(activeRole) ? (
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => {
@@ -923,7 +915,7 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET_MIN_PX,
   },
   headerButtons: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 22, letterSpacing: -0.4 },
+  title: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 22, letterSpacing: -0.4 },
   secondaryHeaderBtn: {
     minHeight: 40,
     borderWidth: 1,
@@ -939,7 +931,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  btnText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13 },
+  btnText: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 13 },
   collapsibleBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -951,7 +943,7 @@ const styles = StyleSheet.create({
   collapsibleLeft: { flex: 1 },
   collapsibleRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   collapsibleLabel: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 13,
     fontVariant: ['tabular-nums'],
   },
@@ -996,7 +988,7 @@ const styles = StyleSheet.create({
     borderRadius: 9999,
   },
   walletTabText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 13,
     flexShrink: 1,
   },
@@ -1015,11 +1007,11 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   cashflowLabel: {
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'SpaceGrotesk_500Medium',
     fontSize: 11,
   },
   cashflowVal: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 14,
     fontVariant: ['tabular-nums'],
   },
@@ -1055,7 +1047,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   sheetTitle: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 17,
   },
   fourActionRow: {
@@ -1076,7 +1068,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   circleActionLabel: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 12,
     textAlign: 'center',
   },
@@ -1086,12 +1078,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   sheetEmptyTitle: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 15,
     textAlign: 'center',
   },
   sheetEmptyDesc: {
-    fontFamily: 'PlusJakartaSans_400Regular',
+    fontFamily: 'SpaceGrotesk_400Regular',
     fontSize: 13,
     textAlign: 'center',
     lineHeight: 18,
@@ -1117,34 +1109,34 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   txTitle: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'SpaceGrotesk_600SemiBold',
     fontSize: 14,
   },
   txMeta: {
-    fontFamily: 'PlusJakartaSans_400Regular',
+    fontFamily: 'SpaceGrotesk_400Regular',
     fontSize: 12,
   },
   txAmount: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 14,
     fontVariant: ['tabular-nums'],
   },
-  creditMeta: { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12 },
+  creditMeta: { fontFamily: 'SpaceGrotesk_500Medium', fontSize: 12 },
   sheetInput: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
     paddingHorizontal: 14,
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'SpaceGrotesk_700Bold',
     fontSize: 20,
     fontVariant: ['tabular-nums'],
   },
-  deltaText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14 },
+  deltaText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 14 },
   sheetSaveBtn: {
     minHeight: 50,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sheetSaveText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15 },
+  sheetSaveText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 15 },
   breakdownRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  walletName: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14 },
+  walletName: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 14 },
 });
