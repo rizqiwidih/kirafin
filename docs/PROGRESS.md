@@ -11,11 +11,11 @@ This file serves as the **persistent session memory** for both human contributor
 | **Project Name**          | Kirafin (AI Assistant: Kira)                                                                        |
 | **License**               | MIT (Open Source)                                                                                   |
 | **Repository Root**       | `/storage/emulated/0/Projects/Kirafin`                                                              |
-| **Current Phase**         | Visual V2 and security/sync hardening, released as `1.0.4`; CI/device QA pending |
-| **Current Version**       | `1.0.4`                                                                                             |
+| **Current Phase**         | Visual V2 and security/sync hardening, releasing `v1.0.6`                                           |
+| **Current Version**       | `1.0.6`                                                                                             |
 | **Active Milestone**      | M6 web companion polish and release QA                                                              |
-| **Next Immediate Action** | Run `pnpm install`, typecheck/lint/test/web build in CI (lockfile already regenerated), then push so CI runs `postgres-harness` |
-| **Latest Hardening**       | Security/sync/data pass landed 2026-12-04 (see Session 018); Deno parse clean, Vitest still unrun locally |
+| **Next Immediate Action** | Apply pending Supabase migrations `20261204000007`..`20261204000019` on live DB and QA `v1.0.6` APK |
+| **Latest Hardening**      | PKCE deduplication, legacy role normalization, sync diagnostics, and Hero SVG layout fix (`2026-12-04`) |
 | **Last Updated**          | 2026-12-04                                                                                          |
 
 ---
@@ -59,6 +59,16 @@ Do not revisit these settled decisions unless the project owner explicitly reque
 ---
 
 ## 4. Session Log (Append Newest Entry at Top)
+
+### Session 019 (2026-12-04) - Release `v1.0.6` runtime bugfixes (PKCE race, cloud role/sync errors, Hero SVG cutoff)
+
+- **Completed:**
+  - `apps/mobile/src/services/authSession.ts`: deduplicated concurrent/repeated `completeAuthFromUrl` executions per PKCE `code` / OTP key (`inflightAuthExchanges` + `completedAuthKeys`), with `client.auth.getSession()` fallback when another listener already exchanged the code; kept implicit token callbacks rejected per ADR-10 / Session 018.
+  - `apps/mobile/src/services/outboxPush.ts`, `syncEngine.ts`, `apps/mobile/app/(auth)/login.tsx`: normalized legacy cloud roles (`admin` -> `owner`) so `canUseLedger` remains accurate for Home action pills and bottom `+` FAB, isolated missing v2 extension table errors (`PGRST205` / `42P01`) so core sync still runs while naming unmigrated tables, surfaced exact provisioning/sync error text in English & Indonesian `login.tsx`.
+  - `apps/mobile/app/(tabs)/index.tsx`, `src/components/v2/BalanceCard.tsx`, `src/components/v2/ActionPill.tsx`: measured `onLayout` dimensions for `<Svg>` gradients + `tokens.accent` fallback background to prevent vertical/horizontal clipping on Android Fabric; localized `BalanceCard` copy.
+  - Bumped `APP_VERSION` to `1.0.6` in `apps/mobile/app.config.ts`.
+- **Verification:** `pnpm turbo lint`, `pnpm turbo typecheck`, and `pnpm turbo test` (12 mobile test files, 30 tests passed).
+- **Next:** Push `v1.0.6` tag for Android APK release; apply `supabase/migrations/20261204000007_*.sql` through `20261204000019_*.sql` on live Supabase project (`dtdjiizlwzgkbrhspzty`).
 
 ### Session 018 (2026-12-04) - Security, sync, and data hardening
 

@@ -1,4 +1,21 @@
-import { mapRecordToSnakeCase, type SyncOutboxMutation } from '@kirafin/core';
+import { type MemberRole, mapRecordToSnakeCase, type SyncOutboxMutation } from '@kirafin/core';
+
+export function normalizeCloudMemberRole(rawRole: unknown): MemberRole {
+  if (rawRole === 'owner' || rawRole === 'admin') {
+    return 'owner';
+  }
+  return 'member';
+}
+
+export function isMissingRemoteTableError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  return (
+    msg.includes('PGRST205') ||
+    msg.includes('Could not find the table') ||
+    msg.includes('42P01') ||
+    msg.includes('does not exist')
+  );
+}
 
 export interface SyncTransport {
   upsertRow: (

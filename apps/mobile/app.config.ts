@@ -1,6 +1,6 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
-const APP_VERSION = '1.0.5';
+const APP_VERSION = '1.0.6';
 const [major = 1, minor = 0, patch = 0] = APP_VERSION.split('.').map(Number);
 
 export default ({ config }: ConfigContext): ExpoConfig => ({

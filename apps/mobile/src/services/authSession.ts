@@ -20,6 +20,34 @@ import {
 import { clearStoredPin } from './pinSecurity';
 import { getMobileSupabase } from './supabase';
 
+const MAX_COMPLETED_AUTH_KEYS = 32;
+const inflightAuthExchanges = new Map<string, Promise<boolean>>();
+const completedAuthKeys = new Set<string>();
+
+export function __resetAuthCallbackExchangeCacheForTests(): void {
+  inflightAuthExchanges.clear();
+  completedAuthKeys.clear();
+}
+
+function recordCompletedAuthKey(key: string): void {
+  if (completedAuthKeys.size >= MAX_COMPLETED_AUTH_KEYS) {
+    const oldest = completedAuthKeys.values().next().value;
+    if (oldest) {
+      completedAuthKeys.delete(oldest);
+    }
+  }
+  completedAuthKeys.add(key);
+}
+
+function buildAuthCallbackDedupeKey(
+  url: string,
+  parsed: ReturnType<typeof parseAuthCallbackParams>,
+): string {
+  if (parsed.code) return `code:${parsed.code}`;
+  if (parsed.tokenHash && parsed.type) return `otp:${parsed.type}:${parsed.tokenHash}`;
+  return `url:${url}`;
+}
+
 export const WIDGET_SNAPSHOT_KEY = 'kirafin_widget_snapshot_v1';
 
 const VALID_EMAIL_OTP_TYPES = new Set<EmailOtpType>([
@@ -180,31 +208,76 @@ export async function completeAuthFromUrl(url: string): Promise<boolean> {
     throw new Error(formatFriendlyAuthError(rawMsg, locale));
   }
 
-  if (parsed.code) {
-    const { data, error } = await client.auth.exchangeCodeForSession(parsed.code);
-    if (error) {
-      throw new Error(formatFriendlyAuthError(error.message, locale));
+  const dedupeKey = buildAuthCallbackDedupeKey(url, parsed);
+
+  if (completedAuthKeys.has(dedupeKey)) {
+    const { data: existingSession } = await client.auth.getSession().catch(() => ({
+      data: { session: null },
+    }));
+    if (existingSession.session?.user) {
+      syncSessionStoreUser(existingSession.session.user);
+      return true;
     }
-    syncSessionStoreUser(data.user ?? data.session?.user);
-    return true;
   }
 
-  if (parsed.tokenHash && parsed.type) {
-    if (!VALID_EMAIL_OTP_TYPES.has(parsed.type as EmailOtpType)) {
-      throw new Error('Unsupported authentication token type in callback.');
-    }
-    const { data, error } = await client.auth.verifyOtp({
-      token_hash: parsed.tokenHash,
-      type: parsed.type as EmailOtpType,
-    });
-    if (error) {
-      throw new Error(formatFriendlyAuthError(error.message, locale));
-    }
-    syncSessionStoreUser(data.user ?? data.session?.user);
-    return true;
+  const inflight = inflightAuthExchanges.get(dedupeKey);
+  if (inflight) {
+    return inflight;
   }
 
-  throw new Error('Unsupported authentication callback payload.');
+  const runExchange = (async (): Promise<boolean> => {
+    const hydrateExistingSession = async (): Promise<boolean> => {
+      const { data: existingSession } = await client.auth.getSession().catch(() => ({
+        data: { session: null },
+      }));
+      if (existingSession.session?.user) {
+        syncSessionStoreUser(existingSession.session.user);
+        recordCompletedAuthKey(dedupeKey);
+        return true;
+      }
+      return false;
+    };
+
+    if (parsed.code) {
+      const { data, error } = await client.auth.exchangeCodeForSession(parsed.code);
+      if (error) {
+        // Android deep link listener, AuthCallbackScreen, and WebBrowser can race on the same code.
+        if (await hydrateExistingSession()) {
+          return true;
+        }
+        throw new Error(formatFriendlyAuthError(error.message, locale));
+      }
+      syncSessionStoreUser(data.user ?? data.session?.user);
+      recordCompletedAuthKey(dedupeKey);
+      return true;
+    }
+
+    if (parsed.tokenHash && parsed.type) {
+      if (!VALID_EMAIL_OTP_TYPES.has(parsed.type as EmailOtpType)) {
+        throw new Error('Unsupported authentication token type in callback.');
+      }
+      const { data, error } = await client.auth.verifyOtp({
+        token_hash: parsed.tokenHash,
+        type: parsed.type as EmailOtpType,
+      });
+      if (error) {
+        if (await hydrateExistingSession()) {
+          return true;
+        }
+        throw new Error(formatFriendlyAuthError(error.message, locale));
+      }
+      syncSessionStoreUser(data.user ?? data.session?.user);
+      recordCompletedAuthKey(dedupeKey);
+      return true;
+    }
+
+    throw new Error('Unsupported authentication callback payload.');
+  })().finally(() => {
+    inflightAuthExchanges.delete(dedupeKey);
+  });
+
+  inflightAuthExchanges.set(dedupeKey, runExchange);
+  return runExchange;
 }
 
 export async function signInWithGoogleOAuth() {

@@ -117,6 +117,7 @@ export default function HomeScreen() {
 
   const [showReminderOptIn, setShowReminderOptIn] = useState(false);
   const [summarySlideIdx, setSummarySlideIdx] = useState(0);
+  const [heroSize, setHeroSize] = useState({ width: 0, height: 0 });
   const lastAutoSaved = useCaptureStore((s) => s.lastAutoSaved);
   const setLastAutoSaved = useCaptureStore((s) => s.setLastAutoSaved);
   const invalidate = useInvalidateWorkspace();
@@ -504,9 +505,21 @@ export default function HomeScreen() {
           ) : null}
 
           <Animated.View
+            onLayout={(e) => {
+              const nextWidth = Math.round(e.nativeEvent.layout.width);
+              const nextHeight = Math.round(e.nativeEvent.layout.height);
+              if (nextWidth > 0 && nextHeight > 0) {
+                setHeroSize((prev) =>
+                  prev.width === nextWidth && prev.height === nextHeight
+                    ? prev
+                    : { width: nextWidth, height: nextHeight },
+                );
+              }
+            }}
             style={[
               styles.heroBand,
               {
+                backgroundColor: tokens.accent,
                 opacity: heroAnim,
                 transform: [
                   {
@@ -516,16 +529,24 @@ export default function HomeScreen() {
               },
             ]}
           >
-            <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
-              <Defs>
-                <LinearGradient id="heroFill" x1="0" y1="0" x2="1" y2="1">
-                  <Stop offset="0" stopColor={tokens.gradientStart} />
-                  <Stop offset="0.55" stopColor={tokens.accent} />
-                  <Stop offset="1" stopColor={tokens.gradientMid} />
-                </LinearGradient>
-              </Defs>
-              <Rect width="100%" height="100%" fill="url(#heroFill)" />
-            </Svg>
+            {heroSize.width > 0 && heroSize.height > 0 ? (
+              <Svg
+                pointerEvents="none"
+                style={StyleSheet.absoluteFill}
+                width={heroSize.width}
+                height={heroSize.height}
+                viewBox={`0 0 ${heroSize.width} ${heroSize.height}`}
+              >
+                <Defs>
+                  <LinearGradient id="heroFill" x1="0" y1="0" x2="1" y2="1">
+                    <Stop offset="0" stopColor={tokens.gradientStart} />
+                    <Stop offset="0.55" stopColor={tokens.accent} />
+                    <Stop offset="1" stopColor={tokens.gradientMid} />
+                  </LinearGradient>
+                </Defs>
+                <Rect width={heroSize.width} height={heroSize.height} fill="url(#heroFill)" />
+              </Svg>
+            ) : null}
             <View style={styles.heroLeft}>
               <Text style={[styles.heroLabel, { color: 'rgba(255,255,255,0.82)' }]}>
                 {copy.home.recordedBalance}
@@ -1250,7 +1271,7 @@ const styles = StyleSheet.create({
   heroActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: 4,
     marginTop: 10,
   },
   heroPrimaryPill: {

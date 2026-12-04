@@ -2,7 +2,6 @@ import {
   generateUuidV7,
   type Locale,
   type LocaleMode,
-  type MemberRole,
   mapRecordToCamelCase,
   type PaydayWeekendShift,
   type SyncOutboxMutation,
@@ -40,13 +39,21 @@ import {
 } from '../db/schema';
 import { usePreferencesStore, useSessionStore, useSyncStore } from '../stores';
 import {
+  isMissingRemoteTableError,
+  normalizeCloudMemberRole,
   type PushOutboxResult,
   runOutboxPushWithTransport,
   type SyncTransport,
 } from './outboxPush';
 import { getMobileSupabase } from './supabase';
 
-export { type PushOutboxResult, runOutboxPushWithTransport, type SyncTransport };
+export {
+  isMissingRemoteTableError,
+  normalizeCloudMemberRole,
+  type PushOutboxResult,
+  runOutboxPushWithTransport,
+  type SyncTransport,
+};
 
 const SYNC_TABLES = [
   'workspaces',
@@ -71,6 +78,14 @@ const SYNC_TABLES = [
 ] as const;
 
 const SYNC_PAGE_SIZE = 500;
+
+const OPTIONAL_EXTENSION_TABLES = new Set<string>([
+  'couple_loans',
+  'couple_loan_payments',
+  'credit_card_statements',
+  'duplicate_dismissals',
+  'emoney_terminals',
+]);
 
 let activeSyncPromise: Promise<{ restoredCloudCount: number }> | null = null;
 
@@ -259,6 +274,7 @@ export async function pushUserProfileToCloud(): Promise<void> {
 export async function ensureCloudWorkspaceProvisioned(workspaceId: string): Promise<{
   authenticated: boolean;
   provisioned: boolean;
+  errorMessage?: string;
 }> {
   const client = getMobileSupabase();
   if (!client) return { authenticated: false, provisioned: false };
@@ -318,7 +334,7 @@ export async function ensureCloudWorkspaceProvisioned(workspaceId: string): Prom
       updated_by_device_id: localWs.updatedByDeviceId,
     });
     if (wsErr && wsErr.code !== '23505') {
-      return { authenticated: true, provisioned: false };
+      return { authenticated: true, provisioned: false, errorMessage: wsErr.message };
     }
   }
 
@@ -336,7 +352,7 @@ export async function ensureCloudWorkspaceProvisioned(workspaceId: string): Prom
   if (!memberErr || memberErr.code === '23505') {
     return { authenticated: true, provisioned: true };
   }
-  return { authenticated: true, provisioned: false };
+  return { authenticated: true, provisioned: false, errorMessage: memberErr.message };
 }
 
 const OUTBOX_PUSH_ORDER: Record<string, number> = {
@@ -401,7 +417,10 @@ export async function syncActiveWorkspaceMobile(workspaceId: string): Promise<vo
     if (!prov.provisioned) {
       useSyncStore
         .getState()
-        .setSyncStatus('error', 'Menunggu penyelarasan keanggotaan workspace di cloud.');
+        .setSyncStatus(
+          'error',
+          prov.errorMessage ?? 'Menunggu penyelarasan keanggotaan workspace di cloud.',
+        );
       return;
     }
   }
@@ -451,9 +470,19 @@ export async function syncActiveWorkspaceMobile(workspaceId: string): Promise<vo
       .get();
     const sinceIso = cursorRow?.lastPulledAt ?? '1970-01-01T00:00:00.000Z';
     let maxUpdatedAt = sinceIso;
+    const missingRemoteTables: string[] = [];
 
     for (const tableName of SYNC_TABLES) {
-      const rows = await transport.fetchDelta(tableName, workspaceId, sinceIso);
+      let rows: Record<string, unknown>[];
+      try {
+        rows = await transport.fetchDelta(tableName, workspaceId, sinceIso);
+      } catch (fetchErr) {
+        if (OPTIONAL_EXTENSION_TABLES.has(tableName) && isMissingRemoteTableError(fetchErr)) {
+          missingRemoteTables.push(tableName);
+          continue;
+        }
+        throw fetchErr;
+      }
       if (rows.length === 0) continue;
 
       sqlite.withTransactionSync(() => {
@@ -743,6 +772,13 @@ export async function syncActiveWorkspaceMobile(workspaceId: string): Promise<vo
       useSyncStore
         .getState()
         .setSyncStatus('error', `${pushResult.failedCount} perubahan tertunda jaringan.`);
+    } else if (missingRemoteTables.length > 0) {
+      useSyncStore
+        .getState()
+        .setSyncStatus(
+          'error',
+          `Skema Supabase belum termigrasi (${missingRemoteTables.join(', ')}).`,
+        );
     } else {
       useSyncStore.getState().markWorkspaceSynced(workspaceId, new Date().toISOString());
     }
@@ -781,10 +817,15 @@ export async function syncAllWorkspacesOnAuthChange(): Promise<{ restoredCloudCo
       .eq('user_id', user.id)
       .is('deleted_at', null);
 
-    const cloudMemberships = (memberRows ?? []) as Array<{
-      workspace_id: string;
-      role: MemberRole;
-    }>;
+    const cloudMemberships = (
+      (memberRows ?? []) as Array<{
+        workspace_id: string;
+        role: unknown;
+      }>
+    ).map((m) => ({
+      workspace_id: m.workspace_id,
+      role: normalizeCloudMemberRole(m.role),
+    }));
     let restoredCloudCount = 0;
 
     if (cloudMemberships.length > 0) {

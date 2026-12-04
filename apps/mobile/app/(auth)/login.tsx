@@ -173,7 +173,7 @@ export default function MobileLoginScreen() {
           <Text style={[styles.subtitle, { color: tokens.textSecondary }]}>
             {locale === 'id'
               ? `Workspace aktif: ${workspaces.length} | Antrean cloud: ${pendingOutboxCount} | Status: ${syncStatus === 'syncing' ? 'Menyinkronkan...' : syncStatus === 'error' ? (syncError ?? 'Perlu coba ulang') : lastSyncedAt ? 'Tersinkron' : 'Siap'}`
-              : `Workspaces: ${workspaces.length} | Pending upload: ${pendingOutboxCount} | Status: ${syncStatus}`}
+              : `Workspaces: ${workspaces.length} | Pending upload: ${pendingOutboxCount} | Status: ${syncStatus === 'syncing' ? 'Syncing...' : syncStatus === 'error' ? (syncError ?? 'Sync error, tap Sync Now') : lastSyncedAt ? 'Synced' : 'Ready'}`}
           </Text>
         </View>
 

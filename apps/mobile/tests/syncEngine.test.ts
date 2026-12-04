@@ -1,6 +1,11 @@
 import type { SyncOutboxMutation } from '@kirafin/core';
 import { describe, expect, it } from 'vitest';
-import { runOutboxPushWithTransport, type SyncTransport } from '../src/services/outboxPush';
+import {
+  isMissingRemoteTableError,
+  normalizeCloudMemberRole,
+  runOutboxPushWithTransport,
+  type SyncTransport,
+} from '../src/services/outboxPush';
 
 describe('@kirafin/mobile outbox push idempotency and conflict isolation', () => {
   it('deduplicates identical mutationIds and isolates 403 RLS role-downgrade errors', async () => {
@@ -57,5 +62,21 @@ describe('@kirafin/mobile outbox push idempotency and conflict isolation', () =>
     expect(result).toEqual({ pushedCount: 1, conflictCount: 1, failedCount: 0 });
     expect(failed[0]?.msg).toContain('RLS violation');
     expect(failed[0]?.retry).toBe(1);
+  });
+
+  it('normalizes legacy cloud member roles and detects unmigrated schema errors', () => {
+    expect(normalizeCloudMemberRole('owner')).toBe('owner');
+    expect(normalizeCloudMemberRole('admin')).toBe('owner');
+    expect(normalizeCloudMemberRole('member')).toBe('member');
+    expect(normalizeCloudMemberRole('co_admin')).toBe('member');
+    expect(normalizeCloudMemberRole('child')).toBe('member');
+    expect(normalizeCloudMemberRole('viewer')).toBe('member');
+
+    expect(
+      isMissingRemoteTableError(
+        new Error("Could not find the table 'public.couple_loans' in the schema cache (PGRST205)"),
+      ),
+    ).toBe(true);
+    expect(isMissingRemoteTableError(new Error('network timeout'))).toBe(false);
   });
 });

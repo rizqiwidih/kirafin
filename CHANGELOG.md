@@ -8,6 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Mobile `v1.0.6` Release (PKCE Deduplication, Role & Sync Diagnostics, Home Hero SVG Layout):
+  - Deduplicated concurrent and repeated `completeAuthFromUrl` calls per PKCE `code` / OTP `token_hash` in `authSession.ts`, with `client.auth.getSession()` fallback when another redirect handler already completed the exchange cleanly (`PKCE code verifier not found` fix).
+  - Normalized legacy cloud `workspace_members.role` (`admin` -> `owner`, other non-owner roles -> `member`) via `normalizeCloudMemberRole` so Home hero actions and the bottom `+` FAB stay visible, preserved core table sync with explicit unmigrated-table reporting (`isMissingRemoteTableError`), and surfaced `syncError` details in `login.tsx`.
+  - Measured `heroBand` (`index.tsx`) and `BalanceCard` dimensions via `onLayout` for explicit `Svg` `width`/`height`/`viewBox` plus `tokens.accent` fallback background, and added `adjustsFontSizeToFit` on `ActionPill`.
+
 - Mobile `v1.0.3` Release (Cloud Sync, NFC History, Locale, PIN/Notif Fixes, APK Cleanup, Ticker & UI Polish):
   - Fixed live Supabase cloud sync (`syncEngine.ts`, `repository.ts`, `useLedgerData.ts`, `20261204000007_fix_workspace_bootstrap_rls.sql`): switched initial workspace provisioning from `.upsert()` to `.insert()`, dependency-sorted outbox pushes, cleaned residual `'offline-local-user'` fields, and triggered automatic background sync on ledger mutations.
   - Fixed OS `'system'` language auto-detection on boot and `AppState` `'active'` (`usePreferencesStore.ts`, `_layout.tsx`), bilingual category label rendering (`translateCategoryLabel`), and 100% `id`/`en` parity across Home, Wallets, Transactions, Budget, Menu, Reports, Settings, and Quick-Add.

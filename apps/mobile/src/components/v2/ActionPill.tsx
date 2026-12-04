@@ -35,6 +35,8 @@ export function ActionPill({
         <Icon size={20} color={onDark ? '#FFFFFF' : tokens.textPrimary} strokeWidth={1.8} />
       </View>
       <Text
+        adjustsFontSizeToFit
+        minimumFontScale={0.85}
         numberOfLines={1}
         style={[styles.label, { color: onDark ? '#FFFFFF' : tokens.textSecondary }]}
       >
