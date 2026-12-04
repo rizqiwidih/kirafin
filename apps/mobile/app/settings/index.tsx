@@ -87,7 +87,13 @@ export default function SettingsHubScreen() {
         {
           icon: KeyRound,
           label: copy.settingsHub.pinAndBiometrics,
-          value: hasConfiguredPin ? 'PIN Aktif' : 'Belum diatur',
+          value: hasConfiguredPin
+            ? locale === 'id'
+              ? 'PIN Aktif'
+              : 'PIN Active'
+            : locale === 'id'
+              ? 'Belum diatur'
+              : 'Not configured',
           onPress: () =>
             router.push(
               hasConfiguredPin

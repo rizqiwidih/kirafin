@@ -3,11 +3,13 @@ import {
   computeRecordedTotalBalanceMinor,
   DEFAULT_BALANCE_MASK,
   formatMoney,
+  formatTimeLabel,
   getPaydayCycleBounds,
   getUiCopy,
   getWalletCardHex,
   matchInternalTransfers,
   type TxType,
+  translateCategoryLabel,
 } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useRouter } from 'expo-router';
@@ -37,6 +39,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DockableWhiteSheet } from '../../src/components/DockableWhiteSheet';
 import { NestedCurrencyText } from '../../src/components/NestedCurrencyText';
 import { ReminderOptInModal } from '../../src/components/ReminderOptInModal';
 import { ErrorStateCard, LoadingStateCard } from '../../src/components/StateViews';
@@ -54,6 +57,7 @@ import {
   useTransactionsQuery,
   useWalletsQuery,
 } from '../../src/hooks/useLedgerData';
+import { refreshFreeMarketRatesIfStale } from '../../src/services/marketRatesClient';
 import {
   getReminderNotificationPermissionGranted,
   requestReminderNotificationPermission,
@@ -116,7 +120,21 @@ export default function HomeScreen() {
   const goalsQuery = useGoalsQuery(activeWorkspaceId);
   const pendingDraftsQuery = usePendingDraftsQuery(activeWorkspaceId);
   const ratesQuery = useMarketRatesQuery();
+  const refetchRates = ratesQuery.refetch;
   const mergeTransfer = useMergeTransferMutation(activeWorkspaceId);
+
+  useEffect(() => {
+    if (!fxTickerEnabled) return;
+    let mounted = true;
+    void refreshFreeMarketRatesIfStale().then((res) => {
+      if (mounted && res.refreshed) {
+        void refetchRates();
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [fxTickerEnabled, refetchRates]);
 
   const isLoading = walletsQuery.isLoading || transactionsQuery.isLoading;
   const errorObj = walletsQuery.error ?? transactionsQuery.error;
@@ -128,9 +146,29 @@ export default function HomeScreen() {
   const bills = billsQuery.data ?? [];
   const goals = goalsQuery.data ?? [];
   const pendingDrafts = pendingDraftsQuery.data ?? [];
-  const fxTickerPairs = Object.entries(ratesQuery.data ?? {})
-    .filter(([sym]) => sym.startsWith('FX:'))
-    .slice(0, 6);
+  const ratesMap = ratesQuery.data ?? {};
+  const tickerEntries: Array<{
+    readonly key: string;
+    readonly label: string;
+    readonly rate: number;
+  }> = [];
+  if (typeof ratesMap['GOLD:XAU_IDR_GRAM'] === 'number') {
+    tickerEntries.push({
+      key: 'GOLD:XAU_IDR_GRAM',
+      label: isId ? 'Emas/gr' : 'Gold/g',
+      rate: ratesMap['GOLD:XAU_IDR_GRAM'],
+    });
+  }
+  for (const fxSym of ['FX:USD_IDR', 'FX:SGD_IDR', 'FX:JPY_IDR', 'FX:EUR_IDR', 'FX:AUD_IDR']) {
+    const val = ratesMap[fxSym];
+    if (typeof val === 'number') {
+      tickerEntries.push({
+        key: fxSym,
+        label: fxSym.replace('FX:', '').replace('_IDR', ''),
+        rate: val,
+      });
+    }
+  }
 
   const stats = activeWorkspaceId
     ? mobileRepository.getOrInitGamificationStats(activeWorkspaceId, user.id)
@@ -408,26 +446,38 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          {fxTickerEnabled && fxTickerPairs.length > 0 ? (
+          {fxTickerEnabled && tickerEntries.length > 0 ? (
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ paddingHorizontal: spacing.md }}
             >
               <View style={styles.tickerStrip}>
-                {fxTickerPairs.map(([sym, rate]) => (
-                  <View
-                    key={sym}
+                {tickerEntries.map((item) => (
+                  <Pressable
+                    key={item.key}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      void triggerHaptic('light');
+                      router.push('/planning/investments');
+                    }}
                     style={[
                       styles.tickerChip,
-                      { backgroundColor: tokens.surface, borderRadius: radii.full },
+                      {
+                        backgroundColor: tokens.surface,
+                        borderColor: tokens.borderSubtle,
+                        borderWidth: 1,
+                        borderRadius: radii.full,
+                      },
                     ]}
                   >
                     <Text style={[styles.tickerItem, { color: tokens.textSecondary }]}>
-                      {sym.replace('FX:', '').replace('_', '/')}{' '}
-                      {formatMoney(Math.round(rate), 'IDR')}
+                      {item.label}{' '}
+                      <Text style={{ color: tokens.textPrimary }}>
+                        {formatMoney(Math.round(item.rate), 'IDR')}
+                      </Text>
                     </Text>
-                  </View>
+                  </Pressable>
                 ))}
               </View>
             </ScrollView>
@@ -833,21 +883,18 @@ export default function HomeScreen() {
           </View>
         ) : null}
 
-        <View
-          style={[
-            styles.whiteSheetContainer,
-            {
-              backgroundColor: tokens.sheetBg,
-              borderColor: tokens.sheetBorder,
-            },
-          ]}
-        >
-          <View style={styles.sheetDragHandle} />
-
-          <View style={styles.sheetHeaderRow}>
-            <Text style={[styles.sheetTitle, { color: tokens.sheetTextPrimary }]}>
-              {copy.home.recentTransactions}
-            </Text>
+        <DockableWhiteSheet
+          title={copy.home.recentTransactions}
+          collapsedHint={
+            recentFive.length > 0
+              ? isId
+                ? `${recentFive.length} transaksi terbaru tersedia · ketuk untuk buka`
+                : `${recentFive.length} recent transactions · tap to expand`
+              : isId
+                ? 'Ketuk untuk lihat atau catat transaksi'
+                : 'Tap to view or log transactions'
+          }
+          headerRight={
             <Pressable
               accessibilityRole="button"
               onPress={() => {
@@ -861,8 +908,8 @@ export default function HomeScreen() {
               </Text>
               <ChevronRight size={15} color={tokens.sheetTextSecondary} strokeWidth={2.2} />
             </Pressable>
-          </View>
-
+          }
+        >
           {isLoading ? (
             <LoadingStateCard label={copy.common.loadingData} />
           ) : errorObj ? (
@@ -926,7 +973,7 @@ export default function HomeScreen() {
                   : isIncome
                     ? '#16A34A'
                     : '#E11D48';
-                const catLabel = tx.categoryId
+                const rawCatLabel = tx.categoryId
                   ? (categoryNameById.get(tx.categoryId) ?? (isId ? 'Kategori' : 'Category'))
                   : tx.isSplitParent
                     ? isId
@@ -937,6 +984,7 @@ export default function HomeScreen() {
                       : isId
                         ? 'Penyesuaian'
                         : 'Adjustment';
+                const catLabel = translateCategoryLabel(rawCatLabel, resolvedLocale);
                 const walletLabel = walletNameById.get(tx.walletId) ?? (isId ? 'Dompet' : 'Wallet');
                 const TxIcon = isTransfer
                   ? ArrowLeftRight
@@ -973,7 +1021,7 @@ export default function HomeScreen() {
                         style={[styles.txMeta, { color: tokens.sheetTextSecondary }]}
                         numberOfLines={1}
                       >
-                        {catLabel} · {walletLabel}
+                        {catLabel} · {walletLabel} · {formatTimeLabel(tx.occurredAt)}
                       </Text>
                     </View>
                     <Text style={[styles.txAmount, { color: amountColor }]}>
@@ -986,7 +1034,7 @@ export default function HomeScreen() {
               })}
             </View>
           )}
-        </View>
+        </DockableWhiteSheet>
       </ScrollView>
 
       <ReminderOptInModal

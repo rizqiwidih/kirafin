@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
 import { mobileRepository } from '../db/repository';
+import { scheduleWorkspaceSync } from '../services/syncEngine';
 import { usePreferencesStore, useSessionStore, useSyncStore } from '../stores';
 
 export const mobileQueryKeys = {
@@ -61,8 +62,12 @@ export function useInvalidateWorkspace() {
 
   return useCallback(
     async (workspaceId: string) => {
-      setPendingOutboxCount(mobileRepository.countPendingOutbox(workspaceId));
+      const pending = mobileRepository.countPendingOutbox(workspaceId);
+      setPendingOutboxCount(pending);
       await queryClient.invalidateQueries({ queryKey: ['ws', workspaceId] });
+      if (pending > 0) {
+        scheduleWorkspaceSync(workspaceId);
+      }
     },
     [queryClient, setPendingOutboxCount],
   );

@@ -16,7 +16,7 @@ import {
   useMarketRatesQuery,
   useWalletsQuery,
 } from '../../src/hooks/useLedgerData';
-import { getMobileSupabase } from '../../src/services/supabase';
+import { refreshFreeMarketRatesIfStale } from '../../src/services/marketRatesClient';
 import { usePreferencesStore, usePrivacyStore, useSessionStore } from '../../src/stores';
 
 const ASSET_CLASSES: ReadonlyArray<{ id: AssetClass; labelId: string; labelEn: string }> = [
@@ -58,59 +58,23 @@ export default function InvestmentsScreen() {
 
   async function handleRefreshLiveRates() {
     setStatusMessage(null);
-    const client = getMobileSupabase();
-    const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-    const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
-    if (!client || !url || !anonKey || url.includes('your-project-ref')) {
-      setStatusMessage('Offline: using cached rates and manual price overrides.');
-      return;
-    }
-    const { data: sessionData } = await client.auth.getSession();
-    const token = sessionData.session?.access_token;
-    if (!token) {
-      setStatusMessage('Sign in to fetch live spot rates from cloud.');
-      return;
-    }
-    try {
-      const syms = Array.from(
-        new Set([
-          'FX:USD_IDR',
-          'FX:JPY_IDR',
-          'FX:AUD_IDR',
-          'FX:KRW_IDR',
-          'FX:CNY_IDR',
-          'FX:SGD_IDR',
-          'GOLD:XAU_IDR_GRAM',
-          'SILVER:XAG_IDR_GRAM',
-          'CRYPTO:BTC_IDR',
-          ...holdings.map((h) => h.symbol),
-        ]),
-      ).join(',');
-      const res = await fetch(
-        `${url}/functions/v1/market-rates?symbols=${encodeURIComponent(syms)}`,
-        {
-          headers: { apikey: anonKey, Authorization: `Bearer ${token}` },
-        },
+    const res = await refreshFreeMarketRatesIfStale({
+      force: true,
+      extraSymbols: holdings.map((h) => h.symbol),
+    });
+    await ratesQuery.refetch();
+    if (res.refreshed) {
+      setStatusMessage(
+        locale === 'id'
+          ? `Diperbarui ${res.rateCount} kurs & emas terbaru.`
+          : `Updated ${res.rateCount} live FX & gold rates.`,
       );
-      const json = (await res.json()) as {
-        rates?: Array<{ symbol: string; rate: number; source: string; fetched_at: string }>;
-      };
-      if (res.ok && json.rates && json.rates.length > 0) {
-        mobileRepository.saveMarketRates(
-          json.rates.map((r) => ({
-            symbol: r.symbol,
-            rate: r.rate,
-            source: r.source,
-            fetchedAt: r.fetched_at,
-          })),
-        );
-        await ratesQuery.refetch();
-        setStatusMessage(`Updated ${json.rates.length} spot rates.`);
-      } else {
-        setStatusMessage('Market API returned cached fallback data.');
-      }
-    } catch {
-      setStatusMessage('Unable to reach rate server. Cached or manual prices remain active.');
+    } else {
+      setStatusMessage(
+        locale === 'id'
+          ? 'Offline: menggunakan kurs tersimpan atau harga manual.'
+          : 'Offline: using cached or manual prices.',
+      );
     }
   }
 

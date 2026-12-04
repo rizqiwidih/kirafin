@@ -8,6 +8,14 @@ export type EmoneyNfcErrorCode =
   | 'ERR_UNSUPPORTED_CARD'
   | 'ERR_NFC_READ';
 
+export interface RawNfcParsedHistoryItem {
+  readonly type: 'expense' | 'income';
+  readonly amountMinor: number;
+  readonly balanceAfterMinor?: number | null | undefined;
+  readonly occurredAtIso: string;
+  readonly terminalId?: string | null | undefined;
+}
+
 export interface RawNfcCardScanPayload {
   readonly uidHex: string;
   readonly tech: 'isodep' | 'felica';
@@ -15,6 +23,7 @@ export interface RawNfcCardScanPayload {
   readonly panHex?: string;
   readonly balanceResponseHex: string;
   readonly historyResponsesHex?: readonly string[];
+  readonly parsedHistoryItems?: readonly RawNfcParsedHistoryItem[];
   readonly scannedAtIso?: string;
 }
 
@@ -237,6 +246,47 @@ function decodeIsoDepBalance(issuer: EmoneyIssuer, balData: Uint8Array): number 
   return readUint24Be(balData, 0);
 }
 
+function buildParsedHistoryEntries(params: {
+  readonly issuer: EmoneyIssuer;
+  readonly cardUidHash: string;
+  readonly parsedHistoryItems?: readonly RawNfcParsedHistoryItem[] | undefined;
+  readonly historyResponsesHex: readonly string[];
+  readonly fallbackIso: string;
+}): DecodedEmoneyHistoryEntry[] {
+  if (params.parsedHistoryItems && params.parsedHistoryItems.length > 0) {
+    return params.parsedHistoryItems
+      .filter((item) => item.amountMinor > 0 && Number.isSafeInteger(item.amountMinor))
+      .map((item, idx) => {
+        const isTopup = item.type === 'income';
+        const terminalClean = item.terminalId?.trim();
+        const dedupeHash = hashNormalizedSignature(
+          `${params.cardUidHash}:${params.issuer}:${item.occurredAtIso}:${item.amountMinor}:${item.type}:${terminalClean ?? ''}`,
+        );
+        return {
+          index: idx,
+          type: item.type,
+          amountMinor: item.amountMinor,
+          balanceAfterMinor: item.balanceAfterMinor ?? null,
+          merchantLabel: isTopup
+            ? terminalClean
+              ? `Top-Up · ${terminalClean}`
+              : 'Top-Up e-money'
+            : terminalClean
+              ? `Tap · ${terminalClean}`
+              : 'Transaksi e-money',
+          occurredAtIso: item.occurredAtIso || params.fallbackIso,
+          dedupeHash,
+        };
+      });
+  }
+  return parseChipHistoryRecords({
+    issuer: params.issuer,
+    cardUidHash: params.cardUidHash,
+    historyResponsesHex: params.historyResponsesHex,
+    fallbackIso: params.fallbackIso,
+  });
+}
+
 export function decodeIndonesianEmoneyScan(
   payload: RawNfcCardScanPayload,
 ): DecodedEmoneyScanResult {
@@ -255,9 +305,10 @@ export function decodeIndonesianEmoneyScan(
         : blockBytes.length >= 4
           ? readUint32Le(blockBytes, 0)
           : 0;
-    const historyEntries = parseChipHistoryRecords({
+    const historyEntries = buildParsedHistoryEntries({
       issuer,
       cardUidHash,
+      parsedHistoryItems: payload.parsedHistoryItems,
       historyResponsesHex: payload.historyResponsesHex ?? [],
       fallbackIso: scannedAtIso,
     });
@@ -276,9 +327,10 @@ export function decodeIndonesianEmoneyScan(
   const balData = stripIsoDepStatusTrailer(hexToBytes(payload.balanceResponseHex));
   const balanceMinor = decodeIsoDepBalance(issuer, balData);
 
-  const historyEntries = parseChipHistoryRecords({
+  const historyEntries = buildParsedHistoryEntries({
     issuer,
     cardUidHash,
+    parsedHistoryItems: payload.parsedHistoryItems,
     historyResponsesHex: payload.historyResponsesHex ?? [],
     fallbackIso: scannedAtIso,
   });

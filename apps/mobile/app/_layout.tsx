@@ -34,7 +34,11 @@ import {
   syncActiveWorkspaceMobile,
   syncAllWorkspacesOnAuthChange,
 } from '../src/services/syncEngine';
-import { checkForAppUpdate, type UpdateReleaseInfo } from '../src/services/updateService';
+import {
+  checkForAppUpdate,
+  cleanupDownloadedApks,
+  type UpdateReleaseInfo,
+} from '../src/services/updateService';
 import {
   useCaptureStore,
   useLockStore,
@@ -99,11 +103,14 @@ function AppShell({ fontsLoaded }: { readonly fontsLoaded: boolean }) {
         });
       }
 
-      setPinConfigured(pinExists);
-      setBiometricsEnabled(bioPref);
       if (pinExists) {
+        setPinConfigured(true);
+        setBiometricsEnabled(bioPref);
         lock();
+      } else {
+        useLockStore.getState().resetLockState();
       }
+      usePreferencesStore.getState().syncSystemLocaleIfNeeded();
       setPinChecked(true);
     }
     void initPinAndSessionState();
@@ -158,6 +165,7 @@ function AppShell({ fontsLoaded }: { readonly fontsLoaded: boolean }) {
   }, [hasCompletedOnboarding, isHydrated, isLocked, pinChecked, router, segments]);
 
   useEffect(() => {
+    void cleanupDownloadedApks();
     if (!hasCompletedOnboarding) return;
     let active = true;
     void checkForAppUpdate().then((res) => {
@@ -175,6 +183,8 @@ function AppShell({ fontsLoaded }: { readonly fontsLoaded: boolean }) {
       if (nextState === 'background' || nextState === 'inactive') {
         markBackgrounded();
       } else if (nextState === 'active') {
+        void cleanupDownloadedApks({ onlyIfInstalledOrStale: true });
+        usePreferencesStore.getState().syncSystemLocaleIfNeeded();
         if (!usePreferencesStore.getState().hasCompletedOnboarding) {
           return;
         }
@@ -220,12 +230,13 @@ function AppShell({ fontsLoaded }: { readonly fontsLoaded: boolean }) {
   }, [activeWorkspaceId, userId]);
 
   useEffect(() => {
-    if (!activeWorkspaceId || !captureEnabled) return;
+    if (!activeWorkspaceId) return;
     void syncNotificationSettingsToNative({
       workspaceId: activeWorkspaceId,
       enabled: captureEnabled,
       mode: captureMode,
     });
+    if (!captureEnabled) return;
     const drainQueue = () => {
       void drainAndProcessAndroidNotifications({
         workspaceId: activeWorkspaceId,
@@ -240,6 +251,11 @@ function AppShell({ fontsLoaded }: { readonly fontsLoaded: boolean }) {
     drainQueue();
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
+        void syncNotificationSettingsToNative({
+          workspaceId: activeWorkspaceId,
+          enabled: captureEnabled,
+          mode: captureMode,
+        });
         drainQueue();
       }
     });

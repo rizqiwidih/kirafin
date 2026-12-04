@@ -156,3 +156,17 @@ export function buildDefaultCategorySeeds(params: {
     updatedByDeviceId: 'seed',
   }));
 }
+
+export function translateCategoryLabel(name: string, locale: Locale): string {
+  const trimmed = name.trim();
+  const normalized = trimmed.toLowerCase();
+  for (const template of DEFAULT_SYSTEM_CATEGORIES) {
+    if (
+      template.names.id.toLowerCase() === normalized ||
+      template.names.en.toLowerCase() === normalized
+    ) {
+      return template.names[locale];
+    }
+  }
+  return trimmed;
+}

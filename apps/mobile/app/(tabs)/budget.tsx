@@ -8,9 +8,10 @@ import {
   getPaydayCycleBounds,
   getUiCopy,
   type TxType,
+  translateCategoryLabel,
 } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Plus, SlidersHorizontal } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,6 +29,13 @@ import {
 import { usePreferencesStore, usePrivacyStore, useSessionStore } from '../../src/stores';
 import { triggerHaptic } from '../../src/utils/haptics';
 
+const BUCKET_LABELS: Record<BudgetBucket, { readonly id: string; readonly en: string }> = {
+  needs: { id: 'Kebutuhan', en: 'Needs' },
+  wants: { id: 'Keinginan', en: 'Wants' },
+  savings: { id: 'Tabungan', en: 'Savings' },
+  none: { id: 'Lainnya', en: 'Other' },
+};
+
 export default function BudgetScreen() {
   const { tokens } = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -38,6 +46,7 @@ export default function BudgetScreen() {
   const locale = usePreferencesStore((s) => s.resolvedLocale);
   const invalidate = useInvalidateWorkspace();
   const copy = getUiCopy(locale);
+  const isId = locale === 'id';
 
   const activeWs = workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0];
   const currencyCode = activeWs?.baseCurrency ?? 'IDR';
@@ -83,14 +92,25 @@ export default function BudgetScreen() {
   );
 
   const spentByCategory = new Map<string, number>();
+  let totalCycleExpenseMinor = 0;
   for (const tx of cycleTxs) {
-    if (tx.type === 'expense' && tx.categoryId) {
-      spentByCategory.set(
-        tx.categoryId,
-        (spentByCategory.get(tx.categoryId) ?? 0) + tx.baseAmountMinor,
-      );
+    if (tx.type === 'expense') {
+      totalCycleExpenseMinor += tx.baseAmountMinor;
+      if (tx.categoryId) {
+        spentByCategory.set(
+          tx.categoryId,
+          (spentByCategory.get(tx.categoryId) ?? 0) + tx.baseAmountMinor,
+        );
+      }
     }
   }
+  const totalBudgetLimitMinor = budgets.reduce((sum, b) => sum + b.limitMinor, 0);
+  const totalUsedPct =
+    totalBudgetLimitMinor > 0
+      ? Math.min(100, Math.round((totalCycleExpenseMinor / totalBudgetLimitMinor) * 100))
+      : 0;
+  const remainingCycleBudgetMinor = Math.max(0, totalBudgetLimitMinor - totalCycleExpenseMinor);
+
   const budgetByCategory = new Map(budgets.map((b) => [b.categoryId, b]));
   const expenseCategories = categories.filter((c) => c.txKind === 'expense');
   const canEdit = activeRole === 'admin' || activeRole === 'co_admin';
@@ -134,89 +154,123 @@ export default function BudgetScreen() {
           styles.content,
           { padding: spacing.md, paddingBottom: Math.max(108, insets.bottom + 94) },
         ]}
+        showsVerticalScrollIndicator={false}
       >
-        <Text
-          style={{
-            fontFamily: 'PlusJakartaSans_700Bold',
-            fontSize: 22,
-            letterSpacing: -0.4,
-            color: tokens.textPrimary,
-          }}
-        >
-          {copy.home.budgetTab}
-        </Text>
-        <View
-          style={[
-            styles.cycleCard,
-            {
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderSubtle,
-              borderRadius: radii.md,
-              padding: spacing.md,
-            },
-          ]}
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Siklus sebelumnya"
-            onPress={() => {
-              void triggerHaptic('light');
-              setCycleOffsetMonths((c) => c - 1);
-            }}
+        <View style={styles.headerRow}>
+          <Text style={[styles.title, { color: tokens.textPrimary }]}>{copy.home.budgetTab}</Text>
+          <View
             style={[
-              styles.cycleBtn,
+              styles.cycleBadge,
               {
-                backgroundColor: tokens.surfaceElevated,
+                backgroundColor: tokens.surface,
                 borderColor: tokens.borderSubtle,
                 borderRadius: radii.full,
               },
             ]}
           >
-            <ChevronLeft size={18} color={tokens.textPrimary} strokeWidth={2} />
-          </Pressable>
-          <View style={styles.cycleCenter}>
-            <Text style={[styles.cycleTitle, { color: tokens.textPrimary }]}>
-              {cycleBounds.startDate} s/d {cycleBounds.endDate}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={isId ? 'Siklus sebelumnya' : 'Previous cycle'}
+              onPress={() => {
+                void triggerHaptic('light');
+                setCycleOffsetMonths((c) => c - 1);
+              }}
+              style={styles.cycleStepBtn}
+            >
+              <ChevronLeft size={16} color={tokens.textPrimary} strokeWidth={2.2} />
+            </Pressable>
+            <Text style={[styles.cycleBadgeText, { color: tokens.textPrimary }]}>
+              {cycleBounds.cycleKey}
             </Text>
-            <Text style={[styles.cycleSub, { color: tokens.textSecondary }]}>
-              Siklus {cycleBounds.cycleKey}
-            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={isId ? 'Siklus berikutnya' : 'Next cycle'}
+              onPress={() => {
+                void triggerHaptic('light');
+                setCycleOffsetMonths((c) => c + 1);
+              }}
+              style={styles.cycleStepBtn}
+            >
+              <ChevronRight size={16} color={tokens.textPrimary} strokeWidth={2.2} />
+            </Pressable>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Siklus berikutnya"
-            onPress={() => {
-              void triggerHaptic('light');
-              setCycleOffsetMonths((c) => c + 1);
-            }}
-            style={[
-              styles.cycleBtn,
-              {
-                backgroundColor: tokens.surfaceElevated,
-                borderColor: tokens.borderSubtle,
-                borderRadius: radii.full,
-              },
-            ]}
-          >
-            <ChevronRight size={18} color={tokens.textPrimary} strokeWidth={2} />
-          </Pressable>
         </View>
 
         {budgetsQuery.isLoading || categoriesQuery.isLoading ? (
           <LoadingStateCard label={copy.common.loadingData} />
         ) : budgetsQuery.error ? (
           <ErrorStateCard
-            title="Gagal memuat anggaran"
+            title={isId ? 'Gagal memuat anggaran' : 'Failed to load budgets'}
             cause={
               budgetsQuery.error instanceof Error
                 ? budgetsQuery.error.message
-                : 'Kesalahan database lokal'
+                : isId
+                  ? 'Kesalahan database lokal'
+                  : 'Local database error'
             }
             retryLabel={copy.common.retry}
             onRetry={() => void budgetsQuery.refetch()}
           />
         ) : (
           <>
+            <View
+              style={[
+                styles.heroCard,
+                {
+                  backgroundColor: tokens.surface,
+                  borderColor:
+                    totalBudgetLimitMinor > 0 && totalCycleExpenseMinor > totalBudgetLimitMinor
+                      ? tokens.expense
+                      : tokens.borderSubtle,
+                  borderRadius: radii.card,
+                },
+              ]}
+            >
+              <View style={styles.bucketHeader}>
+                <Text style={[styles.heroEyebrow, { color: tokens.textSecondary }]}>
+                  {cycleBounds.startDate} · {cycleBounds.endDate}
+                </Text>
+                <Text style={[styles.heroPctBadge, { color: tokens.accentText }]}>
+                  {totalBudgetLimitMinor > 0
+                    ? `${totalUsedPct}% ${isId ? 'terpakai' : 'used'}`
+                    : isId
+                      ? 'Belum ada batas'
+                      : 'No limit set'}
+                </Text>
+              </View>
+
+              <Text style={[styles.heroValue, { color: tokens.textPrimary }]}>
+                {isBalanceVisible
+                  ? formatMoney(totalCycleExpenseMinor, currencyCode)
+                  : DEFAULT_BALANCE_MASK}
+              </Text>
+
+              <Text style={[styles.cycleSub, { color: tokens.textSecondary }]}>
+                {totalBudgetLimitMinor > 0
+                  ? isId
+                    ? `Sisa anggaran siklus: ${isBalanceVisible ? formatMoney(remainingCycleBudgetMinor, currencyCode) : DEFAULT_BALANCE_MASK} dari ${isBalanceVisible ? formatMoney(totalBudgetLimitMinor, currencyCode) : DEFAULT_BALANCE_MASK}`
+                    : `Remaining in cycle: ${isBalanceVisible ? formatMoney(remainingCycleBudgetMinor, currencyCode) : DEFAULT_BALANCE_MASK} of ${isBalanceVisible ? formatMoney(totalBudgetLimitMinor, currencyCode) : DEFAULT_BALANCE_MASK}`
+                  : isId
+                    ? 'Ketuk Atur Batas pada kategori di bawah untuk mulai mengontrol anggaran.'
+                    : 'Tap Set Limit on any category below to start tracking your cycle budget.'}
+              </Text>
+
+              <View style={[styles.barTrack, { backgroundColor: tokens.surfaceElevated }]}>
+                <View
+                  style={[
+                    styles.barFill,
+                    {
+                      width: `${totalBudgetLimitMinor > 0 ? totalUsedPct : 0}%`,
+                      backgroundColor:
+                        totalBudgetLimitMinor > 0 && totalCycleExpenseMinor > totalBudgetLimitMinor
+                          ? tokens.expense
+                          : tokens.accent,
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+
             <View
               style={[
                 styles.card,
@@ -229,13 +283,13 @@ export default function BudgetScreen() {
               ]}
             >
               <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-                Alokasi 50 / 30 / 20
+                {isId ? 'Pola Pengeluaran 50 / 30 / 20' : '50 / 30 / 20 Allocation'}
               </Text>
               {allocationSummary.buckets.map((row) => (
                 <View key={row.bucket} style={styles.bucketRow}>
                   <View style={styles.bucketHeader}>
                     <Text style={[styles.bucketLabel, { color: tokens.textPrimary }]}>
-                      {row.bucket.toUpperCase()} ({row.actualPct}% / {row.targetPct}%)
+                      {BUCKET_LABELS[row.bucket][locale]} ({row.actualPct}% / {row.targetPct}%)
                     </Text>
                     <Text style={[styles.bucketAmount, { color: tokens.textSecondary }]}>
                       {isBalanceVisible
@@ -261,7 +315,7 @@ export default function BudgetScreen() {
 
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-                Anggaran Kategori
+                {isId ? 'Anggaran Kategori' : 'Category Budgets'}
               </Text>
             </View>
 
@@ -276,19 +330,23 @@ export default function BudgetScreen() {
                 alertThresholdPct: budget?.alertThresholdPct ?? 80,
               });
               const statusColor =
-                evalResult.status === 'exceeded'
-                  ? tokens.expense
-                  : evalResult.status === 'warning'
-                    ? tokens.warning
-                    : tokens.income;
+                limitMinor === 0
+                  ? tokens.textSecondary
+                  : evalResult.status === 'exceeded'
+                    ? tokens.expense
+                    : evalResult.status === 'warning'
+                      ? tokens.warning
+                      : tokens.income;
               const statusLabel =
                 limitMinor === 0
-                  ? 'Belum diatur'
+                  ? isId
+                    ? 'Belum diatur'
+                    : 'Not set'
                   : evalResult.status === 'exceeded'
-                    ? `Lewat ${formatMoney(evalResult.overMinor, currencyCode)}`
+                    ? `${isId ? 'Lewat' : 'Over'} ${formatMoney(evalResult.overMinor, currencyCode)}`
                     : evalResult.status === 'warning'
-                      ? `${evalResult.usedPct}% Hampir penuh`
-                      : `${evalResult.usedPct}% Aman`;
+                      ? `${evalResult.usedPct}% ${isId ? 'Hampir penuh' : 'Near limit'}`
+                      : `${evalResult.usedPct}% ${isId ? 'Aman' : 'On track'}`;
 
               return (
                 <View
@@ -305,17 +363,30 @@ export default function BudgetScreen() {
                 >
                   <View style={styles.bucketHeader}>
                     <Text style={[styles.bucketLabel, { color: tokens.textPrimary }]}>
-                      {cat.name}
+                      {translateCategoryLabel(cat.name, locale)}
                     </Text>
                     <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
                   </View>
+                  {limitMinor > 0 ? (
+                    <View style={[styles.barTrack, { backgroundColor: tokens.surfaceElevated }]}>
+                      <View
+                        style={[
+                          styles.barFill,
+                          {
+                            width: `${Math.min(100, evalResult.usedPct)}%`,
+                            backgroundColor: statusColor,
+                          },
+                        ]}
+                      />
+                    </View>
+                  ) : null}
                   <View style={styles.bucketHeader}>
                     <Text style={[styles.cycleSub, { color: tokens.textSecondary }]}>
-                      Terpakai:{' '}
+                      {isId ? 'Terpakai' : 'Spent'}:{' '}
                       {isBalanceVisible
                         ? formatMoney(spentMinor, currencyCode)
                         : DEFAULT_BALANCE_MASK}{' '}
-                      / Batas:{' '}
+                      / {isId ? 'Batas' : 'Limit'}:{' '}
                       {isBalanceVisible
                         ? formatMoney(limitMinor, currencyCode)
                         : DEFAULT_BALANCE_MASK}
@@ -326,7 +397,7 @@ export default function BudgetScreen() {
                         onPress={() => {
                           void triggerHaptic('light');
                           setEditingCategoryId(cat.id);
-                          setLimitInput(String(limitMinor));
+                          setLimitInput(limitMinor > 0 ? String(limitMinor) : '');
                         }}
                         style={[
                           styles.smallBtn,
@@ -337,8 +408,9 @@ export default function BudgetScreen() {
                           },
                         ]}
                       >
+                        <SlidersHorizontal size={12} color={tokens.textPrimary} strokeWidth={2} />
                         <Text style={[styles.btnText, { color: tokens.textPrimary }]}>
-                          Atur Batas
+                          {isId ? 'Atur Batas' : 'Set Limit'}
                         </Text>
                       </Pressable>
                     ) : null}
@@ -349,7 +421,7 @@ export default function BudgetScreen() {
 
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-                Aturan Kategori Otomatis
+                {isId ? 'Aturan Kategori Otomatis' : 'Auto-Category Rules'}
               </Text>
               {canEdit ? (
                 <Pressable
@@ -369,38 +441,51 @@ export default function BudgetScreen() {
                   ]}
                 >
                   <Plus size={14} color={tokens.onAccent} strokeWidth={2.4} />
-                  <Text style={[styles.btnText, { color: tokens.onAccent }]}>Tambah Aturan</Text>
+                  <Text style={[styles.btnText, { color: tokens.onAccent }]}>
+                    {isId ? 'Tambah Aturan' : 'Add Rule'}
+                  </Text>
                 </Pressable>
               ) : null}
             </View>
 
             {rules.length === 0 ? (
               <EmptyStateCard
-                title="Belum ada aturan otomatis"
-                cause="Tambahkan kata kunci (misal: GRAB atau PLN) untuk mengelompokkan merchant secara otomatis."
+                title={isId ? 'Belum ada aturan kata kunci' : 'No auto-category rules yet'}
+                cause={
+                  isId
+                    ? 'Tambahkan kata kunci (misal: GRAB atau PLN) agar transaksi otomatis masuk ke kategori tepat.'
+                    : 'Add merchant keywords (such as GRAB or PLN) to classify entries automatically.'
+                }
               />
             ) : (
-              rules.map((rule) => (
-                <View
-                  key={rule.id}
-                  style={[
-                    styles.ruleRow,
-                    {
-                      backgroundColor: tokens.surface,
-                      borderColor: tokens.borderSubtle,
-                      borderRadius: radii.md,
-                      padding: spacing.md,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.bucketLabel, { color: tokens.textPrimary }]}>
-                    "{rule.pattern}" ({rule.matchType})
-                  </Text>
-                  <Text style={[styles.cycleSub, { color: tokens.accentText }]}>
-                    {categories.find((c) => c.id === rule.categoryId)?.name ?? 'Kategori'}
-                  </Text>
-                </View>
-              ))
+              rules.map((rule) => {
+                const matchedCat = categories.find((c) => c.id === rule.categoryId);
+                return (
+                  <View
+                    key={rule.id}
+                    style={[
+                      styles.ruleRow,
+                      {
+                        backgroundColor: tokens.surface,
+                        borderColor: tokens.borderSubtle,
+                        borderRadius: radii.md,
+                        padding: spacing.md,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.bucketLabel, { color: tokens.textPrimary }]}>
+                      "{rule.pattern}" ({rule.matchType})
+                    </Text>
+                    <Text style={[styles.cycleSub, { color: tokens.accentText }]}>
+                      {matchedCat
+                        ? translateCategoryLabel(matchedCat.name, locale)
+                        : isId
+                          ? 'Kategori'
+                          : 'Category'}
+                    </Text>
+                  </View>
+                );
+              })
             )}
           </>
         )}
@@ -408,8 +493,14 @@ export default function BudgetScreen() {
         <WhiteBottomSheet
           visible={Boolean(editingCategoryId)}
           onClose={() => setEditingCategoryId(null)}
-          title={`Atur Batas Anggaran (${currencyCode})`}
-          subtitle="Masukkan batas pengeluaran maksimal untuk siklus ini."
+          title={
+            isId ? `Atur Batas Anggaran (${currencyCode})` : `Set Budget Limit (${currencyCode})`
+          }
+          subtitle={
+            isId
+              ? 'Masukkan batas pengeluaran maksimal untuk siklus ini.'
+              : 'Enter the maximum spend limit for this cycle.'
+          }
           snapPoints={['44%', '62%']}
           scrollable={false}
         >
@@ -445,15 +536,21 @@ export default function BudgetScreen() {
         <WhiteBottomSheet
           visible={showRuleModal}
           onClose={() => setShowRuleModal(false)}
-          title="Tambah Aturan Kata Kunci"
-          subtitle="Cocokkan nama merchant atau catatan transaksi secara otomatis."
+          title={isId ? 'Tambah Aturan Kata Kunci' : 'Add Keyword Rule'}
+          subtitle={
+            isId
+              ? 'Cocokkan nama merchant atau catatan transaksi secara otomatis.'
+              : 'Automatically match merchant names or notes to a category.'
+          }
           snapPoints={['58%', '80%']}
         >
           <View style={{ gap: spacing.md }}>
             <BottomSheetTextInput
               value={rulePattern}
               onChangeText={setRulePattern}
-              placeholder="Kata kunci (contoh: GRAB, PLN)"
+              placeholder={
+                isId ? 'Kata kunci (contoh: GRAB, PLN)' : 'Keyword (example: GRAB, UBER)'
+              }
               placeholderTextColor="#787E78"
               style={[
                 styles.sheetInput,
@@ -488,7 +585,7 @@ export default function BudgetScreen() {
                         fontSize: 12,
                       }}
                     >
-                      {cat.name}
+                      {translateCategoryLabel(cat.name, locale)}
                     </Text>
                   </Pressable>
                 );
@@ -513,29 +610,66 @@ export default function BudgetScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { gap: spacing.md, paddingBottom: 96 },
-  cycleCard: { borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  cycleBtn: {
-    width: TOUCH_TARGET_MIN_PX,
-    height: TOUCH_TARGET_MIN_PX,
-    borderWidth: 1,
-    justifyContent: 'center',
+  headerRow: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
   },
-  cycleCenter: { flex: 1, alignItems: 'center' },
-  cycleTitle: {
+  title: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 24,
+    letterSpacing: -0.5,
+  },
+  cycleBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    paddingHorizontal: 4,
+    minHeight: TOUCH_TARGET_MIN_PX,
+    gap: 4,
+  },
+  cycleStepBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cycleBadgeText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 13,
+    fontVariant: ['tabular-nums'],
+    paddingHorizontal: 4,
+  },
+  heroCard: {
+    borderWidth: 1,
+    padding: spacing.md,
+    gap: 10,
+  },
+  heroEyebrow: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
-  cycleSub: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12 },
+  heroPctBadge: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12,
+  },
+  heroValue: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 28,
+    letterSpacing: -0.6,
+    fontVariant: ['tabular-nums'],
+  },
+  cycleSub: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, lineHeight: 17 },
   card: { borderWidth: 1, gap: 12 },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginTop: 4,
   },
-  sectionTitle: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, fontWeight: '700' },
+  sectionTitle: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16 },
   bucketRow: { gap: 6 },
   bucketHeader: {
     flexDirection: 'row',
@@ -543,7 +677,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  bucketLabel: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14, fontWeight: '600' },
+  bucketLabel: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 },
   bucketAmount: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 13,
@@ -551,17 +685,17 @@ const styles = StyleSheet.create({
   },
   barTrack: { height: 8, borderRadius: 9999, overflow: 'hidden' },
   barFill: { height: 8, borderRadius: 9999 },
-  catCard: { borderWidth: 1, gap: 8 },
-  statusText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, fontWeight: '700' },
+  catCard: { borderWidth: 1, gap: 10 },
+  statusText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12 },
   smallBtn: {
-    minHeight: TOUCH_TARGET_MIN_PX,
+    minHeight: TOUCH_TARGET_MIN_PX - 4,
     borderWidth: 1,
     paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
   },
-  btnText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, fontWeight: '700' },
+  btnText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12 },
   ruleRow: {
     borderWidth: 1,
     flexDirection: 'row',
@@ -582,5 +716,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  saveBtnText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, fontWeight: '700' },
+  saveBtnText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15 },
 });

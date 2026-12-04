@@ -37,7 +37,13 @@ export const useLockStore = create<LockState>((set, get) => ({
   markBackgrounded: (nowMs = Date.now()) => set({ lastBackgroundedAtMs: nowMs }),
   evaluateResumeLock: (nowMs = Date.now()) => {
     const state = get();
-    if (!state.hasConfiguredPin || state.lastBackgroundedAtMs === null) {
+    if (!state.hasConfiguredPin) {
+      if (state.isLocked || state.lastBackgroundedAtMs !== null) {
+        set({ isLocked: false, lastBackgroundedAtMs: null });
+      }
+      return false;
+    }
+    if (state.lastBackgroundedAtMs === null) {
       return state.isLocked;
     }
     const elapsedSeconds = (nowMs - state.lastBackgroundedAtMs) / 1000;

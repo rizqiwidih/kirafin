@@ -7,6 +7,7 @@ import {
   decodeIndonesianEmoneyScan,
   type EmoneyNfcErrorCode,
   type EmoneySyncPreview,
+  formatDateTimeLabel,
   formatMoney,
   getEmoneyIssuerLabel,
   getUiCopy,
@@ -164,14 +165,26 @@ export default function ScanEmoneyScreen() {
 
     if (!matchedWalletId) {
       if (!canManage) {
-        setStatusMessage('Hanya Admin atau Co-Admin yang dapat mendaftarkan kartu e-money baru.');
+        setStatusMessage(
+          locale === 'id'
+            ? 'Hanya Admin atau Co-Admin yang dapat mendaftarkan kartu e-money baru.'
+            : 'Only Admins or Co-Admins can register a new e-money card.',
+        );
         return;
       }
-      mobileRepository.createWallet({
+      const historyItems = syncPreview.transactionsToRecord.filter(
+        (item) => item.type !== 'adjustment',
+      );
+      const netSignedHistory = historyItems.reduce(
+        (sum, item) => sum + (item.type === 'income' ? item.amountMinor : -item.amountMinor),
+        0,
+      );
+      const initialOpeningMinor = decodedScan.balanceMinor - netSignedHistory;
+      const createdWallet = mobileRepository.createWallet({
         workspaceId: activeWorkspaceId,
         name: `${getEmoneyIssuerLabel(decodedScan.issuer)}${decodedScan.cardLast4 ? ` ••${decodedScan.cardLast4}` : ''}`,
         type: 'e_money',
-        openingBalanceMinor: decodedScan.balanceMinor,
+        openingBalanceMinor: initialOpeningMinor,
         currencyCode: 'IDR',
         colorToken: decodedScan.issuer === 'bca_flazz' ? 'cobalt' : 'amber',
         iconKey: 'card',
@@ -180,6 +193,21 @@ export default function ScanEmoneyScreen() {
         cardLast4: decodedScan.cardLast4,
         lastNfcSyncedAt: nowIso,
       });
+      for (const item of historyItems) {
+        if (item.type === 'adjustment') continue;
+        mobileRepository.recordTransactionWithOutbox({
+          workspaceId: activeWorkspaceId,
+          walletId: createdWallet.id,
+          type: item.type,
+          amountMinor: item.amountMinor,
+          occurredAt: item.occurredAtIso,
+          merchantName: item.merchantName,
+          note: item.note,
+          source: 'nfc_emoney',
+          dedupeHash: item.dedupeHash,
+          createdBy: userId,
+        });
+      }
       await invalidate(activeWorkspaceId);
       closeSheet();
       return;
@@ -495,11 +523,15 @@ export default function ScanEmoneyScreen() {
             <CheckCircle2 size={24} color="#16A34A" strokeWidth={2.2} />
           </View>
 
-          {!matchedWalletId ? (
+          {!matchedWalletId && decodedScan.historyEntries.length === 0 ? (
             <Text style={[styles.cardBody, { color: tokens.sheetTextSecondary }]}>
               {canManage
-                ? 'Kartu baru terdeteksi. Ketuk tombol di bawah untuk menyimpan ke daftar e-money.'
-                : 'Kartu ini belum terdaftar pada akun Anda.'}
+                ? locale === 'id'
+                  ? 'Kartu baru terdeteksi. Ketuk tombol di bawah untuk menyimpan ke daftar e-money.'
+                  : 'New card detected. Tap below to add it to your e-money wallets.'
+                : locale === 'id'
+                  ? 'Kartu ini belum terdaftar pada akun Anda.'
+                  : 'This card is not registered to your workspace yet.'}
             </Text>
           ) : syncPreview.transactionsToRecord.length === 0 ? (
             <Text style={[styles.cardBody, { color: '#15803D' }]}>{copy.nfc.cardUpToDate}</Text>
@@ -507,29 +539,46 @@ export default function ScanEmoneyScreen() {
             <View style={{ gap: 6 }}>
               <Text style={[styles.cardBody, { color: tokens.sheetTextSecondary }]}>
                 {syncPreview.usedBalanceDeltaFallback
-                  ? 'Selisih saldo terdeteksi:'
-                  : `Riwayat transaksi baru (${syncPreview.transactionsToRecord.length}):`}
+                  ? locale === 'id'
+                    ? 'Selisih saldo terdeteksi:'
+                    : 'Balance delta detected:'
+                  : locale === 'id'
+                    ? `Riwayat chip kartu (${syncPreview.transactionsToRecord.length}):`
+                    : `Card chip history (${syncPreview.transactionsToRecord.length}):`}
               </Text>
-              {syncPreview.transactionsToRecord.map((row) => (
-                <View
-                  key={row.dedupeHash}
-                  style={[styles.previewRow, { borderTopColor: tokens.sheetBorder }]}
-                >
-                  <Text style={[styles.rowLabel, { color: tokens.sheetTextPrimary }]}>
-                    {row.merchantName}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.rowLabel,
-                      { color: row.type === 'income' ? '#15803D' : '#BE123C' },
-                    ]}
+              {syncPreview.transactionsToRecord.map((row, idx) => {
+                const chipEntry = decodedScan.historyEntries[idx];
+                return (
+                  <View
+                    key={row.dedupeHash}
+                    style={[styles.previewRow, { borderTopColor: tokens.sheetBorder }]}
                   >
-                    {isBalanceVisible
-                      ? `${row.type === 'income' ? '+' : '-'}${formatMoney(row.amountMinor, 'IDR')}`
-                      : DEFAULT_BALANCE_MASK}
-                  </Text>
-                </View>
-              ))}
+                    <View style={{ flex: 1, paddingRight: 8 }}>
+                      <Text style={[styles.rowLabel, { color: tokens.sheetTextPrimary }]}>
+                        {row.merchantName}
+                      </Text>
+                      <Text
+                        style={{ fontSize: 11, color: tokens.sheetTextSecondary, marginTop: 2 }}
+                      >
+                        {formatDateTimeLabel(row.occurredAtIso, locale)}
+                        {chipEntry?.balanceAfterMinor != null && isBalanceVisible
+                          ? ` · ${locale === 'id' ? 'Saldo' : 'Bal'} ${formatMoney(chipEntry.balanceAfterMinor, 'IDR')}`
+                          : ''}
+                      </Text>
+                    </View>
+                    <Text
+                      style={[
+                        styles.rowLabel,
+                        { color: row.type === 'income' ? '#15803D' : '#BE123C' },
+                      ]}
+                    >
+                      {isBalanceVisible
+                        ? `${row.type === 'income' ? '+' : '-'}${formatMoney(row.amountMinor, 'IDR')}`
+                        : DEFAULT_BALANCE_MASK}
+                    </Text>
+                  </View>
+                );
+              })}
             </View>
           )}
 

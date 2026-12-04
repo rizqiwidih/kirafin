@@ -3,11 +3,13 @@ import {
   computeReconciliationDelta,
   computeRecordedTotalBalanceMinor,
   DEFAULT_BALANCE_MASK,
+  formatDateTimeLabel,
   formatMoney,
   getPaydayCycleBounds,
   getUiCopy,
   getWalletCardHex,
   organizeWalletsForDisplay,
+  translateCategoryLabel,
   type WalletEntity,
   type WalletGroupEntity,
   type WalletTextColorMode,
@@ -30,6 +32,7 @@ import {
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DockableWhiteSheet } from '../../src/components/DockableWhiteSheet';
 import { EmptyStateCard, ErrorStateCard, LoadingStateCard } from '../../src/components/StateViews';
 import { WalletCardPreview } from '../../src/components/WalletCardPreview';
 import { WhiteBottomSheet } from '../../src/components/WhiteBottomSheet';
@@ -596,21 +599,18 @@ export default function WalletsScreen() {
               </View>
             </View>
 
-            <View
-              style={[
-                styles.whiteActivitySheet,
-                {
-                  backgroundColor: tokens.sheetBg,
-                  borderColor: tokens.sheetBorder,
-                },
-              ]}
+            <DockableWhiteSheet
+              title={`${copy.home.walletActivity} ${selectedWallet.name}`}
+              collapsedHint={
+                selectedWalletTxs.length > 0
+                  ? isId
+                    ? `${selectedWalletTxs.length} aktivitas tercatat · ketuk untuk buka`
+                    : `${selectedWalletTxs.length} activities · tap to expand`
+                  : isId
+                    ? 'Ketuk untuk buka aksi cepat & riwayat dompet'
+                    : 'Tap to expand quick actions & activity'
+              }
             >
-              <View style={styles.sheetDragHandle} />
-
-              <Text style={[styles.sheetTitle, { color: tokens.sheetTextPrimary }]}>
-                {copy.home.walletActivity} {selectedWallet.name}
-              </Text>
-
               <View style={styles.fourActionRow}>
                 {activeRole !== 'viewer' ? (
                   <Pressable
@@ -772,7 +772,8 @@ export default function WalletsScreen() {
                             style={[styles.txMeta, { color: tokens.sheetTextSecondary }]}
                             numberOfLines={1}
                           >
-                            {tx.occurredAt.slice(0, 10)} · {catLabel}
+                            {formatDateTimeLabel(tx.occurredAt, locale, { includeYear: false })} ·{' '}
+                            {translateCategoryLabel(catLabel, locale)}
                           </Text>
                         </View>
                         <Text style={[styles.txAmount, { color: amountColor }]}>
@@ -785,7 +786,7 @@ export default function WalletsScreen() {
                   })}
                 </View>
               )}
-            </View>
+            </DockableWhiteSheet>
           </>
         )}
       </ScrollView>

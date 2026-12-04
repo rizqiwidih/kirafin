@@ -1,5 +1,7 @@
 import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import type { NotificationCaptureMode } from '../../modules/kirafin-notif-listener/src';
+import { safeMobileAsyncStorage } from './storage';
 
 export interface AutoSavedUndoBanner {
   readonly transactionId: string;
@@ -16,17 +18,29 @@ interface CaptureState {
   readonly resetCaptureState: () => void;
 }
 
-export const useCaptureStore = create<CaptureState>((set) => ({
-  notificationListenerEnabled: false,
-  notificationCaptureMode: 'draft_queue',
-  lastAutoSaved: null,
-  setListenerEnabled: (enabled) => set({ notificationListenerEnabled: enabled }),
-  setCaptureMode: (mode) => set({ notificationCaptureMode: mode }),
-  setLastAutoSaved: (banner) => set({ lastAutoSaved: banner }),
-  resetCaptureState: () =>
-    set({
+export const useCaptureStore = create<CaptureState>()(
+  persist(
+    (set) => ({
       notificationListenerEnabled: false,
       notificationCaptureMode: 'draft_queue',
       lastAutoSaved: null,
+      setListenerEnabled: (notificationListenerEnabled) => set({ notificationListenerEnabled }),
+      setCaptureMode: (notificationCaptureMode) => set({ notificationCaptureMode }),
+      setLastAutoSaved: (lastAutoSaved) => set({ lastAutoSaved }),
+      resetCaptureState: () =>
+        set({
+          notificationListenerEnabled: false,
+          notificationCaptureMode: 'draft_queue',
+          lastAutoSaved: null,
+        }),
     }),
-}));
+    {
+      name: 'kirafin-capture-v1',
+      storage: createJSONStorage(() => safeMobileAsyncStorage),
+      partialize: (state) => ({
+        notificationListenerEnabled: state.notificationListenerEnabled,
+        notificationCaptureMode: state.notificationCaptureMode,
+      }),
+    },
+  ),
+);

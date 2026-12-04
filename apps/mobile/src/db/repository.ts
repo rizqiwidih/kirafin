@@ -255,8 +255,10 @@ export const mobileRepository = {
       for (const row of outboxRows) {
         if (row.payloadJson.includes('offline-local-user') || row.lastError) {
           const parsed = JSON.parse(row.payloadJson) as Record<string, unknown>;
-          if (parsed.createdBy === 'offline-local-user') {
-            parsed.createdBy = authUserId;
+          for (const [k, v] of Object.entries(parsed)) {
+            if (v === 'offline-local-user') {
+              parsed[k] = authUserId;
+            }
           }
           db.update(syncOutboxTable)
             .set({
@@ -2250,6 +2252,18 @@ export const mobileRepository = {
       out[row.symbol] = row.rate;
     }
     return out;
+  },
+
+  getLatestMarketRateFetchedAt(): string | null {
+    const db = getMobileDb();
+    const rows = db.select().from(marketRatesTable).all();
+    let latest: string | null = null;
+    for (const row of rows) {
+      if (!latest || row.fetchedAt > latest) {
+        latest = row.fetchedAt;
+      }
+    }
+    return latest;
   },
 
   saveMarketRates(

@@ -310,6 +310,33 @@ export default function PinLockScreen() {
             ]}
           >
             <View style={styles.manageRow}>
+              <KeyRound size={20} color={tokens.accentText} strokeWidth={1.85} />
+              <View style={styles.manageRowCopy}>
+                <Text style={[styles.manageRowTitle, { color: tokens.textPrimary }]}>
+                  {locale === 'id' ? 'Aktifkan Kunci PIN 6-Digit' : 'Enable 6-Digit PIN Lock'}
+                </Text>
+                <Text style={[styles.manageRowSub, { color: tokens.textMuted }]}>
+                  {locale === 'id'
+                    ? 'Matikan sakelar ini jika tidak ingin diminta PIN saat membuka app.'
+                    : 'Turn off to open the app without entering a PIN.'}
+                </Text>
+              </View>
+              <Switch
+                value={hasConfiguredPin}
+                disabled={isProcessing}
+                onValueChange={(nextVal) => {
+                  if (!nextVal) {
+                    void handleRemovePinLock();
+                  }
+                }}
+                trackColor={{ false: tokens.borderControl, true: tokens.accent }}
+                thumbColor={tokens.textPrimary}
+              />
+            </View>
+
+            <View
+              style={[styles.manageRow, { borderTopWidth: 1, borderTopColor: tokens.borderSubtle }]}
+            >
               <Fingerprint size={20} color={tokens.accentText} strokeWidth={1.85} />
               <View style={styles.manageRowCopy}>
                 <Text style={[styles.manageRowTitle, { color: tokens.textPrimary }]}>

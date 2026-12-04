@@ -1,4 +1,12 @@
-import { DEFAULT_BALANCE_MASK, formatMoney, getUiCopy } from '@kirafin/core';
+import {
+  DEFAULT_BALANCE_MASK,
+  formatDateHeaderLabel,
+  formatDateTimeLabel,
+  formatMoney,
+  formatTimeLabel,
+  getUiCopy,
+  translateCategoryLabel,
+} from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_GAP_MIN_PX, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useRouter } from 'expo-router';
 import {
@@ -145,7 +153,11 @@ export default function TransactionsScreen() {
           <TextInput
             value={search}
             onChangeText={setSearch}
-            placeholder="Cari merchant, catatan, atau kategori"
+            placeholder={
+              locale === 'id'
+                ? 'Cari merchant, catatan, atau kategori'
+                : 'Search merchant, note, or category'
+            }
             placeholderTextColor={tokens.textMuted}
             style={[styles.searchInput, { color: tokens.textPrimary }]}
           />
@@ -198,11 +210,15 @@ export default function TransactionsScreen() {
           <LoadingStateCard label={copy.common.loadingData} />
         ) : transactionsQuery.error ? (
           <ErrorStateCard
-            title="Gagal memuat riwayat transaksi"
+            title={
+              locale === 'id' ? 'Gagal memuat riwayat transaksi' : 'Failed to load transactions'
+            }
             cause={
               transactionsQuery.error instanceof Error
                 ? transactionsQuery.error.message
-                : 'Kesalahan database lokal'
+                : locale === 'id'
+                  ? 'Kesalahan database lokal'
+                  : 'Local database error'
             }
             retryLabel={copy.common.retry}
             onRetry={() => void transactionsQuery.refetch()}
@@ -210,18 +226,34 @@ export default function TransactionsScreen() {
         ) : groupedDays.length === 0 ? (
           transactions.length === 0 ? (
             <EmptyStateCard
-              title="Belum ada transaksi"
-              cause="Catat pengeluaran atau pemasukan pertama Anda dengan tombol + di bawah."
-              actionLabel={activeRole !== 'viewer' ? 'Catat Transaksi' : undefined}
+              title={locale === 'id' ? 'Belum ada transaksi' : 'No transactions yet'}
+              cause={
+                locale === 'id'
+                  ? 'Catat pengeluaran atau pemasukan pertama Anda dengan tombol + di bawah.'
+                  : 'Record your first expense or income using the + button below.'
+              }
+              actionLabel={
+                activeRole !== 'viewer'
+                  ? locale === 'id'
+                    ? 'Catat Transaksi'
+                    : 'Log Transaction'
+                  : undefined
+              }
               onAction={
                 activeRole !== 'viewer' ? () => router.push('/quick-add/keypad') : undefined
               }
             />
           ) : (
             <EmptyStateCard
-              title="Tidak ada transaksi yang cocok"
-              cause="Coba hapus kata kunci pencarian atau pilih filter Semua."
-              actionLabel="Reset Filter"
+              title={
+                locale === 'id' ? 'Tidak ada transaksi yang cocok' : 'No matching transactions'
+              }
+              cause={
+                locale === 'id'
+                  ? 'Coba hapus kata kunci pencarian atau pilih filter Semua.'
+                  : 'Clear the search keyword or switch filter back to All.'
+              }
+              actionLabel={locale === 'id' ? 'Reset Filter' : 'Reset Filter'}
               onAction={() => {
                 setSearch('');
                 setFilterKind('all');
@@ -231,7 +263,9 @@ export default function TransactionsScreen() {
         ) : (
           groupedDays.map(([day, items]) => (
             <View key={day} style={styles.dayGroup}>
-              <Text style={[styles.dayHeader, { color: tokens.textSecondary }]}>{day}</Text>
+              <Text style={[styles.dayHeader, { color: tokens.textSecondary }]}>
+                {formatDateHeaderLabel(day, locale)}
+              </Text>
               <View
                 style={[
                   styles.groupCard,
@@ -253,9 +287,11 @@ export default function TransactionsScreen() {
                     : isIncome
                       ? tokens.income
                       : tokens.expense;
-                  const catName = tx.categoryId
-                    ? (categoryMap.get(tx.categoryId) ?? 'Kategori')
+                  const rawCatName = tx.categoryId
+                    ? (categoryMap.get(tx.categoryId) ??
+                      (locale === 'id' ? 'Kategori' : 'Category'))
                     : tx.type;
+                  const catName = translateCategoryLabel(rawCatName, locale);
                   const TxIcon = isTransfer
                     ? ArrowLeftRight
                     : isIncome
@@ -291,7 +327,9 @@ export default function TransactionsScreen() {
                           {tx.merchantName || tx.note || catName}
                         </Text>
                         <Text style={[styles.rowMeta, { color: tokens.textSecondary }]}>
-                          {catName} · {walletMap.get(tx.walletId) ?? 'Dompet'}
+                          {catName} ·{' '}
+                          {walletMap.get(tx.walletId) ?? (locale === 'id' ? 'Dompet' : 'Wallet')} ·{' '}
+                          {formatTimeLabel(tx.occurredAt)}
                         </Text>
                       </View>
                       <Text style={[styles.rowAmount, { color: amountColor }]}>
@@ -311,10 +349,14 @@ export default function TransactionsScreen() {
       <WhiteBottomSheet
         visible={Boolean(selectedTx)}
         onClose={() => setSelectedTxId(null)}
-        title={selectedTx?.merchantName || selectedTx?.note || 'Detail Transaksi'}
+        title={
+          selectedTx?.merchantName ||
+          selectedTx?.note ||
+          (locale === 'id' ? 'Detail Transaksi' : 'Transaction Details')
+        }
         subtitle={
           selectedTx
-            ? `${selectedTx.occurredAt.slice(0, 10)} · ${walletMap.get(selectedTx.walletId) ?? 'Dompet'}`
+            ? `${formatDateTimeLabel(selectedTx.occurredAt, locale)} · ${walletMap.get(selectedTx.walletId) ?? (locale === 'id' ? 'Dompet' : 'Wallet')}`
             : ''
         }
         snapPoints={['44%', '62%']}
@@ -332,7 +374,9 @@ export default function TransactionsScreen() {
                 },
               ]}
             >
-              <Text style={[styles.sheetLabel, { color: tokens.sheetTextSecondary }]}>Nominal</Text>
+              <Text style={[styles.sheetLabel, { color: tokens.sheetTextSecondary }]}>
+                {locale === 'id' ? 'Nominal' : 'Amount'}
+              </Text>
               <Text style={[styles.sheetAmount, { color: tokens.sheetTextPrimary }]}>
                 {isBalanceVisible
                   ? formatMoney(selectedTx.amountMinor, selectedTx.currencyCode)
@@ -351,7 +395,9 @@ export default function TransactionsScreen() {
                   ]}
                 >
                   <Copy size={15} color={tokens.onAccent} strokeWidth={2} />
-                  <Text style={[styles.btnText, { color: tokens.onAccent }]}>Duplikat</Text>
+                  <Text style={[styles.btnText, { color: tokens.onAccent }]}>
+                    {locale === 'id' ? 'Duplikat' : 'Duplicate'}
+                  </Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
@@ -367,7 +413,9 @@ export default function TransactionsScreen() {
                   ]}
                 >
                   <Trash2 size={15} color="#B91C1C" strokeWidth={2} />
-                  <Text style={[styles.btnText, { color: '#B91C1C' }]}>Hapus</Text>
+                  <Text style={[styles.btnText, { color: '#B91C1C' }]}>
+                    {locale === 'id' ? 'Hapus' : 'Delete'}
+                  </Text>
                 </Pressable>
               </View>
             ) : null}

@@ -258,47 +258,76 @@ export async function ensureCloudWorkspaceProvisioned(workspaceId: string): Prom
     .maybeSingle();
 
   if (!existingWs) {
-    const { error: wsErr } = await client.from('workspaces').upsert(
-      {
-        id: localWs.id,
-        name: localWs.name,
-        type: localWs.type,
-        base_currency: localWs.baseCurrency,
-        payday_day: localWs.paydayDay,
-        payday_weekend_shift: localWs.paydayWeekendShift,
-        budget_needs_pct: localWs.budgetNeedsPct,
-        budget_wants_pct: localWs.budgetWantsPct,
-        budget_savings_pct: localWs.budgetSavingsPct,
-        emergency_fund_months: localWs.emergencyFundMonths,
-        created_by: user.id,
-        created_at: localWs.createdAt,
-        updated_at: localWs.updatedAt,
-        deleted_at: localWs.deletedAt,
-        version: localWs.version,
-        updated_by_device_id: localWs.updatedByDeviceId,
-      },
-      { onConflict: 'id' },
-    );
-    if (wsErr) {
+    // Use INSERT (not UPSERT) so Postgres does not require existing UPDATE membership before first member insert.
+    const { error: wsErr } = await client.from('workspaces').insert({
+      id: localWs.id,
+      name: localWs.name,
+      type: localWs.type,
+      base_currency: localWs.baseCurrency,
+      payday_day: localWs.paydayDay,
+      payday_weekend_shift: localWs.paydayWeekendShift,
+      budget_needs_pct: localWs.budgetNeedsPct,
+      budget_wants_pct: localWs.budgetWantsPct,
+      budget_savings_pct: localWs.budgetSavingsPct,
+      emergency_fund_months: localWs.emergencyFundMonths,
+      created_by: user.id,
+      created_at: localWs.createdAt,
+      updated_at: localWs.updatedAt,
+      deleted_at: localWs.deletedAt,
+      version: localWs.version,
+      updated_by_device_id: localWs.updatedByDeviceId,
+    });
+    if (wsErr && wsErr.code !== '23505') {
       return { authenticated: true, provisioned: false };
     }
   }
 
   const nowIso = new Date().toISOString();
-  const { error: memberErr } = await client.from('workspace_members').upsert(
-    {
-      id: generateUuidV7(),
-      workspace_id: workspaceId,
-      user_id: user.id,
-      role: 'admin',
-      joined_at: nowIso,
-      updated_at: nowIso,
-      deleted_at: null,
-    },
-    { onConflict: 'workspace_id,user_id' },
-  );
+  const { error: memberErr } = await client.from('workspace_members').insert({
+    id: generateUuidV7(),
+    workspace_id: workspaceId,
+    user_id: user.id,
+    role: 'admin',
+    joined_at: nowIso,
+    updated_at: nowIso,
+    deleted_at: null,
+  });
 
-  return { authenticated: true, provisioned: !memberErr };
+  if (!memberErr || memberErr.code === '23505') {
+    return { authenticated: true, provisioned: true };
+  }
+  return { authenticated: true, provisioned: false };
+}
+
+const OUTBOX_PUSH_ORDER: Record<string, number> = {
+  workspaces: 0,
+  wallet_groups: 1,
+  wallets: 2,
+  categories: 3,
+  auto_category_rules: 4,
+  budgets: 5,
+  goals: 6,
+  bills_subscriptions: 7,
+  debts_receivables: 8,
+  investment_holdings: 9,
+  allocation_pockets: 10,
+  transactions: 11,
+  transaction_splits: 12,
+  debt_payments: 13,
+};
+
+const pendingSyncTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+export function scheduleWorkspaceSync(workspaceId: string, delayMs = 350): void {
+  const userId = useSessionStore.getState().user.id;
+  if (!workspaceId || !userId || userId === 'offline-local-user') return;
+  const existing = pendingSyncTimers.get(workspaceId);
+  if (existing) clearTimeout(existing);
+  const timer = setTimeout(() => {
+    pendingSyncTimers.delete(workspaceId);
+    void syncActiveWorkspaceMobile(workspaceId);
+  }, delayMs);
+  pendingSyncTimers.set(workspaceId, timer);
 }
 
 export async function syncActiveWorkspaceMobile(workspaceId: string): Promise<void> {
@@ -333,7 +362,10 @@ export async function syncActiveWorkspaceMobile(workspaceId: string): Promise<vo
       .select()
       .from(syncOutboxTable)
       .where(eq(syncOutboxTable.workspaceId, workspaceId))
-      .all();
+      .all()
+      .sort(
+        (a, b) => (OUTBOX_PUSH_ORDER[a.tableName] ?? 99) - (OUTBOX_PUSH_ORDER[b.tableName] ?? 99),
+      );
 
     const pushResult = await runOutboxPushWithTransport({
       mutations: outboxRows.map((r) => ({

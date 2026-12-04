@@ -1,35 +1,17 @@
 import type { Locale, LocaleMode, ThemeMode, TonePersona } from '@kirafin/core';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
-import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { safeMobileAsyncStorage } from './storage';
 
-const memoryFallbackStore = new Map<string, string>();
-
-const safeAsyncStorage: StateStorage = {
-  getItem: async (name) => {
-    try {
-      return await AsyncStorage.getItem(name);
-    } catch {
-      return memoryFallbackStore.get(name) ?? null;
-    }
-  },
-  setItem: async (name, value) => {
-    memoryFallbackStore.set(name, value);
-    try {
-      await AsyncStorage.setItem(name, value);
-    } catch {
-      // Node test environment fallback already updated above.
-    }
-  },
-  removeItem: async (name) => {
-    memoryFallbackStore.delete(name);
-    try {
-      await AsyncStorage.removeItem(name);
-    } catch {
-      // Node test environment fallback already updated above.
-    }
-  },
-};
+export function detectDeviceLocale(): Locale {
+  try {
+    const tag = Intl.DateTimeFormat().resolvedOptions().locale.toLowerCase();
+    // Android Java Locale uses legacy "in" or "in_ID" alongside BCP-47 "id".
+    return tag.startsWith('id') || tag.startsWith('in') ? 'id' : 'en';
+  } catch {
+    return 'en';
+  }
+}
 
 interface PreferencesState {
   isHydrated: boolean;
@@ -53,6 +35,7 @@ interface PreferencesState {
   setNickname: (nickname: string) => void;
   setThemeMode: (mode: ThemeMode) => void;
   setLocaleMode: (mode: LocaleMode, resolved: Locale) => void;
+  syncSystemLocaleIfNeeded: () => void;
   setTonePersona: (tone: TonePersona) => void;
   setGamificationEnabled: (enabled: boolean) => void;
   setFxTickerEnabled: (enabled: boolean) => void;
@@ -71,13 +54,13 @@ interface PreferencesState {
 
 export const usePreferencesStore = create<PreferencesState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       isHydrated: false,
       hasCompletedOnboarding: false,
       nickname: '',
       themeMode: 'dark',
       localeMode: 'system',
-      resolvedLocale: 'id',
+      resolvedLocale: detectDeviceLocale(),
       tonePersona: 'casual_friendly',
       gamificationEnabled: true,
       fxTickerEnabled: true,
@@ -93,6 +76,14 @@ export const usePreferencesStore = create<PreferencesState>()(
       setNickname: (nickname) => set({ nickname }),
       setThemeMode: (themeMode) => set({ themeMode }),
       setLocaleMode: (localeMode, resolvedLocale) => set({ localeMode, resolvedLocale }),
+      syncSystemLocaleIfNeeded: () => {
+        if (get().localeMode === 'system') {
+          const next = detectDeviceLocale();
+          if (get().resolvedLocale !== next) {
+            set({ resolvedLocale: next });
+          }
+        }
+      },
       setTonePersona: (tonePersona) => set({ tonePersona }),
       setGamificationEnabled: (gamificationEnabled) => set({ gamificationEnabled }),
       setFxTickerEnabled: (fxTickerEnabled) => set({ fxTickerEnabled }),
@@ -103,7 +94,7 @@ export const usePreferencesStore = create<PreferencesState>()(
     }),
     {
       name: 'kirafin-preferences-v1',
-      storage: createJSONStorage(() => safeAsyncStorage),
+      storage: createJSONStorage(() => safeMobileAsyncStorage),
       partialize: (state) => ({
         hasCompletedOnboarding: state.hasCompletedOnboarding,
         nickname: state.nickname,
@@ -122,6 +113,7 @@ export const usePreferencesStore = create<PreferencesState>()(
         showAmountInReminderNotif: state.showAmountInReminderNotif,
       }),
       onRehydrateStorage: () => (state) => {
+        state?.syncSystemLocaleIfNeeded();
         state?.setHydrated(true);
       },
     },

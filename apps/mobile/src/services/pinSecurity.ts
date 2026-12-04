@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
 import {
@@ -8,17 +9,27 @@ import {
 
 const PIN_STORAGE_KEY = 'kirafin_pin_hash_v1';
 const BIOMETRIC_PREF_KEY = 'kirafin_biometrics_enabled_v1';
+const PIN_ACTIVE_FLAG_KEY = '@kirafin/pin_active_v1';
 
 export async function saveUserPin(pin: string): Promise<void> {
   const payload = await hashPinWithSaltAsync(pin);
   await SecureStore.setItemAsync(PIN_STORAGE_KEY, JSON.stringify(payload), {
     keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   });
+  await AsyncStorage.setItem(PIN_ACTIVE_FLAG_KEY, '1').catch(() => {});
 }
 
 export async function hasStoredPin(): Promise<boolean> {
-  const raw = await SecureStore.getItemAsync(PIN_STORAGE_KEY);
-  return Boolean(raw);
+  try {
+    const activeFlag = await AsyncStorage.getItem(PIN_ACTIVE_FLAG_KEY).catch(() => null);
+    if (activeFlag === '0') {
+      return false;
+    }
+    const raw = await SecureStore.getItemAsync(PIN_STORAGE_KEY);
+    return Boolean(raw);
+  } catch {
+    return false;
+  }
 }
 
 export async function verifyStoredPin(pin: string): Promise<boolean> {
@@ -33,8 +44,9 @@ export async function verifyStoredPin(pin: string): Promise<boolean> {
 }
 
 export async function clearStoredPin(): Promise<void> {
-  await SecureStore.deleteItemAsync(PIN_STORAGE_KEY);
-  await SecureStore.deleteItemAsync(BIOMETRIC_PREF_KEY);
+  await AsyncStorage.setItem(PIN_ACTIVE_FLAG_KEY, '0').catch(() => {});
+  await SecureStore.deleteItemAsync(PIN_STORAGE_KEY).catch(() => {});
+  await SecureStore.deleteItemAsync(BIOMETRIC_PREF_KEY).catch(() => {});
 }
 
 export async function setBiometricPreference(enabled: boolean): Promise<void> {

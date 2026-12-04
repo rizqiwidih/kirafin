@@ -3,7 +3,9 @@ package app.kirafin.notiflistener
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -41,7 +43,16 @@ class KirafinNotifListenerModule : Module() {
         .putBoolean(KirafinNotificationListenerService.KEY_MASTER_ENABLED, enabled)
         .putString(KirafinNotificationListenerService.KEY_CAPTURE_MODE, mode)
         .putStringSet(KirafinNotificationListenerService.KEY_ALLOWED_PACKAGES, allowedPackages.toSet())
-        .apply()
+        .commit()
+
+      if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        try {
+          NotificationListenerService.requestRebind(
+            ComponentName(context, KirafinNotificationListenerService::class.java)
+          )
+        } catch (_: Exception) {
+        }
+      }
       null
     }
 

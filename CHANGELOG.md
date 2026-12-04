@@ -6,7 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-### Added
+### Fixed
+
+- Mobile `v1.0.3` Release (Cloud Sync, NFC History, Locale, PIN/Notif Fixes, APK Cleanup, Ticker & UI Polish):
+  - Fixed live Supabase cloud sync (`syncEngine.ts`, `repository.ts`, `useLedgerData.ts`, `20261204000007_fix_workspace_bootstrap_rls.sql`): switched initial workspace provisioning from `.upsert()` to `.insert()`, dependency-sorted outbox pushes, cleaned residual `'offline-local-user'` fields, and triggered automatic background sync on ledger mutations.
+  - Fixed OS `'system'` language auto-detection on boot and `AppState` `'active'` (`usePreferencesStore.ts`, `_layout.tsx`), bilingual category label rendering (`translateCategoryLabel`), and 100% `id`/`en` parity across Home, Wallets, Transactions, Budget, Menu, Reports, Settings, and Quick-Add.
+  - Fixed disabled PIN lock re-prompting (`pinSecurity.ts`, `useLockStore.ts`, `pin-lock.tsx` ON/OFF switch) and non-persisted bank notification settings (`useCaptureStore.ts`, `KirafinNotifListenerModule.kt` `.commit()` + `requestRebind()`).
+  - Decoded chip transaction history on BCA Flazz Gen 2 (`SFI 0x84/0x85` + DESFire), Mandiri e-money (`00D1`), and BNI TapCash (`903201/903203`), surfaced full history + ending balance preview in `scan-emoney.tsx`, and added `HH:mm` timestamps (`dateTime.ts`) across all transaction lists and Quick-Add.
+  - Added free no-key live FX (`open.er-api.com`) & Gold/gr (`coingecko.com` `pax-gold`) rates cached in SQLite (`marketRatesClient.ts`) inside a single slim Home ticker bar, interactive collapsible `DockableWhiteSheet` on Home/Wallets, grouped 2-column `Menu`, Hero Cycle `Budget`, Modern Neobank SVG Score Gauge `Reports`, and automatic cleanup of cached update `.apk` installers after update (`updateService.ts`).
+
+### Added (v1.0.2 / Foundation)
 
 - Modern Fintech Minimalism UI/UX Redesign (`DESIGN.md`, `@kirafin/ui`, `apps/mobile`, `apps/web/src/app/globals.css`): Dark Charcoal (`#0E110E`) default canvas with WCAG AA Light Mode parity (`#F6F7F5`), Acid Lime (`#C8F71F`) CTAs, Olive (`#7A9A1E`) initials avatar, white interactive `@gorhom/bottom-sheet` sheets (`28px` top radius, `#D4D4D8` handle, `#F4F4F5` grouped options), `Plus Jakarta Sans` typography, `NestedCurrencyText`, `lucide-react-native` icons, custom `react-native-svg` illustrations, `expo-haptics`, `expo-image-manipulator` card crop, and dedicated Settings Hub (`apps/mobile/app/settings/index.tsx`).
 - First-Install Onboarding & Zero-Flicker Route Guard (`apps/mobile/app/onboarding/`): AsyncStorage-persisted `hasCompletedOnboarding` & `nickname` hydration gate (`resolveInitialRoute`), 4-slide Dark Canvas welcome carousel, nickname & quick first-wallet setup, optional cloud sign-in / 6-digit PIN step, and contextual notification permission bottom sheet before Home.

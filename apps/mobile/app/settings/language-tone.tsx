@@ -8,7 +8,7 @@ import {
 import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
-import { usePreferencesStore } from '../../src/stores';
+import { detectDeviceLocale, usePreferencesStore } from '../../src/stores';
 
 const TONE_OPTIONS: ReadonlyArray<{ id: TonePersona; labelEn: string; labelId: string }> = [
   { id: 'silly', labelEn: 'Silly', labelId: 'Konyol' },
@@ -17,15 +17,6 @@ const TONE_OPTIONS: ReadonlyArray<{ id: TonePersona; labelEn: string; labelId: s
   { id: 'casual_friendly', labelEn: 'Casual Friendly', labelId: 'Santai Akrab' },
   { id: 'toxic', labelEn: 'Toxic Roast', labelId: 'Toxic' },
 ];
-
-function detectDeviceLocale(): Locale {
-  try {
-    const tag = Intl.DateTimeFormat().resolvedOptions().locale.toLowerCase();
-    return tag.startsWith('id') ? 'id' : 'en';
-  } catch {
-    return 'id';
-  }
-}
 
 export default function LanguageAndToneScreen() {
   const { tokens } = useAppTheme();

@@ -4,7 +4,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'Kirafin',
   slug: 'kirafin',
-  version: '1.0.2',
+  version: '1.0.3',
   scheme: process.env.EXPO_PUBLIC_APP_SCHEME ?? 'kirafin',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',

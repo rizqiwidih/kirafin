@@ -148,6 +148,11 @@ This document records verified platform traps, architectural workarounds, and kn
 - **Cause:** Importing `requireOptionalNativeModule` from `expo-modules-core` directly inside crypto/helper modules pulled by Node Vitest specs pulls `react-native/index.js` Flow `import typeof` syntax and fails Rollup parsing.
 - **Mitigation:** Access JSI-registered Expo SDK 55 modules cleanly via `globalThis.expo?.modules?.KirafinCrypto` inside lightweight wrapper bridges when the module has a pure TypeScript/Node fallback (`pbkdf2Async`), keeping Vitest 100% dependency-free.
 
+### KI-25: Supabase PostgreSQL `.upsert()` on New `workspaces` Fails RLS Before Membership Exists
+
+- **Cause:** Calling `supabase.from('workspaces').upsert(..., { onConflict: 'id' })` generates `INSERT ... ON CONFLICT DO UPDATE`, which causes PostgreSQL to enforce the `UPDATE` policy (`workspaces_update_admin` checking `get_workspace_role(id)`) BEFORE any `workspace_members` row exists for the creator (`403` / `42501`). Similarly, `workspace_members_insert_admin_or_creator` queries `public.workspaces` under `workspaces_select_member` RLS.
+- **Mitigation:** Use `.insert()` (ignoring `23505`) during `ensureCloudWorkspaceProvisioned()`, schedule debounced background outbox sync (`scheduleWorkspaceSync()`) inside `useInvalidateWorkspace()`, and apply `20261204000007_fix_workspace_bootstrap_rls.sql` (`OR created_by = auth.uid()` on `workspaces_select_member` + `AFTER INSERT` creator-member trigger).
+
 ---
 
 ## 5. Branding Lesson

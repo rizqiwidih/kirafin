@@ -1,4 +1,4 @@
-import { formatMoney } from '@kirafin/core';
+import { formatDateTimeLabel, formatMoney, translateCategoryLabel } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -125,8 +125,10 @@ export default function NotificationDraftQueueScreen() {
                   : isId
                     ? 'Keluar'
                     : 'Expense'}{' '}
-                | {draft.packageName}
-                {cat ? ` | ${isId ? 'Saran' : 'Suggested'}: ${cat.name}` : ''}
+                · {formatDateTimeLabel(draft.receivedAt, locale)} · {draft.packageName}
+                {cat
+                  ? ` · ${isId ? 'Saran' : 'Suggested'}: ${translateCategoryLabel(cat.name, locale)}`
+                  : ''}
               </Text>
               <Text numberOfLines={2} style={[styles.rawBody, { color: tokens.textMuted }]}>
                 {draft.rawBody}

@@ -12,6 +12,10 @@ import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.atomic.AtomicBoolean
 
 private class NfcUnsupportedCardException(message: String) : IllegalStateException(message)
@@ -257,13 +261,16 @@ class KirafinNfcEmoneyModule : Module() {
       for (balCmd in balCmds) {
         val balResp = safeTransceive(dep, hexToBytes(balCmd))
         if (isSuccessSw(balResp) && balResp.size >= 6) {
+          val curBal = parseLittleEndianBalance(balResp)
+          val (histRaw, histParsed) = readMandiriHistory(dep, curBal)
           return mapOf(
             "uidHex" to uidHex,
             "tech" to "isodep",
             "issuerHint" to "mandiri_emoney",
             "panHex" to panExtracted,
             "balanceResponseHex" to bytesToHex(balResp),
-            "historyResponsesHex" to emptyList<String>(),
+            "historyResponsesHex" to histRaw,
+            "parsedHistoryItems" to histParsed,
           )
         }
       }
@@ -277,13 +284,20 @@ class KirafinNfcEmoneyModule : Module() {
           recResp[13],
           recResp[12],
         )
+        val curBal =
+          ((recResp[12].toLong() and 0xFF) shl 24) or
+            ((recResp[13].toLong() and 0xFF) shl 16) or
+            ((recResp[14].toLong() and 0xFF) shl 8) or
+            (recResp[15].toLong() and 0xFF)
+        val (histRaw, histParsed) = readMandiriHistory(dep, curBal)
         return mapOf(
           "uidHex" to uidHex,
           "tech" to "isodep",
           "issuerHint" to "mandiri_emoney",
           "panHex" to panExtracted,
           "balanceResponseHex" to normalizedLe,
-          "historyResponsesHex" to emptyList<String>(),
+          "historyResponsesHex" to histRaw,
+          "parsedHistoryItems" to histParsed,
         )
       }
     }
@@ -311,13 +325,19 @@ class KirafinNfcEmoneyModule : Module() {
       val bal8032 = safeTransceive(dep, hexToBytes("803200030400000000"))
       if (isSuccessSw(bal8032) && bal8032.size >= 6) {
         val normalizedBe = "00%02X%02X%02X9000".format(bal8032[1], bal8032[2], bal8032[3])
+        val curBal =
+          ((bal8032[1].toLong() and 0xFF) shl 16) or
+            ((bal8032[2].toLong() and 0xFF) shl 8) or
+            (bal8032[3].toLong() and 0xFF)
+        val (histRaw, histParsed) = readFlazzHistory(dep, curBal)
         return mapOf(
           "uidHex" to uidHex,
           "tech" to "isodep",
           "issuerHint" to "bca_flazz",
           "panHex" to panExtracted,
           "balanceResponseHex" to normalizedBe,
-          "historyResponsesHex" to emptyList<String>(),
+          "historyResponsesHex" to histRaw,
+          "parsedHistoryItems" to histParsed,
         )
       }
 
@@ -330,26 +350,39 @@ class KirafinNfcEmoneyModule : Module() {
             } else {
               bytesToHex(balResp)
             }
+          val curBal =
+            if (balResp.size == 5) {
+              ((balResp[0].toLong() and 0xFF) shl 16) or
+                ((balResp[1].toLong() and 0xFF) shl 8) or
+                (balResp[2].toLong() and 0xFF)
+            } else {
+              parseBigEndianBalance(balResp)
+            }
+          val (histRaw, histParsed) = readFlazzHistory(dep, curBal)
           return mapOf(
             "uidHex" to uidHex,
             "tech" to "isodep",
             "issuerHint" to "bca_flazz",
             "panHex" to panExtracted,
             "balanceResponseHex" to normalized,
-            "historyResponsesHex" to emptyList<String>(),
+            "historyResponsesHex" to histRaw,
+            "parsedHistoryItems" to histParsed,
           )
         }
       }
 
       val desfireBal = safeTransceive(dep, hexToBytes("906C0000010000"))
       if (isSuccessSw(desfireBal) && desfireBal.size >= 6) {
+        val curBal = parseLittleEndianBalance(desfireBal)
+        val (histRaw, histParsed) = readFlazzHistory(dep, curBal)
         return mapOf(
           "uidHex" to uidHex,
           "tech" to "isodep",
           "issuerHint" to "bca_flazz",
           "panHex" to panExtracted,
           "balanceResponseHex" to bytesToHex(desfireBal),
-          "historyResponsesHex" to emptyList<String>(),
+          "historyResponsesHex" to histRaw,
+          "parsedHistoryItems" to histParsed,
         )
       }
     }
@@ -412,13 +445,27 @@ class KirafinNfcEmoneyModule : Module() {
             } else {
               bytesToHex(balResp)
             }
+          val curBal =
+            if (balResp.size >= 6 && balCmd.startsWith("9032")) {
+              ((balResp[2].toLong() and 0xFF) shl 16) or
+                ((balResp[3].toLong() and 0xFF) shl 8) or
+                (balResp[4].toLong() and 0xFF)
+            } else if (balResp.size >= 6 && balCmd.startsWith("8032")) {
+              ((balResp[1].toLong() and 0xFF) shl 16) or
+                ((balResp[2].toLong() and 0xFF) shl 8) or
+                (balResp[3].toLong() and 0xFF)
+            } else {
+              parseBigEndianBalance(balResp)
+            }
+          val (histRaw, histParsed) = readTapCashHistory(dep, curBal)
           return mapOf(
             "uidHex" to uidHex,
             "tech" to "isodep",
             "issuerHint" to "bni_tapcash",
             "panHex" to null,
             "balanceResponseHex" to normalized,
-            "historyResponsesHex" to emptyList<String>(),
+            "historyResponsesHex" to histRaw,
+            "parsedHistoryItems" to histParsed,
           )
         }
       }
@@ -494,6 +541,334 @@ class KirafinNfcEmoneyModule : Module() {
       }
     }
     return null
+  }
+
+  private data class ParsedHistoryEntry(
+    val type: String,
+    val amountMinor: Long,
+    var balanceAfterMinor: Long,
+    val occurredAtIso: String,
+    val terminalId: String,
+    val rawHex: String,
+  )
+
+  private fun parseLittleEndianBalance(bytes: ByteArray): Long {
+    if (bytes.size < 4) return 0L
+    return (bytes[0].toLong() and 0xFF) or
+      ((bytes[1].toLong() and 0xFF) shl 8) or
+      ((bytes[2].toLong() and 0xFF) shl 16) or
+      ((bytes[3].toLong() and 0xFF) shl 24)
+  }
+
+  private fun parseBigEndianBalance(bytes: ByteArray): Long {
+    if (bytes.size < 4) return 0L
+    return ((bytes[0].toLong() and 0xFF) shl 24) or
+      ((bytes[1].toLong() and 0xFF) shl 16) or
+      ((bytes[2].toLong() and 0xFF) shl 8) or
+      (bytes[3].toLong() and 0xFF)
+  }
+
+  private fun formatJakartaIso(cal: Calendar): String {
+    val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'+07:00'", Locale.US)
+    fmt.timeZone = TimeZone.getTimeZone("Asia/Jakarta")
+    return fmt.format(cal.time)
+  }
+
+  private fun buildIsoJakartaFromEpoch(baseYear: Int, secs: Long): String {
+    val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Jakarta"))
+    cal.set(baseYear, Calendar.JANUARY, 1, 0, 0, 0)
+    cal.set(Calendar.MILLISECOND, 0)
+    cal.add(Calendar.SECOND, secs.coerceIn(0L, 2_000_000_000L).toInt())
+    return formatJakartaIso(cal)
+  }
+
+  private fun parseMandiriBcdTimestamp(dateHex: String, timeHex: String): String? {
+    if (dateHex.length < 6 || timeHex.length < 6) return null
+    val dd = dateHex.substring(0, 2).toIntOrNull() ?: return null
+    val mm = dateHex.substring(2, 4).toIntOrNull() ?: return null
+    val yy = dateHex.substring(4, 6).toIntOrNull() ?: return null
+    val hh = timeHex.substring(0, 2).toIntOrNull() ?: return null
+    val min = timeHex.substring(2, 4).toIntOrNull() ?: return null
+    val ss = timeHex.substring(4, 6).toIntOrNull() ?: return null
+    if (mm !in 1..12 || dd !in 1..31 || hh !in 0..23 || min !in 0..59 || ss !in 0..59) {
+      return null
+    }
+    val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Jakarta"))
+    cal.set(2000 + yy, mm - 1, dd, hh, min, ss)
+    cal.set(Calendar.MILLISECOND, 0)
+    return formatJakartaIso(cal)
+  }
+
+  private fun extractAsciiOrHex(bytes: ByteArray, start: Int, end: Int): String {
+    if (start >= bytes.size) return ""
+    val safeEnd = end.coerceAtMost(bytes.size)
+    val slice = bytes.copyOfRange(start, safeEnd)
+    val ascii = buildString {
+      for (b in slice) {
+        val code = b.toInt() and 0xFF
+        if (code in 32..126) append(code.toChar())
+      }
+    }.trim()
+    return ascii.ifEmpty { bytesToHex(slice) }
+  }
+
+  private fun transceiveDesfireFull(dep: IsoDep, cmdHex: String): ByteArray {
+    var resp = safeTransceive(dep, hexToBytes(cmdHex))
+    if (resp.size < 2) return byteArrayOf()
+    val buffer = mutableListOf<Byte>()
+    while (true) {
+      if (resp.size < 2) break
+      val sw1 = resp[resp.size - 2].toInt() and 0xFF
+      val sw2 = resp[resp.size - 1].toInt() and 0xFF
+      for (i in 0 until resp.size - 2) buffer.add(resp[i])
+      if (sw1 == 0x91 && sw2 == 0xAF) {
+        resp = safeTransceive(dep, hexToBytes("90AF000000"))
+      } else if (sw1 == 0x90 && sw2 == 0x00 || sw1 == 0x91 && sw2 == 0x00) {
+        return buffer.toByteArray()
+      } else {
+        return byteArrayOf()
+      }
+    }
+    return buffer.toByteArray()
+  }
+
+  private fun finalizeHistoryItems(
+    entries: List<ParsedHistoryEntry>,
+    currentBalance: Long,
+  ): Pair<List<String>, List<Map<String, Any>>> {
+    if (entries.isEmpty()) return Pair(emptyList(), emptyList())
+    val deduped = LinkedHashMap<String, ParsedHistoryEntry>()
+    for (entry in entries) {
+      val key = "${entry.occurredAtIso}|${entry.type}|${entry.amountMinor}"
+      if (!deduped.containsKey(key)) {
+        deduped[key] = entry
+      }
+    }
+    val sorted = deduped.values.sortedByDescending { it.occurredAtIso }
+    if (currentBalance >= 0L && sorted.isNotEmpty()) {
+      if (sorted[0].balanceAfterMinor <= 0L) {
+        sorted[0].balanceAfterMinor = currentBalance
+      }
+      var runningAfter = sorted[0].balanceAfterMinor
+      for (i in 1 until sorted.size) {
+        val prevEntry = sorted[i - 1]
+        val signedPrev = if (prevEntry.type == "income") prevEntry.amountMinor else -prevEntry.amountMinor
+        val expectedBefore = (runningAfter - signedPrev).coerceAtLeast(0L)
+        if (sorted[i].balanceAfterMinor <= 0L) {
+          sorted[i].balanceAfterMinor = expectedBefore
+        }
+        runningAfter = sorted[i].balanceAfterMinor
+      }
+    }
+    val rawList = sorted.map { it.rawHex }
+    val mapList = sorted.map {
+      mapOf(
+        "type" to it.type,
+        "amountMinor" to it.amountMinor,
+        "balanceAfterMinor" to it.balanceAfterMinor,
+        "occurredAtIso" to it.occurredAtIso,
+        "terminalId" to it.terminalId,
+        "rawHex" to it.rawHex,
+      )
+    }
+    return Pair(rawList, mapList)
+  }
+
+  private fun readFlazzHistory(
+    dep: IsoDep,
+    currentBalance: Long,
+  ): Pair<List<String>, List<Map<String, Any>>> {
+    val parsed = mutableListOf<ParsedHistoryEntry>()
+    safeTransceive(dep, hexToBytes("0000400B000004020000"))
+
+    // Verified BCA Flazz Gen 2 SFI 0x84 & 0x85 60-byte transaction logs (epoch 1980-01-01 +07:00).
+    for (sfi in listOf(0x84, 0x85)) {
+      val fileBytes = mutableListOf<Byte>()
+      for (chunkIdx in 0 until 16) {
+        val offset = chunkIdx * 15
+        val resp = safeTransceive(dep, hexToBytes("00B0%02X%02X0F".format(sfi, offset)))
+        if (!isSuccessSw(resp) || resp.size <= 2) break
+        for (i in 0 until resp.size - 2) fileBytes.add(resp[i])
+      }
+      val bytes = fileBytes.toByteArray()
+      var pos = 0
+      while (pos + 60 <= bytes.size) {
+        val rec = bytes.copyOfRange(pos, pos + 60)
+        pos += 60
+        if (rec[0].toInt() == 0 && rec[1].toInt() == 0) continue
+        val typeInt = ((rec[0].toInt() and 0xFF) shl 8) or (rec[1].toInt() and 0xFF)
+        val isPayment = typeInt == 1024 || (rec[0].toInt() and 0xFF) == 0x04
+        val amount =
+          ((rec[6].toLong() and 0xFF) shl 16) or
+            ((rec[7].toLong() and 0xFF) shl 8) or
+            (rec[8].toLong() and 0xFF)
+        if (amount <= 0L || amount > 50_000_000L) continue
+        val balRaw =
+          ((rec[1].toLong() and 0xFF) shl 24) or
+            ((rec[2].toLong() and 0xFF) shl 16) or
+            ((rec[3].toLong() and 0xFF) shl 8) or
+            (rec[4].toLong() and 0xFF)
+        val endBal = if (isPayment) balRaw else balRaw + amount
+        val timeSecs =
+          ((rec[38].toLong() and 0xFF) shl 24) or
+            ((rec[39].toLong() and 0xFF) shl 16) or
+            ((rec[40].toLong() and 0xFF) shl 8) or
+            (rec[41].toLong() and 0xFF)
+        if (timeSecs <= 0L) continue
+        parsed.add(
+          ParsedHistoryEntry(
+            type = if (isPayment) "expense" else "income",
+            amountMinor = amount,
+            balanceAfterMinor = if (endBal in 0L..20_000_000L) endBal else 0L,
+            occurredAtIso = buildIsoJakartaFromEpoch(1980, timeSecs),
+            terminalId = extractAsciiOrHex(rec, 30, 38),
+            rawHex = bytesToHex(rec),
+          ),
+        )
+      }
+    }
+
+    // Fallback: DESFire circular record log on Flazz / TapCash variants.
+    if (parsed.isEmpty()) {
+      safeTransceive(dep, hexToBytes("9032030000"))
+      for (recIdx in 0 until 10) {
+        var data = transceiveDesfireFull(dep, "9032030001%02X20".format(recIdx))
+        if (data.size < 25) {
+          data = transceiveDesfireFull(dep, "90BB00000703%02X000001000000".format(recIdx))
+        }
+        if (data.size < 25) continue
+        val typeByte = data[0].toInt() and 0xFF
+        val isPayment = typeByte == 0x04 || typeByte == 0x01
+        val isIncome = typeByte == 0x01 || typeByte == 0x03 || typeByte == 0x06
+        if (!isPayment && !isIncome) continue
+        val rawAmt =
+          ((data[1].toLong() and 0xFF) shl 16) or
+            ((data[2].toLong() and 0xFF) shl 8) or
+            (data[3].toLong() and 0xFF)
+        val amount = if (typeByte == 0x04 && rawAmt > 0x800000L) 16_777_216L - rawAmt else rawAmt
+        if (amount <= 0L || amount > 50_000_000L) continue
+        val sec =
+          ((data[4].toLong() and 0xFF) shl 24) or
+            ((data[5].toLong() and 0xFF) shl 16) or
+            ((data[6].toLong() and 0xFF) shl 8) or
+            (data[7].toLong() and 0xFF)
+        if (sec <= 0L) continue
+        val endBal =
+          ((data[22].toLong() and 0xFF) shl 16) or
+            ((data[23].toLong() and 0xFF) shl 8) or
+            (data[24].toLong() and 0xFF)
+        parsed.add(
+          ParsedHistoryEntry(
+            type = if (typeByte == 0x04) "expense" else "income",
+            amountMinor = amount,
+            balanceAfterMinor = if (endBal in 0L..20_000_000L) endBal else 0L,
+            occurredAtIso = buildIsoJakartaFromEpoch(1980, sec),
+            terminalId = extractAsciiOrHex(data, 14, 22),
+            rawHex = bytesToHex(data),
+          ),
+        )
+      }
+    }
+
+    return finalizeHistoryItems(parsed, currentBalance)
+  }
+
+  private fun readMandiriHistory(
+    dep: IsoDep,
+    currentBalance: Long,
+  ): Pair<List<String>, List<Map<String, Any>>> {
+    val parsed = mutableListOf<ParsedHistoryEntry>()
+    val allHex = StringBuilder()
+    for (recIdx in 0 until 16) {
+      val resp = safeTransceive(dep, hexToBytes("00D1%02X0000".format(recIdx)))
+      if (!isSuccessSw(resp) || resp.size <= 2) break
+      val body = resp.copyOfRange(0, resp.size - 2)
+      allHex.append(bytesToHex(body))
+    }
+    val hexStr = allHex.toString()
+    var pos = 0
+    while (pos + 48 <= hexStr.length) {
+      val recHex = hexStr.substring(pos, pos + 48)
+      pos += 48
+      if (recHex.all { it == '0' }) continue
+      val iso = parseMandiriBcdTimestamp(recHex.substring(0, 6), recHex.substring(6, 12)) ?: continue
+      val recBytes = hexToBytes(recHex)
+      val typeHex = recHex.substring(28, 32)
+      val typeInt = typeHex.toIntOrNull() ?: typeHex.toIntOrNull(16) ?: 0
+      val isIncome = typeInt == 100 || typeHex == "0100"
+      val amount =
+        (recBytes[16].toLong() and 0xFF) or
+          ((recBytes[17].toLong() and 0xFF) shl 8) or
+          ((recBytes[18].toLong() and 0xFF) shl 16) or
+          ((recBytes[19].toLong() and 0xFF) shl 24)
+      if (amount <= 0L || amount > 50_000_000L) continue
+      val restBal =
+        (recBytes[20].toLong() and 0xFF) or
+          ((recBytes[21].toLong() and 0xFF) shl 8) or
+          ((recBytes[22].toLong() and 0xFF) shl 16) or
+          ((recBytes[23].toLong() and 0xFF) shl 24)
+      parsed.add(
+        ParsedHistoryEntry(
+          type = if (isIncome) "income" else "expense",
+          amountMinor = amount,
+          balanceAfterMinor = if (restBal in 0L..20_000_000L) restBal else 0L,
+          occurredAtIso = iso,
+          terminalId = extractAsciiOrHex(recBytes, 7, 14),
+          rawHex = recHex,
+        ),
+      )
+    }
+    return finalizeHistoryItems(parsed, currentBalance)
+  }
+
+  private fun readTapCashHistory(
+    dep: IsoDep,
+    currentBalance: Long,
+  ): Pair<List<String>, List<Map<String, Any>>> {
+    val parsed = mutableListOf<ParsedHistoryEntry>()
+    val chunks = mutableListOf<ByteArray>()
+    for (rec in 1..10) {
+      val resp = safeTransceive(dep, hexToBytes("9032010001%02X00".format(rec)))
+      if (!isSuccessSw(resp) || resp.size < 18) continue
+      chunks.add(resp.copyOfRange(0, resp.size - 2))
+    }
+    if (chunks.isEmpty()) {
+      val batch = transceiveDesfireFull(dep, "903203000200F0")
+      var offset = 0
+      while (offset + 16 <= batch.size) {
+        chunks.add(batch.copyOfRange(offset, offset + 16))
+        offset += 16
+      }
+    }
+    for (rec in chunks) {
+      if (rec.size < 8) continue
+      val typeByte = rec[0].toInt() and 0xFF
+      if (typeByte != 1 && typeByte != 3 && typeByte != 4 && typeByte != 6) continue
+      val rawAmt =
+        ((rec[1].toLong() and 0xFF) shl 16) or
+          ((rec[2].toLong() and 0xFF) shl 8) or
+          (rec[3].toLong() and 0xFF)
+      val signedAmt = if ((rec[1].toInt() and 0x80) != 0) rawAmt - 16_777_216L else rawAmt
+      val amount = kotlin.math.abs(signedAmt)
+      if (amount <= 0L || amount > 50_000_000L) continue
+      val sec =
+        ((rec[4].toLong() and 0xFF) shl 24) or
+          ((rec[5].toLong() and 0xFF) shl 16) or
+          ((rec[6].toLong() and 0xFF) shl 8) or
+          (rec[7].toLong() and 0xFF)
+      if (sec <= 0L) continue
+      parsed.add(
+        ParsedHistoryEntry(
+          type = if (typeByte == 1) "expense" else "income",
+          amountMinor = amount,
+          balanceAfterMinor = 0L,
+          occurredAtIso = buildIsoJakartaFromEpoch(1995, sec),
+          terminalId = if (rec.size >= 16) extractAsciiOrHex(rec, 8, 16) else "",
+          rawHex = bytesToHex(rec),
+        ),
+      )
+    }
+    return finalizeHistoryItems(parsed, currentBalance)
   }
 
   private fun transceiveWithGetResponse(dep: IsoDep, cmd: ByteArray): ByteArray {

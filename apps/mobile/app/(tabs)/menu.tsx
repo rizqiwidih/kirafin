@@ -6,7 +6,9 @@ import {
   BarChart3,
   Bell,
   Camera,
+  CreditCard,
   FileSpreadsheet,
+  type LucideIcon,
   MessageSquare,
   Mic,
   Settings,
@@ -19,6 +21,27 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { getNicknameInitials, usePreferencesStore, useSessionStore } from '../../src/stores';
 import { triggerHaptic } from '../../src/utils/haptics';
+
+interface MenuTileItem {
+  readonly key: string;
+  readonly icon: LucideIcon;
+  readonly title: string;
+  readonly desc: string;
+  readonly route:
+    | '/(tabs)/transactions'
+    | '/ai/chat'
+    | '/notifications/rules'
+    | '/reports'
+    | '/planning'
+    | '/planning/investments'
+    | '/quick-add/scan'
+    | '/quick-add/voice'
+    | '/wallets/scan-emoney'
+    | '/import-export'
+    | '/workspace/switcher'
+    | '/settings';
+  readonly accent?: boolean;
+}
 
 export default function MenuHubScreen() {
   const { tokens } = useAppTheme();
@@ -35,96 +58,111 @@ export default function MenuHubScreen() {
   const activeWs = workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0];
   const initials = getNicknameInitials(nickname, user.displayName);
 
-  const menuItems = [
+  const sections: ReadonlyArray<{
+    readonly title: string;
+    readonly items: readonly MenuTileItem[];
+  }> = [
     {
-      key: 'transactions',
-      icon: ArrowLeftRight,
-      title: isId ? 'Riwayat Transaksi' : 'All Transactions',
-      desc: isId ? 'Cari, filter & duplikasi catatan' : 'Search, filter & duplicate entries',
-      route: '/(tabs)/transactions' as const,
-      accent: true,
+      title: isId ? 'Catat & Transaksi' : 'Ledger & Quick Capture',
+      items: [
+        {
+          key: 'transactions',
+          icon: ArrowLeftRight,
+          title: isId ? 'Semua Transaksi' : 'All Transactions',
+          desc: isId ? 'Cari, filter & duplikat' : 'Search, filter & duplicate',
+          route: '/(tabs)/transactions',
+          accent: true,
+        },
+        {
+          key: 'scan',
+          icon: Camera,
+          title: isId ? 'Pindai Struk' : 'Scan Receipt',
+          desc: isId ? 'Ekstrak item foto' : 'Extract receipt items',
+          route: '/quick-add/scan',
+        },
+        {
+          key: 'voice',
+          icon: Mic,
+          title: isId ? 'Catat Suara' : 'Voice Entry',
+          desc: isId ? 'Ucapkan transaksi cepat' : 'Log by voice note',
+          route: '/quick-add/voice',
+        },
+        {
+          key: 'nfc',
+          icon: CreditCard,
+          title: isId ? 'Pindai e-Money' : 'Scan e-Money',
+          desc: isId ? 'Flazz, e-money, TapCash' : 'NFC balance & history',
+          route: '/wallets/scan-emoney',
+        },
+      ],
     },
     {
-      key: 'kira',
-      icon: MessageSquare,
-      title: isId ? 'Tanya Kira AI' : 'Ask Kira AI',
-      desc: isId ? 'Analisis arus kas & buat draf' : 'Cashflow review & draft logging',
-      route: '/ai/chat' as const,
-      accent: false,
+      title: isId ? 'Analisis & Rencana' : 'Analytics & Planning',
+      items: [
+        {
+          key: 'reports',
+          icon: BarChart3,
+          title: copy.home.reportsShortcut,
+          desc: isId ? 'Arus kas, skor & streak' : 'Cashflow, score & streaks',
+          route: '/reports',
+        },
+        {
+          key: 'kira',
+          icon: MessageSquare,
+          title: isId ? 'Tanya Kira AI' : 'Ask Kira AI',
+          desc: isId ? 'Review & draf cerdas' : 'Insights & draft helper',
+          route: '/ai/chat',
+        },
+        {
+          key: 'planning',
+          icon: Target,
+          title: isId ? 'Target & Tagihan' : 'Goals & Bills',
+          desc: isId ? 'Tabungan, tagihan, utang' : 'Goals, bills & debts',
+          route: '/planning',
+        },
+        {
+          key: 'investments',
+          icon: TrendingUp,
+          title: isId ? 'Investasi & Emas' : 'Investments & FX',
+          desc: isId ? 'Emas, kurs, kripto & aset' : 'Gold, FX, crypto & assets',
+          route: '/planning/investments',
+        },
+      ],
     },
     {
-      key: 'notif',
-      icon: Bell,
-      title: isId ? 'Notifikasi Bank' : 'Bank Notifications',
-      desc: isId ? 'Catat otomatis mutasi HP' : 'On-device banking auto-capture',
-      route: '/notifications/rules' as const,
-      accent: false,
+      title: isId ? 'Otomatisasi & Akun' : 'Automation & Account',
+      items: [
+        {
+          key: 'notif',
+          icon: Bell,
+          title: isId ? 'Notifikasi Bank' : 'Bank Notifications',
+          desc: isId ? 'Auto-catat mutasi HP' : 'On-device bank capture',
+          route: '/notifications/rules',
+        },
+        {
+          key: 'import',
+          icon: FileSpreadsheet,
+          title: isId ? 'Impor & Ekspor' : 'Import & Export',
+          desc: isId ? 'CSV bank & PDF mutasi' : 'Bank CSV & PDF exports',
+          route: '/import-export',
+        },
+        {
+          key: 'workspace',
+          icon: Users,
+          title: isId ? 'Workspace' : 'Workspaces',
+          desc: activeWs ? activeWs.name : 'Workspace',
+          route: '/workspace/switcher',
+        },
+        {
+          key: 'settings',
+          icon: Settings,
+          title: copy.settingsHub.title,
+          desc: isId ? 'PIN, Cloud, Bahasa, Update' : 'PIN, Cloud, Lang & Update',
+          route: '/settings',
+        },
+      ],
     },
-    {
-      key: 'reports',
-      icon: BarChart3,
-      title: copy.home.reportsShortcut,
-      desc: isId ? 'Arus kas, skor & konsistensi' : 'Cashflow, score & streaks',
-      route: '/reports' as const,
-      accent: false,
-    },
-    {
-      key: 'planning',
-      icon: Target,
-      title: isId ? 'Target & Tagihan' : 'Goals & Bills',
-      desc: isId ? 'Dana darurat, piutang & rutin' : 'Emergency fund, debts & bills',
-      route: '/planning' as const,
-      accent: false,
-    },
-    {
-      key: 'investments',
-      icon: TrendingUp,
-      title: isId ? 'Investasi & Valas' : 'Investments & FX',
-      desc: isId ? 'Portofolio emas, saham & kripto' : 'Gold, stocks & FX portfolio',
-      route: '/planning/investments' as const,
-      accent: false,
-    },
-    {
-      key: 'scan',
-      icon: Camera,
-      title: isId ? 'Pindai Struk' : 'Scan Receipt',
-      desc: isId ? 'Ekstrak item dari foto belanja' : 'Extract items from receipt photo',
-      route: '/quick-add/scan' as const,
-      accent: false,
-    },
-    {
-      key: 'voice',
-      icon: Mic,
-      title: isId ? 'Catat Suara' : 'Voice Entry',
-      desc: isId ? 'Ucapkan transaksi cepat' : 'Speak transaction quickly',
-      route: '/quick-add/voice' as const,
-      accent: false,
-    },
-    {
-      key: 'import',
-      icon: FileSpreadsheet,
-      title: isId ? 'Impor & Ekspor' : 'Import & Export',
-      desc: isId ? 'CSV bank & PDF laporan' : 'Bank CSV & PDF statements',
-      route: '/import-export' as const,
-      accent: false,
-    },
-    {
-      key: 'workspace',
-      icon: Users,
-      title: isId ? 'Workspace & Anggota' : 'Workspaces & Members',
-      desc: activeWs ? activeWs.name : 'Workspace',
-      route: '/workspace/switcher' as const,
-      accent: false,
-    },
-    {
-      key: 'settings',
-      icon: Settings,
-      title: copy.settingsHub.title,
-      desc: isId ? 'PIN, Cloud, Bahasa & Update' : 'PIN, Cloud, Language & Updates',
-      route: '/settings' as const,
-      accent: false,
-    },
-  ] as const;
+  ];
 
   return (
     <SafeAreaView edges={['top']} style={[styles.root, { backgroundColor: tokens.bg }]}>
@@ -133,6 +171,7 @@ export default function MenuHubScreen() {
           styles.content,
           { paddingBottom: Math.max(108, insets.bottom + 96) },
         ]}
+        showsVerticalScrollIndicator={false}
       >
         <View style={styles.headerRow}>
           <Text style={[styles.title, { color: tokens.textPrimary }]}>{copy.home.menuTab}</Text>
@@ -160,57 +199,70 @@ export default function MenuHubScreen() {
               <Text style={[styles.avatarMiniText, { color: tokens.avatarText }]}>{initials}</Text>
             </View>
             <Text style={[styles.profileName, { color: tokens.textPrimary }]} numberOfLines={1}>
-              {nickname || user.displayName || 'Profil'}
+              {nickname || user.displayName || (isId ? 'Profil' : 'Profile')}
             </Text>
           </Pressable>
         </View>
 
-        <View style={styles.grid}>
-          {menuItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <Pressable
-                key={item.key}
-                accessibilityRole="button"
-                onPress={() => {
-                  void triggerHaptic('light');
-                  router.push(item.route);
-                }}
-                style={({ pressed }) => [
-                  styles.tile,
-                  {
-                    backgroundColor: tokens.surface,
-                    borderColor: item.accent ? tokens.accent : tokens.borderSubtle,
-                    borderRadius: radii.lg,
-                    opacity: pressed ? 0.85 : 1,
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.iconBox,
-                    {
-                      backgroundColor: item.accent ? tokens.accent : tokens.surfaceElevated,
-                      borderRadius: radii.full,
-                    },
-                  ]}
-                >
-                  <Icon
-                    size={18}
-                    color={item.accent ? tokens.onAccent : tokens.accentText}
-                    strokeWidth={2}
-                  />
-                </View>
-                <Text style={[styles.tileTitle, { color: tokens.textPrimary }]} numberOfLines={1}>
-                  {item.title}
-                </Text>
-                <Text style={[styles.tileDesc, { color: tokens.textSecondary }]} numberOfLines={2}>
-                  {item.desc}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        {sections.map((section) => (
+          <View key={section.title} style={styles.sectionBlock}>
+            <Text style={[styles.sectionTitle, { color: tokens.textSecondary }]}>
+              {section.title}
+            </Text>
+            <View style={styles.grid}>
+              {section.items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Pressable
+                    key={item.key}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      void triggerHaptic('light');
+                      router.push(item.route);
+                    }}
+                    style={({ pressed }) => [
+                      styles.tile,
+                      {
+                        backgroundColor: tokens.surface,
+                        borderColor: item.accent ? tokens.accent : tokens.borderSubtle,
+                        borderRadius: radii.lg,
+                        opacity: pressed ? 0.86 : 1,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.iconBox,
+                        {
+                          backgroundColor: item.accent ? tokens.accent : tokens.surfaceElevated,
+                          borderRadius: radii.full,
+                        },
+                      ]}
+                    >
+                      <Icon
+                        size={17}
+                        color={item.accent ? tokens.onAccent : tokens.accentText}
+                        strokeWidth={2}
+                      />
+                    </View>
+                    <Text
+                      style={[styles.tileTitle, { color: tokens.textPrimary }]}
+                      numberOfLines={1}
+                    >
+                      {item.title}
+                    </Text>
+                    <Text
+                      style={[styles.tileDesc, { color: tokens.textSecondary }]}
+                      numberOfLines={2}
+                    >
+                      {item.desc}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ))}
       </ScrollView>
     </SafeAreaView>
   );
@@ -221,7 +273,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   headerRow: {
     flexDirection: 'row',
@@ -231,8 +283,8 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 22,
-    letterSpacing: -0.4,
+    fontSize: 24,
+    letterSpacing: -0.5,
   },
   profilePill: {
     flexDirection: 'row',
@@ -259,16 +311,27 @@ const styles = StyleSheet.create({
     fontSize: 13,
     flexShrink: 1,
   },
+  sectionBlock: {
+    gap: 10,
+  },
+  sectionTitle: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 12,
+    textTransform: 'uppercase',
+    letterSpacing: 0.7,
+    paddingHorizontal: 2,
+  },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.sm,
+    justifyContent: 'space-between',
+    rowGap: 10,
   },
   tile: {
-    width: '48.5%',
-    minHeight: 116,
+    width: '48.3%',
+    minHeight: 112,
     borderWidth: 1,
-    padding: spacing.md,
+    padding: 14,
     gap: 6,
   },
   iconBox: {

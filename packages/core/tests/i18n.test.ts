@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   DYNAMIC_COPY_DICTIONARY,
   type DynamicCopyKey,
+  formatDateTimeLabel,
   formatDynamicCopy,
+  formatTimeLabel,
   STATIC_UI_LABELS,
   TONE_DIRECTIVES,
+  translateCategoryLabel,
   UI_COPY_DICTIONARY,
 } from '../src';
 
@@ -94,5 +97,18 @@ describe('@kirafin/core bilingual 5-persona copy dictionary', () => {
     });
     expect(msg).toContain('Makanan');
     expect(msg).toContain('85%');
+  });
+
+  it('translates seeded category labels and formats timestamps cleanly', () => {
+    expect(translateCategoryLabel('Belanja Bulanan', 'en')).toBe('Groceries');
+    expect(translateCategoryLabel('Food & Drink', 'id')).toBe('Makan & Minum');
+    expect(translateCategoryLabel('Custom Hobby', 'en')).toBe('Custom Hobby');
+
+    const iso = '2026-12-04T09:15:00.000Z';
+    expect(formatTimeLabel(iso)).toMatch(/^\d{2}:\d{2}$/);
+    expect(formatDateTimeLabel(iso, 'en')).toMatch(/^\d{2} Dec 2026 · \d{2}:\d{2}$/);
+    expect(formatDateTimeLabel(iso, 'id', { includeYear: false })).toMatch(
+      /^\d{2} Des · \d{2}:\d{2}$/,
+    );
   });
 });

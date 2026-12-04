@@ -153,4 +153,38 @@ describe('Indonesian NFC e-money APDU & FeliCa decoders', () => {
     );
     expect(classifyNfcError(new Error('Unknown transceive timeout'))).toBe('ERR_NFC_READ');
   });
+
+  it('decodes rich parsedHistoryItems with timestamps and terminal labels for BCA Flazz Gen 2', () => {
+    const scan = decodeIndonesianEmoneyScan({
+      uidHex: '04AA1122334455',
+      tech: 'isodep',
+      issuerHint: 'bca_flazz',
+      panHex: '6013500112342657',
+      balanceResponseHex: '000009C49000',
+      parsedHistoryItems: [
+        {
+          type: 'expense',
+          amountMinor: 15_000,
+          balanceAfterMinor: 2_500,
+          occurredAtIso: '2026-12-04T06:45:00.000Z',
+          terminalId: 'TRANSJAKARTA',
+        },
+        {
+          type: 'income',
+          amountMinor: 17_500,
+          balanceAfterMinor: 17_500,
+          occurredAtIso: '2026-12-03T18:10:00.000Z',
+          terminalId: 'BCA ATM',
+        },
+      ],
+    });
+
+    expect(scan.cardLast4).toBe('2657');
+    expect(scan.balanceMinor).toBe(2_500);
+    expect(scan.historySupported).toBe(true);
+    expect(scan.historyEntries).toHaveLength(2);
+    expect(scan.historyEntries[0]?.merchantLabel).toBe('Tap · TRANSJAKARTA');
+    expect(scan.historyEntries[0]?.occurredAtIso).toBe('2026-12-04T06:45:00.000Z');
+    expect(scan.historyEntries[1]?.merchantLabel).toBe('Top-Up · BCA ATM');
+  });
 });

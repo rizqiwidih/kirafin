@@ -11,10 +11,10 @@ This file serves as the **persistent session memory** for both human contributor
 | **Project Name**          | Kirafin (AI Assistant: Kira)                                                                        |
 | **License**               | MIT (Open Source)                                                                                   |
 | **Repository Root**       | `/storage/emulated/0/Projects/Kirafin`                                                              |
-| **Current Phase**         | `v1.0.2`: Flazz Gen 2 NFC, Native PIN Crypto, ShopeePay-SeaBank Capture, Cloud Restore, Kira AI & Home/Wallets Redesign |
-| **Current Version**       | `1.0.2`                                                                                             |
-| **Active Milestone**      | Milestone 6 (`v1.0.2` Release)                                                                      |
-| **Next Immediate Action** | Monitor GitHub Actions `Android APK Build` (`v1.0.2`) & confirm `AI_KEY_ENCRYPTION_SECRET` on Supabase Edge Functions |
+| **Current Phase**         | `v1.0.3`: Live NFC Chip History, System Locale, Reliable PIN & Notif Capture, Collapsible Sheet, Free FX/Gold Ticker, APK Auto-Cleanup & Supabase RLS Fix |
+| **Current Version**       | `1.0.3`                                                                                             |
+| **Active Milestone**      | Milestone 6 (`v1.0.3` Release)                                                                      |
+| **Next Immediate Action** | Apply `20261204000007_fix_workspace_bootstrap_rls.sql` on Supabase if needed and install APK `v1.0.3` |
 | **Last Updated**          | 2026-12-04                                                                                          |
 
 ---
@@ -57,6 +57,18 @@ Do not revisit these settled decisions unless the project owner explicitly reque
 ---
 
 ## 4. Session Log (Append Newest Entry at Top)
+
+### Session 015 (2026-12-04, `v1.0.3` Live Cloud Outbox, NFC History, System Locale, PIN & Notif Persistence, APK Cleanup, Ticker & UI Polish)
+
+- **Completed:**
+  - **Live Supabase Outbox & Workspace Bootstrap Fix (`syncEngine.ts`, `repository.ts`, `useLedgerData.ts`, `20261204000007_fix_workspace_bootstrap_rls.sql`):** Diagnosed live `POST /rest/v1/workspaces?on_conflict=id -> 403` RLS failure when using `.upsert()` before `workspace_members` exists; switched `ensureCloudWorkspaceProvisioned()` to dependency-safe `.insert()`, ordered outbox flushes by table dependency (`workspaces -> wallet_groups -> wallets -> categories -> ... -> transactions`), scrubbed residual `'offline-local-user'` values across outbox payloads, and triggered debounced `scheduleWorkspaceSync()` from `useInvalidateWorkspace()` so logged transactions push immediately to Supabase.
+  - **System Locale, PIN Disable Lock & Notification Capture Persistence (`storage.ts`, `usePreferencesStore.ts`, `useCaptureStore.ts`, `useLockStore.ts`, `pinSecurity.ts`, `pin-lock.tsx`, `KirafinNotifListenerModule.kt`, `_layout.tsx`):** Evaluated OS device locale dynamically when `localeMode === 'system'` (`syncSystemLocaleIfNeeded`), added explicit `@kirafin/pin_active_v1` flag + Manage PIN toggle switch + `evaluateResumeLock` guard when PIN is removed, persisted `useCaptureStore` with `kirafin-capture-v1`, switched `KirafinNotifListenerModule.kt` to `.commit()` + `requestRebind()`, and always synced/drained bank notifications on boot and `AppState` `'active'`.
+  - **NFC Chip Transaction History (`KirafinNfcEmoneyModule.kt`, `decoder.ts`, `emoney.test.ts`, `scan-emoney.tsx`):** Added APDU chip history decoding for BCA Flazz Gen 2 (SFI `0x84`/`0x85` + DESFire circular fallback), Mandiri e-money (`00D1`), and BNI TapCash (`903201`/`903203`) with timestamps, terminal IDs, and ending balances; displayed chip history in `scan-emoney.tsx` and back-calculated `openingBalanceMinor` cleanly on new-card registration.
+  - **Downloaded APK Auto-Cleanup (`updateService.ts`, `_layout.tsx`):** Tracked pending APK installs in `@kirafin/pending_apk_cleanup_v1` and added `cleanupDownloadedApks()` so cached installer `.apk` files are deleted automatically on updated boot, subsequent active resume, or before downloading newer releases.
+  - **Timestamps (`HH:mm`), Bilingual Category Labels & Free Live FX/Gold Ticker (`dateTime.ts`, `defaultCategories.ts`, `marketRatesClient.ts`, `investments.tsx`, `index.tsx`, `wallets.tsx`, `transactions.tsx`, `keypad.tsx`, `queue.tsx`, `settings/index.tsx`):** Added `formatDateTimeLabel`/`formatTimeLabel`/`formatDateHeaderLabel` and `translateCategoryLabel` across Home, Wallets, Transactions, Notification Queue, Quick-Add timestamp chips, and NFC History; built zero-key free FX (`open.er-api.com`) and Gold (`coingecko.com` `pax-gold` / `31.1034768`) ticker cached locally for 30m and displayed in one slim top bar on Home.
+  - **Collapsible White Sheet & `Menu` / `Budget` / `Reports` Neobank Redesign (`DockableWhiteSheet.tsx`, `menu.tsx`, `budget.tsx`, `reports/index.tsx`):** Added swipeable/tappable `DockableWhiteSheet` (`collapsed` <-> `peek`) on Home & Wallets, fixed 2-column bento grouping in `Menu`, added Cycle Hero card + 100% localized `Kebutuhan/Keinginan/Tabungan` bars in `Budget`, and built SVG Health Score Gauge + Cashflow/Leaks/Streak cards in `Reports`.
+- **Next Immediate Action:**
+  - Commit, tag `v1.0.3`, push `origin main v1.0.3`, and apply `20261204000007_fix_workspace_bootstrap_rls.sql` on Supabase Dashboard/MCP.
 
 ### Session 014 (2026-12-04, `v1.0.2`: Flazz Gen 2 NFC, Native PIN PBKDF2, Auto-Notification Wallets, Cloud Restore, AI Provisioning & Floating Dock Redesign)
 

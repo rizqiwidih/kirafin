@@ -2,10 +2,12 @@ import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import {
   buildSplitBillPlan,
   evaluateCalculatorExpression,
+  formatDateTimeLabel,
   formatMoney,
   getUiCopy,
   matchAutoCategoryRule,
   type SplitBillMode,
+  translateCategoryLabel,
   validateTransactionSplits,
 } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_GAP_MIN_PX, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
@@ -63,6 +65,7 @@ export default function QuickAddScreen() {
   const [merchantName, setMerchantName] = useState('');
   const [note, setNote] = useState('');
   const [feeText, setFeeText] = useState('');
+  const [occurredAtIso, setOccurredAtIso] = useState(() => new Date().toISOString());
   const [isSplitCategories, setIsSplitCategories] = useState(false);
   const [splitRows, setSplitRows] = useState<
     Array<{ id: string; categoryId: string; amountText: string }>
@@ -208,6 +211,7 @@ export default function QuickAddScreen() {
           type: 'transfer',
           amountMinor: parsedTotalMinor,
           feeMinor,
+          occurredAt: occurredAtIso,
           merchantName: merchantName.trim() || 'Transfer Internal',
           note: note.trim() || null,
           createdBy: userId,
@@ -243,6 +247,7 @@ export default function QuickAddScreen() {
           walletId: activeWallet.id,
           type: mode,
           amountMinor: parsedTotalMinor,
+          occurredAt: occurredAtIso,
           splits: parsedSplits,
           merchantName: merchantName.trim() || null,
           note: note.trim() || null,
@@ -255,6 +260,7 @@ export default function QuickAddScreen() {
           categoryId: selectedCategoryId || null,
           type: mode,
           amountMinor: parsedTotalMinor,
+          occurredAt: occurredAtIso,
           merchantName: merchantName.trim() || null,
           note: note.trim() || null,
           createdBy: userId,
@@ -484,7 +490,7 @@ export default function QuickAddScreen() {
                           { color: selected ? tokens.onAccent : tokens.sheetTextPrimary },
                         ]}
                       >
-                        {cat.name}
+                        {translateCategoryLabel(cat.name, locale)}
                       </Text>
                     </Pressable>
                   );
@@ -605,7 +611,51 @@ export default function QuickAddScreen() {
 
         <View style={styles.fieldGroup}>
           <Text style={[styles.label, { color: tokens.sheetTextSecondary }]}>
-            Merchant / Catatan
+            {locale === 'id' ? 'Waktu Transaksi' : 'Timestamp'} ·{' '}
+            {formatDateTimeLabel(occurredAtIso, locale)}
+          </Text>
+          <View style={styles.hList}>
+            {(
+              [
+                { key: 'now', label: locale === 'id' ? 'Sekarang' : 'Now', offsetMs: 0 },
+                { key: '15m', label: '-15m', offsetMs: 15 * 60_000 },
+                { key: '1h', label: locale === 'id' ? '-1 Jam' : '-1h', offsetMs: 3_600_000 },
+                {
+                  key: '1d',
+                  label: locale === 'id' ? 'Kemarin' : 'Yesterday',
+                  offsetMs: 86_400_000,
+                },
+              ] as const
+            ).map((preset) => (
+              <Pressable
+                key={preset.key}
+                accessibilityRole="button"
+                onPress={() =>
+                  setOccurredAtIso(
+                    preset.offsetMs === 0
+                      ? new Date().toISOString()
+                      : new Date(Date.now() - preset.offsetMs).toISOString(),
+                  )
+                }
+                style={[
+                  styles.pillChip,
+                  {
+                    backgroundColor: tokens.sheetSurface,
+                    borderRadius: radii.full,
+                  },
+                ]}
+              >
+                <Text style={[styles.chipText, { color: tokens.sheetTextPrimary }]}>
+                  {preset.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.fieldGroup}>
+          <Text style={[styles.label, { color: tokens.sheetTextSecondary }]}>
+            {locale === 'id' ? 'Merchant / Catatan' : 'Merchant / Note'}
           </Text>
           <BottomSheetTextInput
             value={merchantName}
