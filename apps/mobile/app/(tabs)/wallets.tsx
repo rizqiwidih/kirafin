@@ -9,6 +9,7 @@ import {
   getWalletCardHex,
   organizeWalletsForDisplay,
   translateCategoryLabel,
+  WALLET_CARD_ASPECT_RATIO,
   type WalletEntity,
   type WalletGroupEntity,
   type WalletTextColorMode,
@@ -33,6 +34,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-nat
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DockableWhiteSheet } from '../../src/components/DockableWhiteSheet';
 import { EmptyStateCard, ErrorStateCard, LoadingStateCard } from '../../src/components/StateViews';
+import { FlipCard } from '../../src/components/v2/FlipCard';
 import { WalletCardPreview } from '../../src/components/WalletCardPreview';
 import { WhiteBottomSheet } from '../../src/components/WhiteBottomSheet';
 import { mobileRepository } from '../../src/db/repository';
@@ -460,38 +462,89 @@ export default function WalletsScreen() {
             ) : null}
 
             <View style={styles.focusedCardWrap}>
-              <WalletCardPreview
-                name={selectedWallet.name}
-                type={selectedWallet.type}
-                currencyCode={selectedWallet.currencyCode}
-                balanceMinor={selectedWallet.cachedBalanceMinor}
-                isBalanceVisible={true}
-                colorToken={selectedWallet.colorToken}
-                iconKey={selectedWallet.iconKey}
-                textColorMode={selectedWallet.textColorMode}
-                showNameOnCard={selectedWallet.showNameOnCard}
-                showLogoOnCard={selectedWallet.showLogoOnCard}
-                cardImageUri={selectedMedia?.cardImageUri}
-                logoImageUri={selectedMedia?.logoImageUri}
-                computedLuminance={selectedMedia?.computedLuminance}
-                cardLast4={selectedWallet.cardLast4}
-                quickLogLabel={isId ? '+ Catat' : '+ Log'}
-                onQuickLogPress={() =>
-                  router.push({
-                    pathname: '/quick-add/keypad',
-                    params: { walletId: selectedWallet.id },
-                  })
-                }
-                onEditPress={
-                  canManage
-                    ? () =>
+              <View style={styles.cardStackWrap}>
+                <View
+                  style={[
+                    styles.cardStackLayer,
+                    { backgroundColor: getWalletCardHex(selectedWallet.colorToken) },
+                  ]}
+                />
+                <FlipCard
+                  style={styles.flipCard}
+                  accessibilityLabel={
+                    isId ? 'Ketuk untuk membalik kartu dompet' : 'Tap to flip wallet card'
+                  }
+                  front={
+                    <WalletCardPreview
+                      name={selectedWallet.name}
+                      type={selectedWallet.type}
+                      currencyCode={selectedWallet.currencyCode}
+                      balanceMinor={selectedWallet.cachedBalanceMinor}
+                      isBalanceVisible={true}
+                      colorToken={selectedWallet.colorToken}
+                      iconKey={selectedWallet.iconKey}
+                      textColorMode={selectedWallet.textColorMode}
+                      showNameOnCard={selectedWallet.showNameOnCard}
+                      showLogoOnCard={selectedWallet.showLogoOnCard}
+                      cardImageUri={selectedMedia?.cardImageUri}
+                      logoImageUri={selectedMedia?.logoImageUri}
+                      computedLuminance={selectedMedia?.computedLuminance}
+                      cardLast4={selectedWallet.cardLast4}
+                      quickLogLabel={isId ? '+ Catat' : '+ Log'}
+                      onQuickLogPress={() =>
                         router.push({
-                          pathname: '/wallets/edit',
+                          pathname: '/quick-add/keypad',
                           params: { walletId: selectedWallet.id },
                         })
-                    : undefined
-                }
-              />
+                      }
+                      onEditPress={
+                        canManage
+                          ? () =>
+                              router.push({
+                                pathname: '/wallets/edit',
+                                params: { walletId: selectedWallet.id },
+                              })
+                          : undefined
+                      }
+                    />
+                  }
+                  back={
+                    <View
+                      style={[
+                        styles.cardBack,
+                        {
+                          backgroundColor: tokens.surfaceElevated,
+                          borderColor: tokens.borderSubtle,
+                        },
+                      ]}
+                    >
+                      <View>
+                        <Text style={[styles.cardBackName, { color: tokens.textPrimary }]}>
+                          {selectedWallet.name}
+                        </Text>
+                        <Text style={[styles.cardBackMeta, { color: tokens.textSecondary }]}>
+                          {selectedWallet.type.toUpperCase()} · {selectedWallet.currencyCode}
+                          {selectedWallet.cardLast4 ? ` · ••${selectedWallet.cardLast4}` : ''}
+                        </Text>
+                      </View>
+                      <View>
+                        <Text style={[styles.cardBackMeta, { color: tokens.textSecondary }]}>
+                          {isId ? 'Saldo tercatat' : 'Recorded balance'}
+                        </Text>
+                        <Text style={[styles.cardBackBalance, { color: tokens.textPrimary }]}>
+                          {formatMoney(
+                            selectedWallet.cachedBalanceMinor,
+                            selectedWallet.currencyCode,
+                          )}
+                        </Text>
+                      </View>
+                      <Text style={[styles.cardBackHint, { color: tokens.textMuted }]}>
+                        {isId ? 'Ketuk untuk kembali' : 'Tap to flip back'}
+                      </Text>
+                    </View>
+                  }
+                />
+              </View>
 
               <View style={styles.monthlyCashflowRow}>
                 <View
@@ -984,6 +1037,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     gap: spacing.sm,
   },
+  flipCard: { aspectRatio: WALLET_CARD_ASPECT_RATIO },
+  cardStackWrap: { position: 'relative', paddingTop: 10 },
+  cardStackLayer: {
+    position: 'absolute',
+    left: 10,
+    right: 10,
+    top: 0,
+    height: 42,
+    borderTopLeftRadius: radii.card,
+    borderTopRightRadius: radii.card,
+    opacity: 0.5,
+  },
+  cardBack: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: radii.card,
+    padding: spacing.md,
+    justifyContent: 'space-between',
+  },
+  cardBackName: { fontSize: 20, fontFamily: 'Sora_700Bold' },
+  cardBackMeta: { fontSize: 12, fontFamily: 'Sora_500Medium' },
+  cardBackBalance: { fontSize: 28, fontFamily: 'Sora_700Bold', marginTop: 4 },
+  cardBackHint: { fontSize: 11, fontFamily: 'Sora_400Regular' },
   monthlyCashflowRow: {
     flexDirection: 'row',
     gap: spacing.sm,

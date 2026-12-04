@@ -1,6 +1,6 @@
 import { getUiCopy, type ThemeMode } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import {
   Bell,
   BellRing,
@@ -17,12 +17,26 @@ import {
   UserRound,
   Users,
 } from 'lucide-react-native';
-import { useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  AppState,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { isNotificationAccessEnabled } from '../../modules/kirafin-notif-listener/src';
 import { UpdateAvailableSheet } from '../../src/components/UpdateAvailableSheet';
 import { SectionHeader } from '../../src/components/v2/Headers';
 import { SegmentedControl } from '../../src/components/v2/SegmentedControl';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
+import {
+  useNotificationAppSettingsQuery,
+  useNotificationRulesQuery,
+} from '../../src/hooks/useLedgerData';
 import { pushUserProfileToCloud } from '../../src/services/syncEngine';
 import {
   checkForAppUpdate,
@@ -52,8 +66,49 @@ export default function SettingsHubScreen() {
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateMessage, setUpdateMessage] = useState<string | null>(null);
   const [availableUpdate, setAvailableUpdate] = useState<UpdateReleaseInfo | null>(null);
+  const [notificationAccess, setNotificationAccess] = useState(false);
+  const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
+  const appSettingsQuery = useNotificationAppSettingsQuery(activeWorkspaceId);
+  const notificationRulesQuery = useNotificationRulesQuery(activeWorkspaceId);
 
   const copy = getUiCopy(locale);
+
+  useEffect(() => {
+    let active = true;
+    const refreshNotificationState = () => {
+      void isNotificationAccessEnabled().then((enabled) => {
+        if (active) setNotificationAccess(enabled);
+      });
+      void appSettingsQuery.refetch();
+      void notificationRulesQuery.refetch();
+    };
+    refreshNotificationState();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshNotificationState();
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [appSettingsQuery.refetch, notificationRulesQuery.refetch]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void isNotificationAccessEnabled().then(setNotificationAccess);
+      void appSettingsQuery.refetch();
+      void notificationRulesQuery.refetch();
+    }, [appSettingsQuery.refetch, notificationRulesQuery.refetch]),
+  );
+
+  const enabledAppPackages = new Set<string>();
+  for (const rule of notificationRulesQuery.data ?? []) {
+    if (!rule.deletedAt && rule.isEnabled) enabledAppPackages.add(rule.packageName);
+  }
+  // App-picker overrides win over provider defaults.
+  for (const row of appSettingsQuery.data ?? []) {
+    if (row.isEnabled) enabledAppPackages.add(row.packageName);
+    else enabledAppPackages.delete(row.packageName);
+  }
   const installedVersion = getInstalledAppVersion();
   const initials = getNicknameInitials(nicknameDraft || nickname, user.displayName);
 
@@ -269,6 +324,63 @@ export default function SettingsHubScreen() {
         />
       </View>
 
+      <View style={styles.sectionBlock}>
+        <SectionHeader title={locale === 'id' ? 'Pencatatan Notifikasi' : 'Notification Capture'} />
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/notifications/rules')}
+          style={[
+            styles.groupCard,
+            {
+              backgroundColor: tokens.surface,
+              borderColor: tokens.borderSubtle,
+              borderRadius: radii.card,
+              padding: spacing.md,
+              gap: 6,
+            },
+          ]}
+        >
+          <View style={styles.versionRow}>
+            <Text style={[styles.menuLabel, { color: tokens.textPrimary }]}>
+              {notificationAccess
+                ? locale === 'id'
+                  ? 'Izin notifikasi aktif'
+                  : 'Notification access active'
+                : locale === 'id'
+                  ? 'Izin notifikasi belum aktif'
+                  : 'Notification access not granted'}
+            </Text>
+            <View
+              style={[
+                styles.statusPill,
+                { backgroundColor: notificationAccess ? tokens.income : tokens.surfaceElevated },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.statusPillText,
+                  { color: notificationAccess ? tokens.onAccent : tokens.textSecondary },
+                ]}
+              >
+                {notificationAccess
+                  ? locale === 'id'
+                    ? 'Aktif'
+                    : 'On'
+                  : locale === 'id'
+                    ? 'Mati'
+                    : 'Off'}
+              </Text>
+            </View>
+          </View>
+          <Text style={[styles.menuValue, { color: tokens.textSecondary }]}>
+            {enabledAppPackages.size} {locale === 'id' ? 'aplikasi dipantau' : 'apps monitored'}
+          </Text>
+          <Text style={[styles.menuValue, { color: tokens.accentText }]}>
+            {locale === 'id' ? 'Kelola aplikasi dan izin' : 'Manage apps and access'} →
+          </Text>
+        </Pressable>
+      </View>
+
       {rows.map((group) => (
         <View key={group.section} style={styles.sectionBlock}>
           <SectionHeader title={group.section} />
@@ -454,6 +566,8 @@ const styles = StyleSheet.create({
     fontFamily: 'Sora_500Medium',
     fontSize: 12,
   },
+  statusPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  statusPillText: { fontFamily: 'Sora_600SemiBold', fontSize: 11 },
   versionRow: {
     flexDirection: 'row',
     alignItems: 'center',

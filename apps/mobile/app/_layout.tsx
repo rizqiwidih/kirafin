@@ -343,7 +343,7 @@ function AppShell({ fontsLoaded }: { readonly fontsLoaded: boolean }) {
           name="wallets/scan-emoney"
           options={{ presentation: 'transparentModal', headerShown: false }}
         />
-        <Stack.Screen name="reports/index" options={{ title: 'Laporan & Skor' }} />
+        <Stack.Screen name="reports/index" options={{ headerShown: false }} />
         <Stack.Screen name="planning/index" options={{ title: 'Target & Tagihan' }} />
         <Stack.Screen name="planning/investments" options={{ title: 'Investasi & Valas' }} />
         <Stack.Screen name="import-export/index" options={{ title: 'Impor & Ekspor' }} />

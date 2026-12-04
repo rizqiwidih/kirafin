@@ -29,6 +29,9 @@ interface PreferencesState {
   remindRecurringBillsH1: boolean;
   remindBudget80Pct: boolean;
   remindCreditDueH3: boolean;
+  remindDebts: boolean;
+  remindInvestments: boolean;
+  remindWeeklySummary: boolean;
   showAmountInReminderNotif: boolean;
   setHydrated: (hydrated: boolean) => void;
   setHasCompletedOnboarding: (completed: boolean) => void;
@@ -47,6 +50,9 @@ interface PreferencesState {
       remindRecurringBillsH1: boolean;
       remindBudget80Pct: boolean;
       remindCreditDueH3: boolean;
+      remindDebts: boolean;
+      remindInvestments: boolean;
+      remindWeeklySummary: boolean;
       showAmountInReminderNotif: boolean;
     }>,
   ) => void;
@@ -70,6 +76,9 @@ export const usePreferencesStore = create<PreferencesState>()(
       remindRecurringBillsH1: true,
       remindBudget80Pct: true,
       remindCreditDueH3: true,
+      remindDebts: true,
+      remindInvestments: true,
+      remindWeeklySummary: true,
       showAmountInReminderNotif: false,
       setHydrated: (isHydrated) => set({ isHydrated }),
       setHasCompletedOnboarding: (hasCompletedOnboarding) => set({ hasCompletedOnboarding }),
@@ -110,6 +119,9 @@ export const usePreferencesStore = create<PreferencesState>()(
         remindRecurringBillsH1: state.remindRecurringBillsH1,
         remindBudget80Pct: state.remindBudget80Pct,
         remindCreditDueH3: state.remindCreditDueH3,
+        remindDebts: state.remindDebts,
+        remindInvestments: state.remindInvestments,
+        remindWeeklySummary: state.remindWeeklySummary,
         showAmountInReminderNotif: state.showAmountInReminderNotif,
       }),
       onRehydrateStorage: () => (state) => {

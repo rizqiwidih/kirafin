@@ -534,6 +534,50 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_emoney_terminal
   ON emoney_terminals (workspace_id, terminal_id);
 `;
 
+const MIGRATION_011_SQL = `
+CREATE TABLE IF NOT EXISTS notification_raw_drafts (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  package_name TEXT NOT NULL,
+  app_label TEXT,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  dedupe_hash TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  received_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_raw_drafts_ws ON notification_raw_drafts (workspace_id, status);
+`;
+
+const MIGRATION_012_SQL = `
+CREATE TABLE IF NOT EXISTS monthly_evaluation_notes (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  month_key TEXT NOT NULL,
+  note TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_monthly_note_ws_month
+  ON monthly_evaluation_notes (workspace_id, month_key);
+`;
+
+const MIGRATION_013_SQL = `
+CREATE TABLE IF NOT EXISTS notification_app_settings (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  package_name TEXT NOT NULL,
+  app_label TEXT,
+  kind TEXT NOT NULL DEFAULT 'other',
+  is_enabled INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_notification_app_ws_pkg
+  ON notification_app_settings (workspace_id, package_name);
+`;
+
 const MIGRATIONS: readonly { readonly version: number; readonly sql: string }[] = [
   { version: 1, sql: MIGRATION_001_SQL },
   { version: 2, sql: MIGRATION_002_SQL },
@@ -545,6 +589,9 @@ const MIGRATIONS: readonly { readonly version: number; readonly sql: string }[] 
   { version: 8, sql: MIGRATION_008_SQL },
   { version: 9, sql: MIGRATION_009_SQL },
   { version: 10, sql: MIGRATION_010_SQL },
+  { version: 11, sql: MIGRATION_011_SQL },
+  { version: 12, sql: MIGRATION_012_SQL },
+  { version: 13, sql: MIGRATION_013_SQL },
 ];
 
 // Splits a migration script on statement boundaries while ignoring `;` inside

@@ -30,6 +30,8 @@ import { useAppTheme } from '../../src/hooks/useAppTheme';
 import {
   useCategoriesQuery,
   useInvalidateWorkspace,
+  usePendingDraftsQuery,
+  usePendingRawDraftsQuery,
   useTransactionsQuery,
   useWalletsQuery,
 } from '../../src/hooks/useLedgerData';
@@ -61,6 +63,8 @@ export default function TransactionsScreen() {
   const transactionsQuery = useTransactionsQuery(activeWorkspaceId);
   const categoriesQuery = useCategoriesQuery(activeWorkspaceId);
   const walletsQuery = useWalletsQuery(activeWorkspaceId);
+  const pendingDraftsQuery = usePendingDraftsQuery(activeWorkspaceId);
+  const pendingRawQuery = usePendingRawDraftsQuery(activeWorkspaceId);
 
   const [search, setSearch] = useState('');
   const [filterKind, setFilterKind] = useState<FilterKind>('all');
@@ -71,6 +75,9 @@ export default function TransactionsScreen() {
   const transactions = transactionsQuery.data ?? [];
   const categories = categoriesQuery.data ?? [];
   const wallets = walletsQuery.data ?? [];
+  const pendingDrafts = pendingDraftsQuery.data ?? [];
+  const pendingRawDrafts = pendingRawQuery.data ?? [];
+  const pendingNotificationCount = pendingDrafts.length + pendingRawDrafts.length;
 
   const prevWorkspaceIdRef = useRef(activeWorkspaceId);
   useEffect(() => {
@@ -159,6 +166,36 @@ export default function TransactionsScreen() {
         >
           {copy.home.recentTransactions}
         </Text>
+        <View style={styles.kindRow}>
+          {(['all', 'expense', 'income', 'transfer'] as const).map((kind) => {
+            const active = filterKind === kind;
+            return (
+              <Pressable
+                key={kind}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => setFilterKind(kind)}
+                style={[
+                  styles.kindChip,
+                  {
+                    backgroundColor: active ? tokens.accent : tokens.surface,
+                    borderColor: active ? tokens.accent : tokens.borderSubtle,
+                    borderRadius: radii.full,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.kindChipText,
+                    { color: active ? tokens.onAccent : tokens.textSecondary },
+                  ]}
+                >
+                  {FILTER_LABELS[kind][locale]}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
         <View
           style={[
             styles.searchWrap,
@@ -239,6 +276,41 @@ export default function TransactionsScreen() {
           { padding: spacing.md, paddingBottom: Math.max(108, insets.bottom + 94) },
         ]}
       >
+        {pendingNotificationCount > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              void triggerHaptic('light');
+              router.push('/notifications/queue');
+            }}
+            style={[
+              styles.notificationBanner,
+              {
+                backgroundColor: tokens.surface,
+                borderColor: tokens.accent,
+                borderRadius: radii.card,
+              },
+            ]}
+          >
+            <View style={styles.notificationBannerText}>
+              <Text style={[styles.notificationBannerTitle, { color: tokens.textPrimary }]}>
+                {pendingNotificationCount}{' '}
+                {locale === 'id'
+                  ? 'transaksi dari notifikasi menunggu'
+                  : 'notification transactions pending'}
+              </Text>
+              <Text style={[styles.notificationBannerMeta, { color: tokens.textSecondary }]}>
+                {pendingDrafts[0]?.parsedMerchant ??
+                  pendingRawDrafts[0]?.title ??
+                  (locale === 'id' ? 'Tinjau draft' : 'Review drafts')}
+              </Text>
+            </View>
+            <Text style={[styles.notificationBannerCta, { color: tokens.accentText }]}>
+              {locale === 'id' ? 'Tinjau' : 'Review'}
+            </Text>
+          </Pressable>
+        ) : null}
+
         {activeWorkspaceId ? (
           <DuplicateSuggestions
             workspaceId={activeWorkspaceId}
@@ -457,6 +529,20 @@ export default function TransactionsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   controlsBox: { gap: spacing.sm, borderBottomWidth: 1 },
+  kindRow: { flexDirection: 'row', gap: 6 },
+  kindChip: { minHeight: 36, paddingHorizontal: 12, borderWidth: 1, justifyContent: 'center' },
+  kindChipText: { fontFamily: 'Sora_600SemiBold', fontSize: 12 },
+  notificationBanner: {
+    borderWidth: 1,
+    padding: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  notificationBannerText: { flex: 1, gap: 2 },
+  notificationBannerTitle: { fontFamily: 'Sora_600SemiBold', fontSize: 13 },
+  notificationBannerMeta: { fontFamily: 'Sora_400Regular', fontSize: 12 },
+  notificationBannerCta: { fontFamily: 'Sora_700Bold', fontSize: 12 },
   searchWrap: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,

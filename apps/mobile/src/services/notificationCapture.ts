@@ -30,6 +30,12 @@ export async function syncNotificationSettingsToNative(params: {
       pkgSet.add(alias);
     }
   }
+  // Explicit app-picker choices override provider-rule defaults.
+  const appSettings = mobileRepository.listNotificationAppSettings(params.workspaceId);
+  for (const app of appSettings) {
+    if (app.isEnabled) pkgSet.add(app.packageName);
+    else pkgSet.delete(app.packageName);
+  }
   await syncNativeListenerConfig({
     enabled: params.enabled,
     mode: params.mode,
@@ -139,7 +145,27 @@ export async function processNotificationEvents(params: {
   for (const event of params.events) {
     const parsed = parseAndroidNotification(event, rules);
     if (!parsed) {
-      ignoredCount += 1;
+      const hasProviderRule = rules.some(
+        (rule) =>
+          !rule.deletedAt &&
+          (rule.packageName === event.packageName ||
+            (rule.packageAliases ?? []).includes(event.packageName)),
+      );
+      if (!hasProviderRule && params.mode === 'draft_queue') {
+        const insertedRaw = mobileRepository.saveRawNotificationDraft({
+          workspaceId: params.workspaceId,
+          packageName: event.packageName,
+          appLabel: event.packageName,
+          title: event.title,
+          body: event.body,
+          dedupeHash: `${event.packageName}:${event.receivedAtIso}:${event.title}:${event.body}`,
+          receivedAt: event.receivedAtIso,
+        });
+        if (insertedRaw) draftQueuedCount += 1;
+        else ignoredCount += 1;
+      } else {
+        ignoredCount += 1;
+      }
       continue;
     }
 

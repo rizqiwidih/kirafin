@@ -10,6 +10,7 @@ import {
   matchInternalTransfers,
   type TxType,
   translateCategoryLabel,
+  type WalletType,
 } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useRouter } from 'expo-router';
@@ -17,20 +18,18 @@ import {
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
+  BarChart3,
   Bell,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
   Flame,
   Plus,
-  ScanLine,
-  Wallet,
+  Repeat,
 } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Animated,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Pressable,
@@ -41,13 +40,13 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { DockableWhiteSheet } from '../../src/components/DockableWhiteSheet';
 import { NestedCurrencyText } from '../../src/components/NestedCurrencyText';
 import { ReminderOptInModal } from '../../src/components/ReminderOptInModal';
 import { ErrorStateCard, LoadingStateCard } from '../../src/components/StateViews';
 import { ActionPill } from '../../src/components/v2/ActionPill';
 import { SectionHeader } from '../../src/components/v2/Headers';
+import { WalletCardPreview } from '../../src/components/WalletCardPreview';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import {
@@ -93,15 +92,6 @@ export default function HomeScreen() {
     ? mobileRepository.listWorkspaceMembers(activeWorkspaceId).filter((member) => !member.deletedAt)
     : [];
   const activeWorkspace = workspaces.find((workspace) => workspace.id === activeWorkspaceId);
-  const heroAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.timing(heroAnim, {
-      toValue: 1,
-      duration: 320,
-      useNativeDriver: true,
-    }).start();
-  }, [heroAnim]);
   const isBalanceVisible = usePrivacyStore((s) => s.isBalanceVisible);
   const toggleBalanceVisibility = usePrivacyStore((s) => s.toggleBalanceVisibility);
   const nickname = usePreferencesStore((s) => s.nickname);
@@ -117,7 +107,6 @@ export default function HomeScreen() {
 
   const [showReminderOptIn, setShowReminderOptIn] = useState(false);
   const [summarySlideIdx, setSummarySlideIdx] = useState(0);
-  const [heroSize, setHeroSize] = useState({ width: 0, height: 0 });
   const lastAutoSaved = useCaptureStore((s) => s.lastAutoSaved);
   const setLastAutoSaved = useCaptureStore((s) => s.setLastAutoSaved);
   const invalidate = useInvalidateWorkspace();
@@ -198,7 +187,6 @@ export default function HomeScreen() {
 
   const totalLiquidMinor = computeRecordedTotalBalanceMinor(wallets, currencyCode);
   const primaryWallet = wallets[0] ?? null;
-  const peekColor = primaryWallet ? getWalletCardHex(primaryWallet.colorToken) : '#0056A6';
 
   const cycleSpentMinor = transactions
     .filter(
@@ -288,6 +276,9 @@ export default function HomeScreen() {
       remindRecurringBillsH1,
       remindBudget80Pct,
       remindCreditDueH3,
+      remindDebts: true,
+      remindInvestments: true,
+      remindWeeklySummary: true,
       showAmountInReminderNotif,
       bills: bills.map((b) => ({
         id: b.id,
@@ -345,7 +336,7 @@ export default function HomeScreen() {
         style={styles.scroll}
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: Math.max(106, insets.bottom + 94) },
+          { paddingBottom: Math.max(360, insets.bottom + 320) },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -504,128 +495,63 @@ export default function HomeScreen() {
             </ScrollView>
           ) : null}
 
-          <Animated.View
-            onLayout={(e) => {
-              const nextWidth = Math.round(e.nativeEvent.layout.width);
-              const nextHeight = Math.round(e.nativeEvent.layout.height);
-              if (nextWidth > 0 && nextHeight > 0) {
-                setHeroSize((prev) =>
-                  prev.width === nextWidth && prev.height === nextHeight
-                    ? prev
-                    : { width: nextWidth, height: nextHeight },
-                );
-              }
-            }}
-            style={[
-              styles.heroBand,
-              {
-                backgroundColor: tokens.accent,
-                opacity: heroAnim,
-                transform: [
-                  {
-                    translateY: heroAnim.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }),
-                  },
-                ],
-              },
-            ]}
-          >
-            {heroSize.width > 0 && heroSize.height > 0 ? (
-              <Svg
-                pointerEvents="none"
-                style={StyleSheet.absoluteFill}
-                width={heroSize.width}
-                height={heroSize.height}
-                viewBox={`0 0 ${heroSize.width} ${heroSize.height}`}
-              >
-                <Defs>
-                  <LinearGradient id="heroFill" x1="0" y1="0" x2="1" y2="1">
-                    <Stop offset="0" stopColor={tokens.gradientStart} />
-                    <Stop offset="0.55" stopColor={tokens.accent} />
-                    <Stop offset="1" stopColor={tokens.gradientMid} />
-                  </LinearGradient>
-                </Defs>
-                <Rect width={heroSize.width} height={heroSize.height} fill="url(#heroFill)" />
-              </Svg>
-            ) : null}
-            <View style={styles.heroLeft}>
-              <Text style={[styles.heroLabel, { color: 'rgba(255,255,255,0.82)' }]}>
-                {copy.home.recordedBalance}
-              </Text>
-              <NestedCurrencyText
-                amountMinor={totalLiquidMinor}
-                currencyCode={currencyCode}
-                visible={isBalanceVisible}
-                primarySize={44}
-                prefixSize={20}
-                tailSize={22}
-                primaryColor="#FFFFFF"
-                tailColor="rgba(255,255,255,0.72)"
+          <View style={styles.balanceBlock}>
+            <Text style={[styles.balanceLabel, { color: tokens.textSecondary }]}>
+              {activeWs ? `${activeWs.name} · ` : ''}
+              {copy.home.recordedBalance}
+            </Text>
+            <NestedCurrencyText
+              amountMinor={totalLiquidMinor}
+              currencyCode={currencyCode}
+              visible={isBalanceVisible}
+              primarySize={44}
+              prefixSize={20}
+              tailSize={22}
+              primaryColor={tokens.textPrimary}
+              tailColor={tokens.textMuted}
+            />
+          </View>
+
+          {primaryWallet ? (
+            <View style={styles.primaryCardWrap}>
+              <View
+                style={[
+                  styles.cardStackBack,
+                  { backgroundColor: getWalletCardHex(primaryWallet.colorToken) },
+                ]}
               />
-
-              {canUseLedger(activeRole) ? (
-                <View style={styles.heroActionRow}>
-                  <ActionPill
-                    icon={Plus}
-                    label={copy.home.quickLog}
-                    onDark
-                    onPress={() => {
-                      void triggerHaptic('medium');
-                      router.push('/quick-add/keypad');
-                    }}
-                  />
-                  <ActionPill
-                    icon={ArrowLeftRight}
-                    label={copy.home.transferLabel}
-                    onDark
-                    onPress={() => {
-                      void triggerHaptic('light');
-                      router.push({ pathname: '/quick-add/keypad', params: { mode: 'transfer' } });
-                    }}
-                  />
-                  <ActionPill
-                    icon={ScanLine}
-                    label={isId ? 'Pindai' : 'Scan'}
-                    onDark
-                    onPress={() => {
-                      void triggerHaptic('light');
-                      router.push('/quick-add/scan');
-                    }}
-                  />
-                  <ActionPill
-                    icon={Wallet}
-                    label={isId ? 'e-Money' : 'e-Money'}
-                    onDark
-                    onPress={() => {
-                      void triggerHaptic('light');
-                      router.push('/wallets/scan-emoney');
-                    }}
-                  />
-                </View>
-              ) : null}
-            </View>
-
-            {wallets.length > 0 ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={isId ? 'Buka menu Dompet' : 'Open Wallets'}
+                accessibilityLabel={isId ? 'Buka dompet' : 'Open wallets'}
                 onPress={() => {
                   void triggerHaptic('light');
                   router.push('/(tabs)/wallets');
                 }}
-                style={({ pressed }) => [
-                  styles.walletPeekTab,
-                  {
-                    backgroundColor: peekColor,
-                    opacity: pressed ? 0.88 : 1,
-                  },
-                ]}
               >
-                <Wallet size={17} color="#FFFFFF" strokeWidth={2.1} />
-                <Text style={styles.walletPeekCount}>{wallets.length}</Text>
-                <ChevronLeft size={14} color="#FFFFFF" strokeWidth={2.3} />
+                <WalletCardPreview
+                  name={primaryWallet.name}
+                  type={primaryWallet.type as WalletType}
+                  currencyCode={primaryWallet.currencyCode}
+                  balanceMinor={primaryWallet.cachedBalanceMinor}
+                  isBalanceVisible={isBalanceVisible}
+                  colorToken={primaryWallet.colorToken}
+                  iconKey={primaryWallet.iconKey}
+                  textColorMode={primaryWallet.textColorMode as 'dark' | 'light' | 'auto'}
+                  showNameOnCard={primaryWallet.showNameOnCard}
+                  showLogoOnCard={primaryWallet.showLogoOnCard}
+                  cardLast4={primaryWallet.cardLast4}
+                  quickLogLabel={isId ? '+ Catat' : '+ Log'}
+                  onQuickLogPress={() => {
+                    void triggerHaptic('medium');
+                    router.push({
+                      pathname: '/quick-add/keypad',
+                      params: { walletId: primaryWallet.id },
+                    });
+                  }}
+                />
               </Pressable>
-            ) : null}
-          </Animated.View>
+            </View>
+          ) : null}
         </View>
 
         {activeWorkspace && activeWorkspace.type !== 'personal' && workspaceMembers.length > 1 ? (
@@ -658,194 +584,6 @@ export default function HomeScreen() {
             </ScrollView>
           </View>
         ) : null}
-
-        <View style={styles.carouselBlock}>
-          <ScrollView
-            horizontal
-            pagingEnabled
-            decelerationRate="fast"
-            snapToInterval={cardWidth + spacing.sm}
-            showsHorizontalScrollIndicator={false}
-            onMomentumScrollEnd={handleCarouselEnd}
-            contentContainerStyle={styles.carouselScrollContent}
-          >
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                void triggerHaptic('light');
-                router.push('/(tabs)/budget');
-              }}
-              style={[
-                styles.summaryCard,
-                {
-                  width: cardWidth,
-                  backgroundColor: tokens.surface,
-                  borderColor: tokens.borderSubtle,
-                  borderRadius: radii.card,
-                },
-              ]}
-            >
-              <View style={styles.cardTopLine}>
-                <Text style={[styles.cardEyebrow, { color: tokens.textSecondary }]}>
-                  {copy.home.cycleSpending}
-                </Text>
-                <Text style={[styles.cardDateRange, { color: tokens.textMuted }]}>
-                  {cycleBounds.startDate.slice(5)} · {cycleBounds.endDate.slice(5)}
-                </Text>
-              </View>
-              <NestedCurrencyText
-                amountMinor={cycleSpentMinor}
-                currencyCode={currencyCode}
-                visible
-                primarySize={24}
-                prefixSize={14}
-                tailSize={15}
-              />
-              <View
-                style={[
-                  styles.progressTrack,
-                  { backgroundColor: tokens.surfaceElevated, borderRadius: radii.full },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.progressFill,
-                    {
-                      width: `${Math.round(spendRatio * 100)}%`,
-                      backgroundColor: spendRatio >= 0.8 ? tokens.warning : tokens.accent,
-                      borderRadius: radii.full,
-                    },
-                  ]}
-                />
-              </View>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                void triggerHaptic('light');
-                router.push('/(tabs)/budget');
-              }}
-              style={[
-                styles.summaryCard,
-                {
-                  width: cardWidth,
-                  backgroundColor: tokens.surface,
-                  borderColor: tokens.borderSubtle,
-                  borderRadius: radii.card,
-                },
-              ]}
-            >
-              <View style={styles.cardTopLine}>
-                <Text style={[styles.cardEyebrow, { color: tokens.textSecondary }]}>
-                  {copy.home.dailySafeToSpend}
-                </Text>
-                <Text style={[styles.cardDateRange, { color: tokens.textMuted }]}>
-                  {cycleBounds.daysRemaining} {copy.home.daysLeft}
-                </Text>
-              </View>
-              <NestedCurrencyText
-                amountMinor={safeToSpend.dailySafeMinor}
-                currencyCode={currencyCode}
-                visible
-                primarySize={24}
-                prefixSize={14}
-                tailSize={15}
-                primaryColor={tokens.accentText}
-              />
-              <Text style={[styles.cardCaption, { color: tokens.textMuted }]}>
-                {isId ? 'Ketuk untuk atur batas kategori' : 'Tap to manage category budgets'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                void triggerHaptic('light');
-                router.push('/reports');
-              }}
-              style={[
-                styles.summaryCard,
-                {
-                  width: cardWidth,
-                  backgroundColor: tokens.surface,
-                  borderColor: tokens.borderSubtle,
-                  borderRadius: radii.card,
-                },
-              ]}
-            >
-              <View style={styles.cardTopLine}>
-                <Text style={[styles.cardEyebrow, { color: tokens.textSecondary }]}>
-                  {copy.home.netWorthAndAssets}
-                </Text>
-                <Text style={[styles.cardDateRange, { color: tokens.textMuted }]}>
-                  {wallets.length} {copy.home.walletsTab}
-                </Text>
-              </View>
-              <NestedCurrencyText
-                amountMinor={totalLiquidMinor}
-                currencyCode={currencyCode}
-                visible
-                primarySize={24}
-                prefixSize={14}
-                tailSize={15}
-              />
-              <Text style={[styles.cardCaption, { color: tokens.accentText }]}>
-                {copy.home.reportsShortcut} ›
-              </Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                void triggerHaptic('light');
-                router.push('/planning');
-              }}
-              style={[
-                styles.summaryCard,
-                {
-                  width: cardWidth,
-                  backgroundColor: tokens.surface,
-                  borderColor: tokens.borderSubtle,
-                  borderRadius: radii.card,
-                },
-              ]}
-            >
-              <View style={styles.cardTopLine}>
-                <Text style={[styles.cardEyebrow, { color: tokens.textSecondary }]}>
-                  {copy.home.billsAndGoals}
-                </Text>
-                <Text style={[styles.cardDateRange, { color: tokens.textMuted }]}>
-                  {goals.length} {isId ? 'Target' : 'Goals'}
-                </Text>
-              </View>
-              <Text style={[styles.bigCountText, { color: tokens.textPrimary }]}>
-                {activeBillsCount} {isId ? 'Tagihan Aktif' : 'Active Bills'}
-              </Text>
-              <Text style={[styles.cardCaption, { color: tokens.accentText }]}>
-                {copy.home.planningShortcut} ›
-              </Text>
-            </Pressable>
-          </ScrollView>
-
-          <View style={styles.dotsRow}>
-            {[0, 1, 2, 3].map((dotIdx) => {
-              const active = summarySlideIdx === dotIdx;
-              return (
-                <View
-                  key={dotIdx}
-                  style={[
-                    styles.dot,
-                    {
-                      width: active ? 20 : 6,
-                      backgroundColor: active ? tokens.accent : tokens.borderSubtle,
-                    },
-                  ]}
-                />
-              );
-            })}
-          </View>
-        </View>
 
         {lastAutoSaved && activeWorkspaceId ? (
           <View
@@ -972,9 +710,11 @@ export default function HomeScreen() {
             </Pressable>
           </View>
         ) : null}
+      </ScrollView>
 
+      <View style={[styles.floatingSheet, { bottom: Math.max(96, insets.bottom + 86) }]}>
         <DockableWhiteSheet
-          title={copy.home.recentTransactions}
+          title={isId ? 'Aktivitas' : 'Activity'}
           collapsedHint={
             recentFive.length > 0
               ? isId
@@ -1000,6 +740,231 @@ export default function HomeScreen() {
             </Pressable>
           }
         >
+          {canUseLedger(activeRole) ? (
+            <View style={styles.sheetActionRow}>
+              <ActionPill
+                icon={Plus}
+                label={copy.home.quickLog}
+                onPress={() => {
+                  void triggerHaptic('medium');
+                  router.push('/quick-add/keypad');
+                }}
+              />
+              <ActionPill
+                icon={ArrowLeftRight}
+                label={copy.home.transferLabel}
+                onPress={() => {
+                  void triggerHaptic('light');
+                  router.push({ pathname: '/quick-add/keypad', params: { mode: 'transfer' } });
+                }}
+              />
+              <ActionPill
+                icon={Repeat}
+                label={isId ? 'Rutin' : 'Recurring'}
+                onPress={() => {
+                  void triggerHaptic('light');
+                  router.push('/planning');
+                }}
+              />
+              <ActionPill
+                icon={BarChart3}
+                label={isId ? 'Analitik' : 'Analytics'}
+                onPress={() => {
+                  void triggerHaptic('light');
+                  router.push('/reports');
+                }}
+              />
+            </View>
+          ) : null}
+
+          <View style={styles.carouselBlock}>
+            <ScrollView
+              horizontal
+              pagingEnabled
+              decelerationRate="fast"
+              snapToInterval={cardWidth + spacing.sm}
+              showsHorizontalScrollIndicator={false}
+              onMomentumScrollEnd={handleCarouselEnd}
+              contentContainerStyle={styles.carouselScrollContent}
+            >
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  void triggerHaptic('light');
+                  router.push('/(tabs)/budget');
+                }}
+                style={[
+                  styles.summaryCard,
+                  {
+                    width: cardWidth,
+                    backgroundColor: tokens.surface,
+                    borderColor: tokens.borderSubtle,
+                    borderRadius: radii.card,
+                  },
+                ]}
+              >
+                <View style={styles.cardTopLine}>
+                  <Text style={[styles.cardEyebrow, { color: tokens.textSecondary }]}>
+                    {copy.home.cycleSpending}
+                  </Text>
+                  <Text style={[styles.cardDateRange, { color: tokens.textMuted }]}>
+                    {cycleBounds.startDate.slice(5)} · {cycleBounds.endDate.slice(5)}
+                  </Text>
+                </View>
+                <NestedCurrencyText
+                  amountMinor={cycleSpentMinor}
+                  currencyCode={currencyCode}
+                  visible
+                  primarySize={24}
+                  prefixSize={14}
+                  tailSize={15}
+                />
+                <View
+                  style={[
+                    styles.progressTrack,
+                    { backgroundColor: tokens.surfaceElevated, borderRadius: radii.full },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.progressFill,
+                      {
+                        width: `${Math.round(spendRatio * 100)}%`,
+                        backgroundColor: spendRatio >= 0.8 ? tokens.warning : tokens.accent,
+                        borderRadius: radii.full,
+                      },
+                    ]}
+                  />
+                </View>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  void triggerHaptic('light');
+                  router.push('/(tabs)/budget');
+                }}
+                style={[
+                  styles.summaryCard,
+                  {
+                    width: cardWidth,
+                    backgroundColor: tokens.surface,
+                    borderColor: tokens.borderSubtle,
+                    borderRadius: radii.card,
+                  },
+                ]}
+              >
+                <View style={styles.cardTopLine}>
+                  <Text style={[styles.cardEyebrow, { color: tokens.textSecondary }]}>
+                    {copy.home.dailySafeToSpend}
+                  </Text>
+                  <Text style={[styles.cardDateRange, { color: tokens.textMuted }]}>
+                    {cycleBounds.daysRemaining} {copy.home.daysLeft}
+                  </Text>
+                </View>
+                <NestedCurrencyText
+                  amountMinor={safeToSpend.dailySafeMinor}
+                  currencyCode={currencyCode}
+                  visible
+                  primarySize={24}
+                  prefixSize={14}
+                  tailSize={15}
+                  primaryColor={tokens.accentText}
+                />
+                <Text style={[styles.cardCaption, { color: tokens.textMuted }]}>
+                  {isId ? 'Ketuk untuk atur batas kategori' : 'Tap to manage category budgets'}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  void triggerHaptic('light');
+                  router.push('/reports');
+                }}
+                style={[
+                  styles.summaryCard,
+                  {
+                    width: cardWidth,
+                    backgroundColor: tokens.surface,
+                    borderColor: tokens.borderSubtle,
+                    borderRadius: radii.card,
+                  },
+                ]}
+              >
+                <View style={styles.cardTopLine}>
+                  <Text style={[styles.cardEyebrow, { color: tokens.textSecondary }]}>
+                    {copy.home.netWorthAndAssets}
+                  </Text>
+                  <Text style={[styles.cardDateRange, { color: tokens.textMuted }]}>
+                    {wallets.length} {copy.home.walletsTab}
+                  </Text>
+                </View>
+                <NestedCurrencyText
+                  amountMinor={totalLiquidMinor}
+                  currencyCode={currencyCode}
+                  visible
+                  primarySize={24}
+                  prefixSize={14}
+                  tailSize={15}
+                />
+                <Text style={[styles.cardCaption, { color: tokens.accentText }]}>
+                  {copy.home.reportsShortcut} ›
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  void triggerHaptic('light');
+                  router.push('/planning');
+                }}
+                style={[
+                  styles.summaryCard,
+                  {
+                    width: cardWidth,
+                    backgroundColor: tokens.surface,
+                    borderColor: tokens.borderSubtle,
+                    borderRadius: radii.card,
+                  },
+                ]}
+              >
+                <View style={styles.cardTopLine}>
+                  <Text style={[styles.cardEyebrow, { color: tokens.textSecondary }]}>
+                    {copy.home.billsAndGoals}
+                  </Text>
+                  <Text style={[styles.cardDateRange, { color: tokens.textMuted }]}>
+                    {goals.length} {isId ? 'Target' : 'Goals'}
+                  </Text>
+                </View>
+                <Text style={[styles.bigCountText, { color: tokens.textPrimary }]}>
+                  {activeBillsCount} {isId ? 'Tagihan Aktif' : 'Active Bills'}
+                </Text>
+                <Text style={[styles.cardCaption, { color: tokens.accentText }]}>
+                  {copy.home.planningShortcut} ›
+                </Text>
+              </Pressable>
+            </ScrollView>
+
+            <View style={styles.dotsRow}>
+              {[0, 1, 2, 3].map((dotIdx) => {
+                const active = summarySlideIdx === dotIdx;
+                return (
+                  <View
+                    key={dotIdx}
+                    style={[
+                      styles.dot,
+                      {
+                        width: active ? 20 : 6,
+                        backgroundColor: active ? tokens.accent : tokens.borderSubtle,
+                      },
+                    ]}
+                  />
+                );
+              })}
+            </View>
+          </View>
+
           {isLoading ? (
             <LoadingStateCard label={copy.common.loadingData} />
           ) : errorObj ? (
@@ -1123,7 +1088,7 @@ export default function HomeScreen() {
             </View>
           )}
         </DockableWhiteSheet>
-      </ScrollView>
+      </View>
 
       <ReminderOptInModal
         visible={showReminderOptIn}
@@ -1268,6 +1233,31 @@ const styles = StyleSheet.create({
   },
   personInitial: { fontSize: 14, fontWeight: '700' },
   personName: { fontSize: 11 },
+  sheetActionRow: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+    paddingVertical: spacing.sm,
+  },
+  balanceBlock: {
+    paddingHorizontal: spacing.md,
+    gap: 4,
+    paddingTop: spacing.xs,
+  },
+  balanceLabel: { fontSize: 12, fontFamily: 'Sora_500Medium' },
+  primaryCardWrap: {
+    marginHorizontal: spacing.md,
+    marginTop: spacing.xs,
+    position: 'relative',
+  },
+  cardStackBack: {
+    position: 'absolute',
+    left: 10,
+    right: 10,
+    top: 8,
+    height: 40,
+    borderRadius: radii.card,
+    opacity: 0.45,
+  },
   heroActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1313,6 +1303,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
+  },
+  floatingSheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
   },
   carouselBlock: {
     gap: 10,

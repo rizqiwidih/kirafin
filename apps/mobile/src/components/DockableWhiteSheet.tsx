@@ -5,9 +5,11 @@ import {
   PanResponder,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   UIManager,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useAppTheme } from '../hooks/useAppTheme';
@@ -36,6 +38,7 @@ export function DockableWhiteSheet({
   children,
 }: DockableWhiteSheetProps) {
   const { tokens } = useAppTheme();
+  const { height: windowHeight } = useWindowDimensions();
   const locale = usePreferencesStore((s) => s.resolvedLocale);
   const [snap, setSnap] = useState<DockSheetSnap>(initialSnap);
   const snapRef = useRef<DockSheetSnap>(initialSnap);
@@ -82,6 +85,7 @@ export function DockableWhiteSheet({
         {
           backgroundColor: tokens.sheetBg,
           borderColor: tokens.sheetBorder,
+          maxHeight: Math.round(windowHeight * 0.76),
         },
         isCollapsed ? styles.containerCollapsed : null,
       ]}
@@ -125,7 +129,16 @@ export function DockableWhiteSheet({
         ) : null}
       </View>
 
-      {!isCollapsed ? <View style={styles.body}>{children}</View> : null}
+      {!isCollapsed ? (
+        <ScrollView
+          style={styles.bodyScroll}
+          contentContainerStyle={styles.body}
+          nestedScrollEnabled
+          showsVerticalScrollIndicator={false}
+        >
+          {children}
+        </ScrollView>
+      ) : null}
     </View>
   );
 }
@@ -189,6 +202,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Sora_400Regular',
     fontSize: 12,
   },
+  bodyScroll: { flexGrow: 0, flexShrink: 1 },
   body: {
     gap: 14,
   },

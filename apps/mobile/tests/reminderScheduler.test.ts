@@ -52,6 +52,9 @@ describe('OS reminder scheduler planner', () => {
         deletedAt: null,
       },
     ],
+    remindDebts: false,
+    remindInvestments: false,
+    remindWeeklySummary: false,
   };
 
   it('schedules H-1 bill, 80% budget, and H-3 credit card reminders with lockscreen amounts masked by default', () => {

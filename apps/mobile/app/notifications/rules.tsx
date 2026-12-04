@@ -27,8 +27,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  type InstalledApp,
   isNativeNotificationModuleLinked,
   isNotificationAccessEnabled,
+  listInstalledApps,
   openNotificationAccessSettings,
 } from '../../modules/kirafin-notif-listener/src';
 import { SectionHeader } from '../../src/components/v2/Headers';
@@ -36,6 +38,7 @@ import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import {
   useInvalidateWorkspace,
+  useNotificationAppSettingsQuery,
   useNotificationRulesQuery,
   useWalletsQuery,
 } from '../../src/hooks/useLedgerData';
@@ -69,13 +72,18 @@ export default function NotificationRulesScreen() {
   const setCaptureMode = useCaptureStore((s) => s.setCaptureMode);
 
   const rulesQuery = useNotificationRulesQuery(activeWorkspaceId);
+  const appSettingsQuery = useNotificationAppSettingsQuery(activeWorkspaceId);
   const walletsQuery = useWalletsQuery(activeWorkspaceId);
   const rules = rulesQuery.data ?? [];
   const wallets = walletsQuery.data ?? [];
+  const appSettings = appSettingsQuery.data ?? [];
 
   const [accessGranted, setAccessGranted] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [providerSearch, setProviderSearch] = useState('');
+  const [installedApps, setInstalledApps] = useState<InstalledApp[]>([]);
+  const [installedAppsLoading, setInstalledAppsLoading] = useState(false);
 
   const [customPackage, setCustomPackage] = useState('com.bca');
   const [customProvider, setCustomProvider] = useState('Bank Kustom');
@@ -91,6 +99,22 @@ export default function NotificationRulesScreen() {
   const [testPkg, setTestPkg] = useState('com.shopee.id.pay');
   const [testTitle, setTestTitle] = useState('ShopeePay');
   const [testBody, setTestBody] = useState('Transfer ke SeaBank Widi sebesar Rp250.000 berhasil');
+
+  useEffect(() => {
+    if (!isNativeNotificationModuleLinked()) return;
+    let active = true;
+    setInstalledAppsLoading(true);
+    void listInstalledApps()
+      .then((apps) => {
+        if (active) setInstalledApps(apps);
+      })
+      .finally(() => {
+        if (active) setInstalledAppsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const refreshPermission = () => {
@@ -128,6 +152,11 @@ export default function NotificationRulesScreen() {
     }));
   }, [rules]);
 
+  const visibleProviders = groupedProviders.filter((item) =>
+    item.providerName.toLowerCase().includes(providerSearch.trim().toLowerCase()),
+  );
+  const enabledProviderCount = groupedProviders.filter((item) => item.isEnabled).length;
+
   const liveTestResult = useMemo(() => {
     const activeSet: readonly NotificationRuleSpec[] =
       rules.length > 0 ? rules : BUILTIN_INDONESIAN_NOTIFICATION_RULES;
@@ -158,6 +187,21 @@ export default function NotificationRulesScreen() {
     await invalidate(activeWorkspaceId);
   }
 
+  async function handleRevokeConsent() {
+    void triggerHaptic('warning');
+    setListenerEnabled(false);
+    await syncNotificationSettingsToNative({
+      workspaceId: activeWorkspaceId ?? '',
+      enabled: false,
+      mode: captureMode,
+    });
+    setStatusMessage(
+      isId
+        ? 'Pencatatan otomatis dihentikan. Izin sistem tetap bisa dicabut dari pengaturan Android.'
+        : 'Automatic capture stopped. You can still revoke system access in Android settings.',
+    );
+  }
+
   async function handleToggleProvider(providerName: string, nextEnabled: boolean) {
     if (!activeWorkspaceId) return;
     void triggerHaptic('light');
@@ -165,6 +209,32 @@ export default function NotificationRulesScreen() {
       workspaceId: activeWorkspaceId,
       providerName,
       isEnabled: nextEnabled,
+    });
+    await syncNotificationSettingsToNative({
+      workspaceId: activeWorkspaceId,
+      enabled: masterEnabled,
+      mode: captureMode,
+    });
+    await invalidate(activeWorkspaceId);
+  }
+
+  async function handleToggleInstalledApp(app: InstalledApp) {
+    if (!activeWorkspaceId) return;
+    const setting = appSettings.find((row) => row.packageName === app.packageName);
+    const hasProviderRule = rules.some(
+      (rule) =>
+        !rule.deletedAt &&
+        (rule.packageName === app.packageName ||
+          (rule.packageAliases ?? []).includes(app.packageName)),
+    );
+    const currentlyEnabled = setting?.isEnabled ?? hasProviderRule;
+    void triggerHaptic('light');
+    mobileRepository.setNotificationAppEnabled({
+      workspaceId: activeWorkspaceId,
+      packageName: app.packageName,
+      appLabel: app.label,
+      isEnabled: !currentlyEnabled,
+      kind: hasProviderRule ? 'finance' : 'other',
     });
     await syncNotificationSettingsToNative({
       workspaceId: activeWorkspaceId,
@@ -390,6 +460,18 @@ export default function NotificationRulesScreen() {
               {isId ? 'Periksa Antrean' : 'Check Queue'}
             </Text>
           </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void handleRevokeConsent()}
+            style={[
+              styles.secondaryBtn,
+              { backgroundColor: tokens.surfaceElevated, borderColor: tokens.expense },
+            ]}
+          >
+            <Text style={[styles.btnText, { color: tokens.expense }]}>
+              {isId ? 'Cabut persetujuan' : 'Revoke consent'}
+            </Text>
+          </Pressable>
         </View>
 
         <View style={[styles.privacyNote, { backgroundColor: tokens.bg }]}>
@@ -414,8 +496,84 @@ export default function NotificationRulesScreen() {
         />
         <Text style={[styles.helperText, { color: tokens.textSecondary }]}>
           {isId
-            ? 'Ketuk tombol dompet pada tiap bank jika ingin mengarahkan hasil catatan ke dompet tertentu.'
-            : 'Tap the wallet chip on any provider to route its transactions to a specific wallet.'}
+            ? 'Hanya aplikasi yang kamu centang yang dibaca. Bisa diubah kapan saja.'
+            : 'Only checked apps are read. Change this any time.'}
+        </Text>
+        <TextInput
+          value={providerSearch}
+          onChangeText={setProviderSearch}
+          placeholder={isId ? 'Cari aplikasi' : 'Search apps'}
+          placeholderTextColor={tokens.textMuted}
+          style={[
+            styles.input,
+            {
+              backgroundColor: tokens.bg,
+              borderColor: tokens.borderControl,
+              color: tokens.textPrimary,
+            },
+          ]}
+        />
+        <View style={styles.providerGrid}>
+          {visibleProviders.map((item) => (
+            <Pressable
+              key={`tile-${item.providerName}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: item.isEnabled }}
+              accessibilityLabel={item.providerName}
+              onPress={() => void handleToggleProvider(item.providerName, !item.isEnabled)}
+              style={styles.providerTile}
+            >
+              <View
+                style={[
+                  styles.providerIcon,
+                  {
+                    backgroundColor: item.isEnabled ? tokens.accent : tokens.surfaceElevated,
+                    borderColor: item.isEnabled ? tokens.accent : tokens.borderSubtle,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.providerInitial,
+                    { color: item.isEnabled ? tokens.onAccent : tokens.textSecondary },
+                  ]}
+                >
+                  {item.providerName.slice(0, 1).toUpperCase()}
+                </Text>
+                {item.isEnabled ? (
+                  <View style={[styles.checkBadge, { backgroundColor: tokens.income }]}>
+                    <CheckCircle2 size={11} color={tokens.onAccent} strokeWidth={3} />
+                  </View>
+                ) : null}
+              </View>
+              <Text numberOfLines={1} style={[styles.providerName, { color: tokens.textPrimary }]}>
+                {item.providerName}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+        <View style={styles.rowBetween}>
+          <Text style={[styles.helperText, { color: tokens.textSecondary }]}>
+            {isId
+              ? `Dipantau ${enabledProviderCount} aplikasi`
+              : `Monitoring ${enabledProviderCount} apps`}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void openNotificationAccessSettings()}
+            style={[
+              styles.smallPill,
+              { backgroundColor: tokens.surfaceElevated, borderColor: tokens.borderControl },
+            ]}
+          >
+            <Text style={[styles.btnText, { color: tokens.textPrimary }]}>
+              {isId ? 'Ubah' : 'Change'}
+            </Text>
+          </Pressable>
+        </View>
+
+        <Text style={[styles.fieldLabel, { color: tokens.textMuted }]}>
+          {isId ? 'Dompet default per aplikasi' : 'Default wallet per app'}
         </Text>
         {groupedProviders.map((item) => {
           const mappedWallet = wallets.find((w) => w.id === item.defaultWalletId);
@@ -448,13 +606,119 @@ export default function NotificationRulesScreen() {
                   </Text>
                 </Pressable>
               </View>
-              <Switch
-                value={item.isEnabled}
-                onValueChange={(nextVal) => void handleToggleProvider(item.providerName, nextVal)}
-              />
+              <Text
+                style={[
+                  styles.helperText,
+                  { color: item.isEnabled ? tokens.income : tokens.textMuted },
+                ]}
+              >
+                {item.isEnabled ? (isId ? 'Aktif' : 'Active') : isId ? 'Nonaktif' : 'Off'}
+              </Text>
             </View>
           );
         })}
+      </View>
+
+      <View
+        style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.borderSubtle }]}
+      >
+        <SectionHeader
+          title={
+            isId
+              ? `Semua Aplikasi Terpasang (${installedApps.length})`
+              : `All Installed Apps (${installedApps.length})`
+          }
+        />
+        <Text style={[styles.helperText, { color: tokens.textSecondary }]}>
+          {isId
+            ? 'Pilih aplikasi yang boleh dibaca. Aplikasi tanpa aturan akan masuk draft mentah.'
+            : 'Choose which apps may be read. Apps without a rule become raw drafts.'}
+        </Text>
+        <TextInput
+          value={providerSearch}
+          onChangeText={setProviderSearch}
+          placeholder={isId ? 'Cari aplikasi' : 'Search apps'}
+          placeholderTextColor={tokens.textMuted}
+          style={[
+            styles.input,
+            {
+              backgroundColor: tokens.bg,
+              borderColor: tokens.borderControl,
+              color: tokens.textPrimary,
+            },
+          ]}
+        />
+        {installedAppsLoading ? (
+          <Text style={[styles.helperText, { color: tokens.textMuted }]}>
+            {isId ? 'Memuat aplikasi...' : 'Loading apps...'}
+          </Text>
+        ) : installedApps.length === 0 ? (
+          <Text style={[styles.helperText, { color: tokens.textMuted }]}>
+            {isId
+              ? 'Daftar aplikasi hanya tersedia di build APK Android.'
+              : 'The app list is only available in an Android APK build.'}
+          </Text>
+        ) : (
+          installedApps
+            .filter((app) =>
+              `${app.label} ${app.packageName}`
+                .toLowerCase()
+                .includes(providerSearch.toLowerCase()),
+            )
+            .slice(0, 80)
+            .map((app) => {
+              const setting = appSettings.find((row) => row.packageName === app.packageName);
+              const hasProviderRule = rules.some(
+                (rule) =>
+                  !rule.deletedAt &&
+                  (rule.packageName === app.packageName ||
+                    (rule.packageAliases ?? []).includes(app.packageName)),
+              );
+              const enabled = setting?.isEnabled ?? hasProviderRule;
+              return (
+                <Pressable
+                  key={app.packageName}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: enabled }}
+                  onPress={() => void handleToggleInstalledApp(app)}
+                  style={[styles.installedAppRow, { borderColor: tokens.borderSubtle }]}
+                >
+                  <View
+                    style={[
+                      styles.installedAppInitial,
+                      { backgroundColor: enabled ? tokens.accent : tokens.surfaceElevated },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: enabled ? tokens.onAccent : tokens.textSecondary,
+                        fontFamily: 'Sora_700Bold',
+                      }}
+                    >
+                      {app.label.slice(0, 1).toUpperCase()}
+                    </Text>
+                  </View>
+                  <View style={styles.installedAppText}>
+                    <Text
+                      style={[styles.bodyText, { color: tokens.textPrimary }]}
+                      numberOfLines={1}
+                    >
+                      {app.label}
+                    </Text>
+                    <Text
+                      style={[styles.helperText, { color: tokens.textMuted }]}
+                      numberOfLines={1}
+                    >
+                      {app.packageName}
+                    </Text>
+                  </View>
+                  {enabled ? (
+                    <CheckCircle2 size={17} color={tokens.income} strokeWidth={2.4} />
+                  ) : null}
+                </Pressable>
+              );
+            })
+        )}
       </View>
 
       <Pressable
@@ -828,6 +1092,60 @@ const styles = StyleSheet.create({
     padding: 10,
     borderRadius: radii.md,
   },
+  providerGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  providerTile: {
+    width: '22%',
+    alignItems: 'center',
+    gap: 4,
+  },
+  providerIcon: {
+    width: 52,
+    height: 52,
+    borderWidth: 1,
+    borderRadius: radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  providerInitial: {
+    fontSize: 20,
+    fontFamily: 'Sora_700Bold',
+  },
+  checkBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  providerName: {
+    maxWidth: '100%',
+    fontSize: 10,
+    fontFamily: 'Sora_500Medium',
+    textAlign: 'center',
+  },
+  installedAppRow: {
+    minHeight: TOUCH_TARGET_MIN_PX,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderBottomWidth: 1,
+    paddingVertical: 6,
+  },
+  installedAppInitial: {
+    width: 34,
+    height: 34,
+    borderRadius: radii.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  installedAppText: { flex: 1 },
   ruleRow: {
     flexDirection: 'row',
     alignItems: 'center',

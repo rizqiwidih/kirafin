@@ -6,7 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- SQLite migrations 11-13 are fully defined and validated by the migration module check. Dockable sheets cap height and scroll internally on short screens; Settings refreshes notification access on focus and foreground. Settings refreshes notification-access state and monitored-app counts on foreground. Settings shows notification-access status and monitored-app count. Reminder toggles cover debts/receivables, monthly investments, and weekly summaries.
+- Notification app picker lists all installed Android apps (labels only, no icons), stores per-workspace selections locally, and routes unknown selected apps to raw drafts.
+- Budget cycle summary now uses a floating draggable sheet above the tab bar. Reports has a custom header, month navigator, net-cashflow hero, and floating summary sheet with evaluation note. Reports now has Ringkasan/Kategori/Tren/Anggaran/Kalender tabs, category and budget summaries, a month calendar, and local monthly evaluation notes.
+- Transactions shows a pending notification-draft banner and kind chips; the queue now reviews and dismisses local-only raw notification drafts, with manual logging.
+- Wallet card tap-to-flip with a details back face; Home uses a balance header plus primary wallet card, with actions and summary cards inside a floating draggable activity sheet above the tab bar. Wallet adds a stacked-card backdrop.
+
 ### Fixed
+
+- Re-login no longer creates a duplicate bootstrap workspace: the local emptiness check ignores only the bootstrap outbox rows and still preserves real local data.
+- Workspace switcher now supports owner-only deletion with confirmation and protects the last workspace.
+- Notification capture settings now use a SAVVR-style app picker: search, provider tiles with selection badges, monitored count, wallet mapping, revoke consent, and an Android settings shortcut.
+- Totals exclude archived and non-base-currency wallets; transaction authorship is forced to `auth.uid()`; invite use rolls back when membership creation fails; draft approval is one SQLite transaction.
 
 - Mobile `v1.0.6` Release (PKCE Deduplication, Role & Sync Diagnostics, Home Hero SVG Layout):
   - Deduplicated concurrent and repeated `completeAuthFromUrl` calls per PKCE `code` / OTP `token_hash` in `authSession.ts`, with `client.auth.getSession()` fallback when another redirect handler already completed the exchange cleanly (`PKCE code verifier not found` fix).

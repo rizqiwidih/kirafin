@@ -341,6 +341,36 @@ export const notificationDraftsTable = sqliteTable('notification_drafts', {
   receivedAt: text('received_at').notNull(),
 });
 
+export const notificationAppSettingsTable = sqliteTable('notification_app_settings', {
+  id: text('id').primaryKey(),
+  workspaceId: text('workspace_id').notNull(),
+  packageName: text('package_name').notNull(),
+  appLabel: text('app_label'),
+  kind: text('kind').notNull().default('other'),
+  isEnabled: integer('is_enabled', { mode: 'boolean' }).notNull().default(true),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const monthlyEvaluationNotesTable = sqliteTable('monthly_evaluation_notes', {
+  id: text('id').primaryKey(),
+  workspaceId: text('workspace_id').notNull(),
+  monthKey: text('month_key').notNull(),
+  note: text('note').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const notificationRawDraftsTable = sqliteTable('notification_raw_drafts', {
+  id: text('id').primaryKey(),
+  workspaceId: text('workspace_id').notNull(),
+  packageName: text('package_name').notNull(),
+  appLabel: text('app_label'),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  dedupeHash: text('dedupe_hash').notNull(),
+  status: text('status').notNull().default('pending'),
+  receivedAt: text('received_at').notNull(),
+});
+
 export const investmentHoldingsTable = sqliteTable('investment_holdings', {
   id: text('id').primaryKey(),
   workspaceId: text('workspace_id').notNull(),

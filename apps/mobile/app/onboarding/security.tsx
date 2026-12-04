@@ -88,6 +88,9 @@ export default function OnboardingSecurityScreen() {
           remindRecurringBillsH1,
           remindBudget80Pct,
           remindCreditDueH3,
+          remindDebts: true,
+          remindInvestments: true,
+          remindWeeklySummary: true,
           showAmountInReminderNotif,
           bills: (billsQuery.data ?? []).map((b) => ({
             id: b.id,

@@ -9,7 +9,13 @@ import {
 
 export interface ReminderPlanItem {
   readonly identifier: string;
-  readonly triggerType: 'bill_h1' | 'budget_80' | 'credit_h3';
+  readonly triggerType:
+    | 'bill_h1'
+    | 'budget_80'
+    | 'credit_h3'
+    | 'debt_due'
+    | 'investment_monthly'
+    | 'weekly_summary';
   readonly title: string;
   readonly body: string;
   readonly fireAtIso: string;
@@ -26,6 +32,9 @@ export interface PlanScheduledRemindersInput {
   readonly remindRecurringBillsH1: boolean;
   readonly remindBudget80Pct: boolean;
   readonly remindCreditDueH3: boolean;
+  readonly remindDebts: boolean;
+  readonly remindInvestments: boolean;
+  readonly remindWeeklySummary: boolean;
   readonly showAmountInReminderNotif: boolean;
   readonly sentBudgetAlertKeys?: readonly string[];
   readonly bills: ReadonlyArray<{
@@ -51,6 +60,19 @@ export interface PlanScheduledRemindersInput {
     readonly categoryName: string;
     readonly limitMinor: number;
     readonly alertThresholdPct: number;
+  }>;
+  readonly debts?: ReadonlyArray<{
+    readonly id: string;
+    readonly personName: string;
+    readonly remainingMinor: number;
+    readonly dueDate: string | null;
+    readonly kind: string;
+    readonly isSettled: boolean;
+  }>;
+  readonly holdings?: ReadonlyArray<{
+    readonly id: string;
+    readonly displayName: string;
+    readonly symbol: string;
   }>;
   readonly transactions: ReadonlyArray<{
     readonly type: string;
@@ -182,6 +204,98 @@ export function planScheduledReminders(
         fireAtIso: fireIso,
       });
     }
+  }
+
+  if (input.remindDebts) {
+    for (const debt of input.debts ?? []) {
+      if (debt.isSettled || !debt.dueDate) continue;
+      for (const delta of [-1, 1]) {
+        const fireIso = addDaysUtc(debt.dueDate, delta);
+        if (fireIso.slice(0, 10) < todayDate) continue;
+        const amountSuffix = input.showAmountInReminderNotif
+          ? ` (${formatMoney(debt.remainingMinor, 'IDR')})`
+          : '';
+        planned.push({
+          identifier: `kirafin-reminder-debt-${debt.id}-${delta}`,
+          triggerType: 'debt_due',
+          title:
+            delta < 0
+              ? input.locale === 'id'
+                ? 'Utang Jatuh Tempo Besok'
+                : 'Debt Due Tomorrow'
+              : input.locale === 'id'
+                ? 'Pembayaran Terlambat'
+                : 'Payment Overdue',
+          body:
+            input.locale === 'id'
+              ? `${debt.personName}${amountSuffix} ${delta < 0 ? 'jatuh tempo besok.' : 'sudah lewat jatuh tempo.'}`
+              : `${debt.personName}${amountSuffix} is ${delta < 0 ? 'due tomorrow.' : 'overdue.'}`,
+          fireAtIso: fireIso,
+        });
+      }
+    }
+  }
+
+  if (input.remindInvestments && (input.holdings ?? []).length > 0) {
+    const now = new Date(input.referenceIsoUtc);
+    const nextMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 2, 0, 0));
+    const names = (input.holdings ?? [])
+      .slice(0, 3)
+      .map((h) => h.displayName)
+      .join(', ');
+    planned.push({
+      identifier: `kirafin-reminder-investment-${nextMonth.toISOString().slice(0, 7)}`,
+      triggerType: 'investment_monthly',
+      title: input.locale === 'id' ? 'Pengingat Investasi Bulanan' : 'Monthly Investment Reminder',
+      body:
+        input.locale === 'id'
+          ? `Waktunya cek DCA: ${names}.`
+          : `Time to review your DCA: ${names}.`,
+      fireAtIso: nextMonth.toISOString(),
+    });
+  }
+
+  if (input.remindWeeklySummary) {
+    const now = new Date(input.referenceIsoUtc);
+    const day = now.getUTCDay();
+    const daysUntilMonday = (8 - day) % 7 || 7;
+    const nextMonday = new Date(
+      Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate() + daysUntilMonday,
+        0,
+        0,
+        0,
+      ),
+    );
+    const weekStart = addDaysUtc(input.referenceIsoUtc.slice(0, 10), -6).slice(0, 10);
+    const weekIncome = input.transactions
+      .filter(
+        (tx) =>
+          !tx.deletedAt &&
+          tx.type === 'income' &&
+          getLocalDateParts(tx.occurredAt).isoDate >= weekStart,
+      )
+      .reduce((sum, tx) => sum + tx.baseAmountMinor, 0);
+    const weekExpense = input.transactions
+      .filter(
+        (tx) =>
+          !tx.deletedAt &&
+          tx.type === 'expense' &&
+          getLocalDateParts(tx.occurredAt).isoDate >= weekStart,
+      )
+      .reduce((sum, tx) => sum + tx.baseAmountMinor, 0);
+    planned.push({
+      identifier: `kirafin-reminder-weekly-${nextMonday.toISOString().slice(0, 10)}`,
+      triggerType: 'weekly_summary',
+      title: input.locale === 'id' ? 'Ringkasan Mingguan' : 'Weekly Summary',
+      body:
+        input.locale === 'id'
+          ? `Masuk ${formatMoney(weekIncome, 'IDR')}, keluar ${formatMoney(weekExpense, 'IDR')} dalam 7 hari terakhir.`
+          : `In ${formatMoney(weekIncome, 'IDR')}, out ${formatMoney(weekExpense, 'IDR')} in the last 7 days.`,
+      fireAtIso: nextMonday.toISOString(),
+    });
   }
 
   return planned;

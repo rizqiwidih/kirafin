@@ -10,6 +10,7 @@ import {
   useCategoriesQuery,
   useInvalidateWorkspace,
   usePendingDraftsQuery,
+  usePendingRawDraftsQuery,
   useWalletsQuery,
 } from '../../src/hooks/useLedgerData';
 import { usePreferencesStore, useSessionStore } from '../../src/stores';
@@ -24,10 +25,12 @@ export default function NotificationDraftQueueScreen() {
   const invalidate = useInvalidateWorkspace();
 
   const draftsQuery = usePendingDraftsQuery(activeWorkspaceId);
+  const rawDraftsQuery = usePendingRawDraftsQuery(activeWorkspaceId);
   const walletsQuery = useWalletsQuery(activeWorkspaceId);
   const categoriesQuery = useCategoriesQuery(activeWorkspaceId);
 
   const drafts = draftsQuery.data ?? [];
+  const rawDrafts = rawDraftsQuery.data ?? [];
   const wallets = walletsQuery.data ?? [];
   const categories = categoriesQuery.data ?? [];
 
@@ -50,6 +53,12 @@ export default function NotificationDraftQueueScreen() {
   async function handleDismiss(draftId: string) {
     if (!activeWorkspaceId) return;
     mobileRepository.dismissNotificationDraft(draftId);
+    await invalidate(activeWorkspaceId);
+  }
+
+  async function handleDismissRaw(draftId: string) {
+    if (!activeWorkspaceId) return;
+    mobileRepository.dismissRawNotificationDraft(draftId);
     await invalidate(activeWorkspaceId);
   }
 
@@ -85,7 +94,7 @@ export default function NotificationDraftQueueScreen() {
       style={{ flex: 1, backgroundColor: tokens.bg }}
       contentContainerStyle={styles.container}
     >
-      {drafts.length === 0 ? (
+      {drafts.length === 0 && rawDrafts.length === 0 ? (
         <EmptyStateCard
           title={isId ? 'Belum ada draf notifikasi tertunda' : 'No pending notification drafts'}
           cause={
@@ -197,6 +206,57 @@ export default function NotificationDraftQueueScreen() {
           );
         })
       )}
+
+      {rawDrafts.map((draft) => (
+        <View
+          key={draft.id}
+          style={[
+            styles.card,
+            { backgroundColor: tokens.surface, borderColor: tokens.borderSubtle },
+          ]}
+        >
+          <View style={styles.headerRow}>
+            <Text style={[styles.merchant, { color: tokens.textPrimary }]}>
+              {draft.title || draft.appLabel || draft.packageName}
+            </Text>
+            <Text style={[styles.meta, { color: tokens.textMuted }]}>
+              {isId ? 'Mentah' : 'Raw'}
+            </Text>
+          </View>
+          <Text style={[styles.meta, { color: tokens.textSecondary }]}>
+            {draft.appLabel || draft.packageName} · {formatDateTimeLabel(draft.receivedAt, locale)}
+          </Text>
+          <Text numberOfLines={3} style={[styles.rawBody, { color: tokens.textMuted }]}>
+            {draft.body}
+          </Text>
+          <View style={styles.actionsRow}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void handleDismissRaw(draft.id)}
+              style={[
+                styles.actionBtn,
+                { backgroundColor: tokens.surfaceElevated, borderColor: tokens.borderControl },
+              ]}
+            >
+              <Text style={[styles.actionBtnText, { color: tokens.textPrimary }]}>
+                {isId ? 'Abaikan' : 'Dismiss'}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/quick-add/keypad')}
+              style={[
+                styles.actionBtn,
+                { backgroundColor: tokens.accent, borderColor: tokens.accent },
+              ]}
+            >
+              <Text style={[styles.actionBtnText, { color: tokens.onAccent }]}>
+                {isId ? 'Catat manual' : 'Log manually'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      ))}
     </ScrollView>
   );
 }

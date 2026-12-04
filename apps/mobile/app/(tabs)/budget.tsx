@@ -16,6 +16,7 @@ import { ChevronLeft, ChevronRight, Plus, SlidersHorizontal } from 'lucide-react
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DockableWhiteSheet } from '../../src/components/DockableWhiteSheet';
 import { EmptyStateCard, ErrorStateCard, LoadingStateCard } from '../../src/components/StateViews';
 import { ScreenHeader } from '../../src/components/v2/Headers';
 import { WhiteBottomSheet } from '../../src/components/WhiteBottomSheet';
@@ -160,7 +161,7 @@ export default function BudgetScreen() {
         style={[styles.container, { backgroundColor: tokens.bg }]}
         contentContainerStyle={[
           styles.content,
-          { padding: spacing.md, paddingBottom: Math.max(108, insets.bottom + 94) },
+          { padding: spacing.md, paddingBottom: Math.max(380, insets.bottom + 340) },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -223,62 +224,6 @@ export default function BudgetScreen() {
           />
         ) : (
           <>
-            <View
-              style={[
-                styles.heroCard,
-                {
-                  backgroundColor: tokens.surface,
-                  borderColor:
-                    totalBudgetLimitMinor > 0 && totalCycleExpenseMinor > totalBudgetLimitMinor
-                      ? tokens.expense
-                      : tokens.borderSubtle,
-                  borderRadius: radii.card,
-                },
-              ]}
-            >
-              <View style={styles.bucketHeader}>
-                <Text style={[styles.heroEyebrow, { color: tokens.textSecondary }]}>
-                  {cycleBounds.startDate} · {cycleBounds.endDate}
-                </Text>
-                <Text style={[styles.heroPctBadge, { color: tokens.accentText }]}>
-                  {totalBudgetLimitMinor > 0
-                    ? `${totalUsedPct}% ${isId ? 'terpakai' : 'used'}`
-                    : isId
-                      ? 'Belum ada batas'
-                      : 'No limit set'}
-                </Text>
-              </View>
-
-              <Text style={[styles.heroValue, { color: tokens.textPrimary }]}>
-                {formatMoney(totalCycleExpenseMinor, currencyCode)}
-              </Text>
-
-              <Text style={[styles.cycleSub, { color: tokens.textSecondary }]}>
-                {totalBudgetLimitMinor > 0
-                  ? isId
-                    ? `Sisa anggaran siklus: ${formatMoney(remainingCycleBudgetMinor, currencyCode)} dari ${formatMoney(totalBudgetLimitMinor, currencyCode)}`
-                    : `Remaining in cycle: ${formatMoney(remainingCycleBudgetMinor, currencyCode)} of ${formatMoney(totalBudgetLimitMinor, currencyCode)}`
-                  : isId
-                    ? 'Ketuk Atur Batas pada kategori di bawah untuk mulai mengontrol anggaran.'
-                    : 'Tap Set Limit on any category below to start tracking your cycle budget.'}
-              </Text>
-
-              <View style={[styles.barTrack, { backgroundColor: tokens.surfaceElevated }]}>
-                <View
-                  style={[
-                    styles.barFill,
-                    {
-                      width: `${totalBudgetLimitMinor > 0 ? totalUsedPct : 0}%`,
-                      backgroundColor:
-                        totalBudgetLimitMinor > 0 && totalCycleExpenseMinor > totalBudgetLimitMinor
-                          ? tokens.expense
-                          : tokens.accent,
-                    },
-                  ]}
-                />
-              </View>
-            </View>
-
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
                 {isId ? 'Pola Pengeluaran 50 / 30 / 20' : '50 / 30 / 20 Allocation'}
@@ -607,6 +552,66 @@ export default function BudgetScreen() {
           </View>
         </WhiteBottomSheet>
       </ScrollView>
+
+      <View style={[styles.floatingBudgetSheet, { bottom: Math.max(96, insets.bottom + 86) }]}>
+        <DockableWhiteSheet title={isId ? 'Ringkasan Anggaran' : 'Budget Summary'}>
+          <View
+            style={[
+              styles.heroCard,
+              {
+                backgroundColor: tokens.surface,
+                borderColor:
+                  totalBudgetLimitMinor > 0 && totalCycleExpenseMinor > totalBudgetLimitMinor
+                    ? tokens.expense
+                    : tokens.borderSubtle,
+                borderRadius: radii.card,
+              },
+            ]}
+          >
+            <View style={styles.bucketHeader}>
+              <Text style={[styles.heroEyebrow, { color: tokens.textSecondary }]}>
+                {cycleBounds.startDate} · {cycleBounds.endDate}
+              </Text>
+              <Text style={[styles.heroPctBadge, { color: tokens.accentText }]}>
+                {totalBudgetLimitMinor > 0
+                  ? `${totalUsedPct}% ${isId ? 'terpakai' : 'used'}`
+                  : isId
+                    ? 'Belum ada batas'
+                    : 'No limit set'}
+              </Text>
+            </View>
+
+            <Text style={[styles.heroValue, { color: tokens.textPrimary }]}>
+              {formatMoney(totalCycleExpenseMinor, currencyCode)}
+            </Text>
+
+            <Text style={[styles.cycleSub, { color: tokens.textSecondary }]}>
+              {totalBudgetLimitMinor > 0
+                ? isId
+                  ? `Sisa anggaran siklus: ${formatMoney(remainingCycleBudgetMinor, currencyCode)} dari ${formatMoney(totalBudgetLimitMinor, currencyCode)}`
+                  : `Remaining in cycle: ${formatMoney(remainingCycleBudgetMinor, currencyCode)} of ${formatMoney(totalBudgetLimitMinor, currencyCode)}`
+                : isId
+                  ? 'Ketuk Atur Batas pada kategori di bawah untuk mulai mengontrol anggaran.'
+                  : 'Tap Set Limit on any category below to start tracking your cycle budget.'}
+            </Text>
+
+            <View style={[styles.barTrack, { backgroundColor: tokens.surfaceElevated }]}>
+              <View
+                style={[
+                  styles.barFill,
+                  {
+                    width: `${totalBudgetLimitMinor > 0 ? totalUsedPct : 0}%`,
+                    backgroundColor:
+                      totalBudgetLimitMinor > 0 && totalCycleExpenseMinor > totalBudgetLimitMinor
+                        ? tokens.expense
+                        : tokens.accent,
+                  },
+                ]}
+              />
+            </View>
+          </View>
+        </DockableWhiteSheet>
+      </View>
     </SafeAreaView>
   );
 }
@@ -614,6 +619,7 @@ export default function BudgetScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { gap: spacing.md, paddingBottom: 96 },
+  floatingBudgetSheet: { position: 'absolute', left: 0, right: 0 },
   cycleBadge: {
     flexDirection: 'row',
     alignItems: 'center',

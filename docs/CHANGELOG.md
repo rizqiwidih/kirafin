@@ -4,6 +4,23 @@ All notable changes to Kirafin are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Migration 11-13 definitions and migration-module check. Sheet max-height/internal scroll and Settings focus refresh.
+- Settings notification status refresh on foreground.
+- Settings notification status and monitored-app count.
+- Debt, investment, and weekly-summary reminder toggles.
+- All-installed-apps notification picker with local selections and raw-draft fallback.
+- Budget floating summary sheet. Reports custom header, month navigation, floating summary sheet, evaluation note, tabs, category/budget summaries, month calendar, and monthly evaluation notes.
+- Local raw notification drafts, transaction draft banner, kind chips, and raw-draft review.
+- Wallet card flip, stacked card treatment, Home balance/card header, floating activity sheet with summary cards, preserving the V2 palette.
+
+### Fixed
+
+- Re-login bootstrap pruning, owner-only workspace deletion with last-workspace protection, SAVVR-style notification app picker, base-currency totals, transaction authorship trigger, invite rollback, and atomic draft approval.
+
 ## [1.0.4] - 2026-12-04
 
 ### Changed
@@ -46,6 +63,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed (hardening pass, 2026-12-04)
 
 - Security: `merge_categories` requires an authenticated owner and is no longer executable by `anon`; `workspaces.created_by` is immutable except for the account-deletion transfer; workspace cascade deletion no longer trips the last-owner trigger; `transaction_splits` must reference a transaction in the same workspace; AI config/models functions require the `owner` role.
+- Workspaces can be deleted from the switcher (owner, with confirmation; the last workspace is protected); login no longer leaves a duplicate bootstrap workspace because bootstrap outbox rows are excluded from the "effectively empty" check.
+- Notification capture now has the SAVVR-style app picker: search, provider tiles with selection badges, monitored count, wallet mapping, revoke consent, and open Android settings.
 - Totals exclude archived and non-base-currency wallets instead of adding raw minor units across currencies; transaction authorship is forced to `auth.uid()`; invite use is rolled back when membership creation fails; draft approval runs in one transaction.
 - AI rate limiting is keyed per authenticated member and runs after the membership check, so a stranger cannot exhaust a workspace bucket.
 - Web pull includes `workspace_members`, so joined members no longer disappear after sync.

@@ -34,7 +34,7 @@ import {
   WorkspaceEntitySchema,
   type WorkspaceType,
 } from '@kirafin/core';
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lt } from 'drizzle-orm';
 import { getMobileDb, getMobileSqlite } from './client';
 import {
   allocationPocketsTable,
@@ -53,7 +53,10 @@ import {
   goalsTable,
   investmentHoldingsTable,
   marketRatesTable,
+  monthlyEvaluationNotesTable,
+  notificationAppSettingsTable,
   notificationDraftsTable,
+  notificationRawDraftsTable,
   notificationRulesTable,
   syncCursorsTable,
   syncOutboxTable,
@@ -70,7 +73,6 @@ import {
 // Every local table that carries a workspace_id. Used to decide whether a
 // workspace is an empty bootstrap shell and to prune it without orphans.
 const WORKSPACE_SCOPED_TABLES = [
-  'workspace_members',
   'workspace_invites',
   'wallet_groups',
   'wallets',
@@ -88,13 +90,15 @@ const WORKSPACE_SCOPED_TABLES = [
   'allocation_pockets',
   'notification_rules',
   'notification_drafts',
+  'notification_raw_drafts',
+  'notification_app_settings',
+  'monthly_evaluation_notes',
   'couple_loans',
   'couple_loan_payments',
   'credit_card_statements',
   'duplicate_dismissals',
   'emoney_terminals',
   'gamification_stats',
-  'sync_outbox',
 ] as const;
 
 // Children before parents so foreign keys never block the prune.
@@ -115,6 +119,9 @@ const WORKSPACE_DELETE_ORDER = [
   'allocation_pockets',
   'notification_rules',
   'notification_drafts',
+  'notification_raw_drafts',
+  'notification_app_settings',
+  'monthly_evaluation_notes',
   'duplicate_dismissals',
   'emoney_terminals',
   'gamification_stats',
@@ -382,7 +389,18 @@ export const mobileRepository = {
       );
       if (row) return false;
     }
-    return true;
+
+    // Bootstrap creation queues only the workspace, its first wallet, its default
+    // categories, and the creator membership. Any other queued mutation means
+    // the user has real data and the workspace must not be pruned.
+    const bootstrapTables = new Set(['workspaces', 'wallets', 'categories', 'workspace_members']);
+    const db = getMobileDb();
+    const outboxRows = db
+      .select()
+      .from(syncOutboxTable)
+      .where(eq(syncOutboxTable.workspaceId, workspaceId))
+      .all();
+    return outboxRows.every((row) => bootstrapTables.has(row.tableName));
   },
 
   deleteLocalEmptyBootstrapWorkspace(workspaceId: string) {
@@ -448,6 +466,28 @@ export const mobileRepository = {
           })
           .run();
       }
+    });
+  },
+
+  deleteWorkspaceWithOutbox(workspaceId: string): void {
+    const sqlite = getMobileSqlite();
+    const db = getMobileDb();
+    const existing = db
+      .select()
+      .from(workspacesTable)
+      .where(and(eq(workspacesTable.id, workspaceId), isNull(workspacesTable.deletedAt)))
+      .get();
+    if (!existing) return;
+    const nowIso = new Date().toISOString();
+    const deleted = {
+      ...existing,
+      deletedAt: nowIso,
+      updatedAt: nowIso,
+      version: existing.version + 1,
+    };
+    sqlite.withTransactionSync(() => {
+      db.update(workspacesTable).set(deleted).where(eq(workspacesTable.id, workspaceId)).run();
+      appendOutboxSync(workspaceId, 'workspaces', workspaceId, 'soft_delete', deleted, nowIso);
     });
   },
 
@@ -1827,6 +1867,152 @@ export const mobileRepository = {
     };
     db.insert(notificationDraftsTable).values(row).run();
     return row;
+  },
+
+  listNotificationAppSettings(workspaceId: string) {
+    const db = getMobileDb();
+    return db
+      .select()
+      .from(notificationAppSettingsTable)
+      .where(eq(notificationAppSettingsTable.workspaceId, workspaceId))
+      .all();
+  },
+
+  setNotificationAppEnabled(params: {
+    workspaceId: string;
+    packageName: string;
+    appLabel: string | null;
+    isEnabled: boolean;
+    kind?: string;
+  }) {
+    const db = getMobileDb();
+    const existing = db
+      .select()
+      .from(notificationAppSettingsTable)
+      .where(
+        and(
+          eq(notificationAppSettingsTable.workspaceId, params.workspaceId),
+          eq(notificationAppSettingsTable.packageName, params.packageName),
+        ),
+      )
+      .get();
+    const record = {
+      id: existing?.id ?? generateUuidV7(),
+      workspaceId: params.workspaceId,
+      packageName: params.packageName,
+      appLabel: params.appLabel,
+      kind: params.kind ?? existing?.kind ?? 'other',
+      isEnabled: params.isEnabled,
+      updatedAt: new Date().toISOString(),
+    };
+    if (existing) {
+      db.update(notificationAppSettingsTable)
+        .set(record)
+        .where(eq(notificationAppSettingsTable.id, existing.id))
+        .run();
+    } else {
+      db.insert(notificationAppSettingsTable).values(record).run();
+    }
+    return record;
+  },
+
+  getMonthlyEvaluationNote(workspaceId: string, monthKey: string) {
+    const db = getMobileDb();
+    return db
+      .select()
+      .from(monthlyEvaluationNotesTable)
+      .where(
+        and(
+          eq(monthlyEvaluationNotesTable.workspaceId, workspaceId),
+          eq(monthlyEvaluationNotesTable.monthKey, monthKey),
+        ),
+      )
+      .get();
+  },
+
+  saveMonthlyEvaluationNote(params: { workspaceId: string; monthKey: string; note: string }) {
+    const db = getMobileDb();
+    const nowIso = new Date().toISOString();
+    const existing = this.getMonthlyEvaluationNote(params.workspaceId, params.monthKey);
+    const record = {
+      id: existing?.id ?? generateUuidV7(),
+      workspaceId: params.workspaceId,
+      monthKey: params.monthKey,
+      note: params.note,
+      updatedAt: nowIso,
+    };
+    if (existing) {
+      db.update(monthlyEvaluationNotesTable)
+        .set(record)
+        .where(eq(monthlyEvaluationNotesTable.id, existing.id))
+        .run();
+    } else {
+      db.insert(monthlyEvaluationNotesTable).values(record).run();
+    }
+    return record;
+  },
+
+  saveRawNotificationDraft(params: {
+    workspaceId: string;
+    packageName: string;
+    appLabel: string | null;
+    title: string;
+    body: string;
+    dedupeHash: string;
+    receivedAt: string;
+  }) {
+    const db = getMobileDb();
+    const existing = db
+      .select()
+      .from(notificationRawDraftsTable)
+      .where(
+        and(
+          eq(notificationRawDraftsTable.workspaceId, params.workspaceId),
+          eq(notificationRawDraftsTable.dedupeHash, params.dedupeHash),
+        ),
+      )
+      .get();
+    if (existing) return null;
+    const row = {
+      id: generateUuidV7(),
+      workspaceId: params.workspaceId,
+      packageName: params.packageName,
+      appLabel: params.appLabel,
+      title: params.title,
+      body: params.body,
+      dedupeHash: params.dedupeHash,
+      status: 'pending',
+      receivedAt: params.receivedAt,
+    };
+    db.insert(notificationRawDraftsTable).values(row).run();
+    const cutoff = new Date(Date.now() - 7 * 86_400_000).toISOString();
+    db.delete(notificationRawDraftsTable)
+      .where(lt(notificationRawDraftsTable.receivedAt, cutoff))
+      .run();
+    return row;
+  },
+
+  listPendingRawNotificationDrafts(workspaceId: string) {
+    const db = getMobileDb();
+    return db
+      .select()
+      .from(notificationRawDraftsTable)
+      .where(
+        and(
+          eq(notificationRawDraftsTable.workspaceId, workspaceId),
+          eq(notificationRawDraftsTable.status, 'pending'),
+        ),
+      )
+      .orderBy(desc(notificationRawDraftsTable.receivedAt))
+      .all();
+  },
+
+  dismissRawNotificationDraft(draftId: string) {
+    const db = getMobileDb();
+    db.update(notificationRawDraftsTable)
+      .set({ status: 'dismissed' })
+      .where(eq(notificationRawDraftsTable.id, draftId))
+      .run();
   },
 
   listPendingNotificationDrafts(workspaceId: string) {

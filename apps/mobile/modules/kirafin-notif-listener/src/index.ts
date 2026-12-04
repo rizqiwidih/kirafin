@@ -3,6 +3,12 @@ import { requireOptionalNativeModule } from 'expo-modules-core';
 
 export type NotificationCaptureMode = 'auto_save' | 'draft_queue';
 
+export interface InstalledApp {
+  readonly packageName: string;
+  readonly label: string;
+  readonly isSystem: boolean;
+}
+
 export interface ListenerConfigPayload {
   readonly enabled: boolean;
   readonly mode: NotificationCaptureMode;
@@ -11,6 +17,7 @@ export interface ListenerConfigPayload {
 
 interface NativeKirafinNotifListenerModule {
   isNotificationAccessEnabled: () => Promise<boolean>;
+  listInstalledApps: () => Promise<InstalledApp[]>;
   openNotificationAccessSettings: () => Promise<boolean>;
   setListenerConfig: (
     enabled: boolean,
@@ -30,6 +37,11 @@ export function isNativeNotificationModuleLinked(): boolean {
 export async function isNotificationAccessEnabled(): Promise<boolean> {
   if (!NativeBridge) return false;
   return NativeBridge.isNotificationAccessEnabled();
+}
+
+export async function listInstalledApps(): Promise<InstalledApp[]> {
+  if (!NativeBridge) return [];
+  return NativeBridge.listInstalledApps();
 }
 
 export async function openNotificationAccessSettings(): Promise<boolean> {

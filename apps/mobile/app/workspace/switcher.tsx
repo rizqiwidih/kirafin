@@ -1,10 +1,11 @@
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
-import type { PaydayWeekendShift, WorkspaceType } from '@kirafin/core';
+import type { MemberRole, PaydayWeekendShift, WorkspaceType } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_GAP_MIN_PX, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
+import { Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ScreenHeader } from '../../src/components/v2/Headers';
 import { WhiteBottomSheet } from '../../src/components/WhiteBottomSheet';
 import { mobileRepository } from '../../src/db/repository';
@@ -32,6 +33,14 @@ export default function WorkspaceSwitcherScreen() {
   const [wsName, setWsName] = useState('');
   const [wsType, setWsType] = useState<WorkspaceType>('family');
 
+  function roleForWorkspace(workspaceId: string) {
+    return (
+      mobileRepository
+        .listWorkspaceMembers(workspaceId)
+        .find((member) => member.userId === user.id && !member.deletedAt)?.role ?? 'member'
+    );
+  }
+
   async function handleSelectWorkspace(workspaceId: string) {
     switchWorkspace(workspaceId);
     await invalidate(workspaceId);
@@ -53,7 +62,7 @@ export default function WorkspaceSwitcherScreen() {
       id: ws.id,
       name: ws.name,
       type: ws.type as WorkspaceType,
-      role: 'owner' as const,
+      role: roleForWorkspace(ws.id) as MemberRole,
       baseCurrency: ws.baseCurrency,
       paydayDay: ws.paydayDay,
       paydayWeekendShift: ws.paydayWeekendShift as PaydayWeekendShift,
@@ -62,6 +71,54 @@ export default function WorkspaceSwitcherScreen() {
     setShowCreateModal(false);
     setWsName('');
     await invalidate(created.workspace.id);
+  }
+
+  function handleDeleteWorkspace(workspaceId: string, name: string) {
+    if (workspaces.length <= 1) {
+      Alert.alert(
+        locale === 'id' ? 'Workspace terakhir' : 'Last workspace',
+        locale === 'id'
+          ? 'Buat workspace lain dulu sebelum menghapus yang ini.'
+          : 'Create another workspace before deleting this one.',
+      );
+      return;
+    }
+    const target = workspaces.find((workspace) => workspace.id === workspaceId);
+    if (target?.role !== 'owner' || roleForWorkspace(workspaceId) !== 'owner') return;
+
+    Alert.alert(
+      locale === 'id' ? 'Hapus workspace?' : 'Delete workspace?',
+      locale === 'id'
+        ? `"${name}" akan dihapus dari perangkat dan cloud. Tindakan ini tidak bisa dibatalkan.`
+        : `"${name}" will be removed from this device and the cloud. This cannot be undone.`,
+      [
+        { text: locale === 'id' ? 'Batal' : 'Cancel', style: 'cancel' },
+        {
+          text: locale === 'id' ? 'Hapus' : 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            mobileRepository.deleteWorkspaceWithOutbox(workspaceId);
+            const remaining = mobileRepository.listWorkspaces().map((ws) => ({
+              id: ws.id,
+              name: ws.name,
+              type: ws.type as WorkspaceType,
+              role: roleForWorkspace(ws.id) as MemberRole,
+              baseCurrency: ws.baseCurrency,
+              paydayDay: ws.paydayDay,
+              paydayWeekendShift: ws.paydayWeekendShift as PaydayWeekendShift,
+            }));
+            const nextActive =
+              activeWorkspaceId === workspaceId ? remaining[0]?.id : activeWorkspaceId;
+            setWorkspaces(remaining, nextActive ?? undefined);
+            if (nextActive) {
+              switchWorkspace(nextActive);
+              void invalidate(nextActive);
+              void syncActiveWorkspaceMobile(nextActive);
+            }
+          },
+        },
+      ],
+    );
   }
 
   async function handleSignOut() {
@@ -129,9 +186,24 @@ export default function WorkspaceSwitcherScreen() {
                 {ws.type.toUpperCase()} · Role: {ws.role} · {ws.baseCurrency}
               </Text>
             </View>
-            {isCurrent ? (
-              <Text style={[styles.activeBadge, { color: tokens.accentText }]}>Active</Text>
-            ) : null}
+            <View style={styles.wsActions}>
+              {isCurrent ? (
+                <Text style={[styles.activeBadge, { color: tokens.accentText }]}>Active</Text>
+              ) : null}
+              {ws.role === 'owner' && workspaces.length > 1 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Hapus ${ws.name}`}
+                  onPress={(event) => {
+                    event.stopPropagation();
+                    handleDeleteWorkspace(ws.id, ws.name);
+                  }}
+                  style={[styles.deleteIconBtn, { borderColor: tokens.borderSubtle }]}
+                >
+                  <Trash2 size={17} color={tokens.expense} strokeWidth={2} />
+                </Pressable>
+              ) : null}
+            </View>
           </Pressable>
         );
       })}
@@ -300,6 +372,15 @@ const styles = StyleSheet.create({
   },
   wsInfo: { gap: 4 },
   wsName: { fontSize: 16, fontWeight: '600' },
+  wsActions: { alignItems: 'center', flexDirection: 'row', gap: 6 },
+  deleteIconBtn: {
+    width: TOUCH_TARGET_MIN_PX,
+    height: TOUCH_TARGET_MIN_PX,
+    borderWidth: 1,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   wsMeta: { fontSize: 12 },
   activeBadge: { fontSize: 12, fontWeight: '700' },
   actionsSection: { gap: spacing.xs, marginTop: 8 },

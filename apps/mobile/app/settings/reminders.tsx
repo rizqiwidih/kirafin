@@ -8,6 +8,8 @@ import {
   useBillsQuery,
   useBudgetsQuery,
   useCategoriesQuery,
+  useDebtsQuery,
+  useHoldingsQuery,
   useTransactionsQuery,
   useWalletsQuery,
 } from '../../src/hooks/useLedgerData';
@@ -34,6 +36,9 @@ export default function RemindersSettingsScreen() {
   const remindRecurringBillsH1 = usePreferencesStore((s) => s.remindRecurringBillsH1);
   const remindBudget80Pct = usePreferencesStore((s) => s.remindBudget80Pct);
   const remindCreditDueH3 = usePreferencesStore((s) => s.remindCreditDueH3);
+  const remindDebts = usePreferencesStore((s) => s.remindDebts);
+  const remindInvestments = usePreferencesStore((s) => s.remindInvestments);
+  const remindWeeklySummary = usePreferencesStore((s) => s.remindWeeklySummary);
   const showAmountInReminderNotif = usePreferencesStore((s) => s.showAmountInReminderNotif);
   const resolvedLocale = usePreferencesStore((s) => s.resolvedLocale);
   const tonePersona = usePreferencesStore((s) => s.tonePersona);
@@ -44,6 +49,8 @@ export default function RemindersSettingsScreen() {
   const budgetsQuery = useBudgetsQuery(activeWorkspaceId, cycleBounds.cycleKey);
   const categoriesQuery = useCategoriesQuery(activeWorkspaceId);
   const txQuery = useTransactionsQuery(activeWorkspaceId);
+  const debtsQuery = useDebtsQuery(activeWorkspaceId);
+  const holdingsQuery = useHoldingsQuery(activeWorkspaceId);
 
   const [permissionGranted, setPermissionGranted] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -77,6 +84,9 @@ export default function RemindersSettingsScreen() {
       remindRecurringBillsH1,
       remindBudget80Pct,
       remindCreditDueH3,
+      remindDebts,
+      remindInvestments,
+      remindWeeklySummary,
       showAmountInReminderNotif,
       bills: (billsQuery.data ?? []).map((b) => ({
         id: b.id,
@@ -101,6 +111,19 @@ export default function RemindersSettingsScreen() {
         categoryName: b.categoryId ? (catMap.get(b.categoryId) ?? 'Category') : 'All Expenses',
         limitMinor: b.limitMinor,
         alertThresholdPct: b.alertThresholdPct,
+      })),
+      debts: (debtsQuery.data ?? []).map((d) => ({
+        id: d.id,
+        personName: d.personName,
+        remainingMinor: d.remainingMinor,
+        dueDate: d.dueDate,
+        kind: d.kind,
+        isSettled: Boolean(d.isSettled),
+      })),
+      holdings: (holdingsQuery.data ?? []).map((h) => ({
+        id: h.id,
+        displayName: h.displayName,
+        symbol: h.symbol,
       })),
       transactions: (txQuery.data ?? []).map((t) => ({
         type: t.type,
@@ -203,6 +226,57 @@ export default function RemindersSettingsScreen() {
           <Switch
             value={remindCreditDueH3}
             onValueChange={(v) => setReminderSettings({ remindCreditDueH3: v })}
+          />
+        </View>
+
+        <View style={styles.switchRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.rowTitle, { color: tokens.textPrimary }]}>
+              {resolvedLocale === 'id' ? 'Utang & piutang' : 'Debts & receivables'}
+            </Text>
+            <Text style={[styles.helper, { color: tokens.textSecondary }]}>
+              {resolvedLocale === 'id'
+                ? 'Pengingat H-1 dan saat sudah lewat jatuh tempo.'
+                : 'H-1 and overdue reminders.'}
+            </Text>
+          </View>
+          <Switch
+            value={remindDebts}
+            onValueChange={(v) => setReminderSettings({ remindDebts: v })}
+          />
+        </View>
+
+        <View style={styles.switchRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.rowTitle, { color: tokens.textPrimary }]}>
+              {resolvedLocale === 'id' ? 'Investasi bulanan' : 'Monthly investments'}
+            </Text>
+            <Text style={[styles.helper, { color: tokens.textSecondary }]}>
+              {resolvedLocale === 'id'
+                ? 'Pengingat cek DCA setiap awal bulan.'
+                : 'Monthly DCA review reminder.'}
+            </Text>
+          </View>
+          <Switch
+            value={remindInvestments}
+            onValueChange={(v) => setReminderSettings({ remindInvestments: v })}
+          />
+        </View>
+
+        <View style={styles.switchRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.rowTitle, { color: tokens.textPrimary }]}>
+              {resolvedLocale === 'id' ? 'Ringkasan mingguan' : 'Weekly summary'}
+            </Text>
+            <Text style={[styles.helper, { color: tokens.textSecondary }]}>
+              {resolvedLocale === 'id'
+                ? 'Setiap Senin pagi, masuk dan keluar 7 hari terakhir.'
+                : 'Every Monday morning, last 7 days in and out.'}
+            </Text>
+          </View>
+          <Switch
+            value={remindWeeklySummary}
+            onValueChange={(v) => setReminderSettings({ remindWeeklySummary: v })}
           />
         </View>
 

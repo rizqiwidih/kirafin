@@ -17,6 +17,9 @@ export const mobileQueryKeys = {
   autoRules: (wsId: string) => ['ws', wsId, 'autoRules'] as const,
   notificationRules: (wsId: string) => ['ws', wsId, 'notificationRules'] as const,
   notificationDrafts: (wsId: string) => ['ws', wsId, 'notificationDrafts'] as const,
+  notificationRawDrafts: (wsId: string) => ['ws', wsId, 'notificationRawDrafts'] as const,
+  notificationAppSettings: (wsId: string) => ['ws', wsId, 'notificationAppSettings'] as const,
+  monthlyNote: (wsId: string, monthKey: string) => ['ws', wsId, 'monthlyNote', monthKey] as const,
   holdings: (wsId: string) => ['ws', wsId, 'holdings'] as const,
   goals: (wsId: string) => ['ws', wsId, 'goals'] as const,
   bills: (wsId: string) => ['ws', wsId, 'bills'] as const,
@@ -193,6 +196,45 @@ export function usePendingDraftsQuery(workspaceId: string | null) {
     queryFn: () => {
       if (!workspaceId) return [];
       return mobileRepository.listPendingNotificationDrafts(workspaceId);
+    },
+  });
+}
+
+export function useMonthlyEvaluationNoteQuery(workspaceId: string | null, monthKey: string) {
+  return useQuery({
+    queryKey: workspaceId
+      ? mobileQueryKeys.monthlyNote(workspaceId, monthKey)
+      : ['ws', 'none', 'monthlyNote', monthKey],
+    enabled: Boolean(workspaceId),
+    queryFn: () => {
+      if (!workspaceId) return null;
+      return mobileRepository.getMonthlyEvaluationNote(workspaceId, monthKey) ?? null;
+    },
+  });
+}
+
+export function useNotificationAppSettingsQuery(workspaceId: string | null) {
+  return useQuery({
+    queryKey: workspaceId
+      ? mobileQueryKeys.notificationAppSettings(workspaceId)
+      : ['ws', 'none', 'notificationAppSettings'],
+    enabled: Boolean(workspaceId),
+    queryFn: () => {
+      if (!workspaceId) return [];
+      return mobileRepository.listNotificationAppSettings(workspaceId);
+    },
+  });
+}
+
+export function usePendingRawDraftsQuery(workspaceId: string | null) {
+  return useQuery({
+    queryKey: workspaceId
+      ? mobileQueryKeys.notificationRawDrafts(workspaceId)
+      : ['ws', 'none', 'notificationRawDrafts'],
+    enabled: Boolean(workspaceId),
+    queryFn: () => {
+      if (!workspaceId) return [];
+      return mobileRepository.listPendingRawNotificationDrafts(workspaceId);
     },
   });
 }

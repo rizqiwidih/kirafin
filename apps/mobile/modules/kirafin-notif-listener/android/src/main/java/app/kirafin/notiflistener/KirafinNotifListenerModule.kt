@@ -3,6 +3,7 @@ package app.kirafin.notiflistener
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
@@ -22,6 +23,23 @@ class KirafinNotifListenerModule : Module() {
         val parsed = ComponentName.unflattenFromString(entry)
         parsed?.flattenToString() == expected || entry.contains(context.packageName)
       }
+    }
+
+    AsyncFunction("listInstalledApps") {
+      val context = appContext.reactContext ?: return@AsyncFunction emptyList<Map<String, Any?>>()
+      val packageManager = context.packageManager
+      packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+        .asSequence()
+        .filter { it.packageName != context.packageName }
+        .map { info ->
+          mapOf(
+            "packageName" to info.packageName,
+            "label" to packageManager.getApplicationLabel(info).toString(),
+            "isSystem" to ((info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0),
+          )
+        }
+        .sortedBy { (it["label"] as String).lowercase() }
+        .toList()
     }
 
     AsyncFunction("openNotificationAccessSettings") {

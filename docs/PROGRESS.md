@@ -60,6 +60,81 @@ Do not revisit these settled decisions unless the project owner explicitly reque
 
 ## 4. Session Log (Append Newest Entry at Top)
 
+### Session 029 (2026-12-05) - Phase 7 static QA
+
+- **Completed:** Verified SQLite migrations 11-13 have concrete SQL definitions (missing constants were caught and restored), fixed monitored-app count override order, and kept sheet/focus polish.
+- **Verification:** Deno parse clean; `deno check` on the migration module passes. Full typecheck/build/device QA still pending.
+- **Next:** run CI typecheck/tests/build and device QA.
+
+### Session 028 (2026-12-05) - Sheet and focus polish
+
+- **Completed:** Dockable sheets now cap at 76% of the window and scroll internally, preventing clipping on short screens. Settings refreshes notification permission and monitored-app counts on screen focus in addition to app foreground.
+- **Verification:** Deno parse clean; no short-screen device test or Android permission flow executed.
+
+### Session 027 (2026-12-05) - Settings permission refresh
+
+- **Completed:** Settings now refreshes notification-access state and app/provider counts when the app returns to the foreground.
+- **Verification:** Deno parse clean; no device permission flow executed.
+
+### Session 026 (2026-12-05) - Settings notification status
+
+- **Completed:** Settings now shows notification-access status and the number of monitored apps, linking directly to the app picker/permission screen.
+- **Verification:** Deno parse clean; device permission refresh not exercised here.
+
+### Session 025 (2026-12-05) - Phase 6 reminder toggles
+
+- **Completed:**
+  - Added preferences for debt/receivable H-1 and overdue reminders, monthly investment DCA reminders, and Monday weekly summaries.
+  - Planner now emits debt, investment, and weekly items; the reminders screen exposes all three toggles and passes debts/holdings into the scheduler.
+  - Weekly summaries use local calendar dates and the last 7 days of income/expense.
+- **Verification:** Deno parse clean; no device notification QA on this device.
+- **Next:** final QA, Android native build, and Play policy review for `QUERY_ALL_PACKAGES`.
+
+### Session 024 (2026-12-05) - Phase 5 notification app picker
+
+- **Completed:**
+  - Added native `listInstalledApps()` (label, package, system flag) and `QUERY_ALL_PACKAGES` declaration. No app icons yet, by request.
+  - Added local `notification_app_settings` (SQLite v13), app-enabled overrides for native allowed packages, and the all-installed-apps picker with search and selection badges.
+  - Unknown selected apps now feed the raw-draft queue; provider rules still parse known bank/e-wallet notifications.
+  - Existing permission, revoke consent, and open Android settings controls remain.
+- **Verification:** Deno parse clean; Android native code not compiled on this device.
+- **Next:** Phase 6 reminder toggles and final device QA.
+
+### Session 023 (2026-12-05) - Phase 4 reports and budget
+
+- **Completed:**
+  - Reports now has the Laporan tab structure: Ringkasan, Kategori, Tren, Anggaran, Kalender, with the range control retained.
+  - Added category spend, budget progress, and a month calendar view.
+  - Added local monthly evaluation notes (SQLite v12) with a save action.
+  - Reports now has a custom header, month navigation, net-cashflow hero, and a floating summary sheet with income, expense, health, and evaluation note.
+  - Budget keeps the existing engine, but its cycle summary now sits in a floating draggable sheet above the tab bar; the Anggaran tab in Reports links to it.
+- **Verification:** Deno parse clean; no typecheck/device QA on this device.
+- **Next:** Phase 5 settings and notification app picker.
+
+### Session 022 (2026-12-05) - Phase 3 transaction drafts
+
+- **Completed:** Added local-only `notification_raw_drafts` (SQLite v11), raw fallback for selected apps without a parser, a pending-notification banner on Transactions, visible kind chips, and raw-draft review/dismiss plus manual-log actions in the notification queue.
+- **Verification:** Deno parse clean; no typecheck/device QA on this device.
+- **Next:** Phase 4 Reports/Budget layout.
+
+### Session 021 (2026-12-05) - Phase 1-2 interaction foundation
+
+- **Completed:**
+  - Added `FlipCard` (tap-only Reanimated flip, reduced-motion aware) and wired it to the wallet card. The back shows wallet type, currency, card last4, recorded balance, and a tap-to-flip-back hint.
+  - Home now uses a plain balance header plus the primary wallet card with a stacked-card backdrop; the four actions (Catat, Transfer, Rutin, Analitik) and the summary cards live inside the floating draggable activity sheet above the tab bar. Wallet screen adds the same stacked-card treatment. Visual V2 palette is unchanged.
+- **Verification:** Deno parse on all changed TS/TSX: 0 errors; `git diff --check` clean. Typecheck/build/device QA not run on this device.
+- **Next:** Phase 3 transactions/draft review, then Phase 4 report/budget layout.
+
+### Session 020 (2026-12-05) - Re-login dedupe, workspace deletion, notification app picker
+
+- **Completed:**
+  - Fixed duplicate workspace creation on re-login by excluding only bootstrap outbox rows from `isWorkspaceEffectivelyEmpty`; real local data still blocks pruning.
+  - Added owner-only workspace deletion in the mobile switcher, with confirmation and last-workspace protection; soft-delete is queued through the outbox.
+  - Reworked notification capture settings into a SAVVR-style picker: search, provider tiles with check badges, monitored count, wallet mapping, revoke consent, and Android settings shortcut.
+  - Base-currency totals now exclude archived/non-base wallets; transaction authorship is enforced by trigger; invite use rolls back on membership failure; draft approval runs in one SQLite transaction.
+- **Verification:** Deno parse on all changed TS/TSX: 0 errors; `git diff --check` clean. Typecheck/tests/build not run on this device.
+- **Next:** run CI gates and device QA; no Supabase SQL is required for this fix.
+
 ### Session 019 (2026-12-04) - Release `v1.0.6` runtime bugfixes (PKCE race, cloud role/sync errors, Hero SVG cutoff)
 
 - **Completed:**
@@ -76,6 +151,8 @@ Do not revisit these settled decisions unless the project owner explicitly reque
   - Migrations 017/018: owner-only `merge_categories` (null-auth reject, anon revoked), immutable `workspaces.created_by` with the deletion-transfer exception, cascade-safe last-owner trigger, workspace-scoped `transaction_splits`, and a stale-write LWW guard on every synced table.
   - Edge functions: ai-proxy/ai-models require `owner`; SSRF helper canonicalizes bracketed/mapped IPv6, blocks private/reserved ranges, and fails closed on DNS; invite redemption rejects soft-deleted workspaces.
   - Auth: mobile callback accepts only the configured `kirafin://auth/callback` with PKCE or OTP (implicit tokens rejected); lockout state hydrates before the PIN gate; reset-PIN requires a fresh sign-in and no longer wipes local synced data.
+  - Login bootstrap pruning no longer creates a second workspace on re-login; the workspace switcher can delete an owned workspace with confirmation, while the last workspace is protected.
+  - Notification capture settings now use a SAVVR-style app picker with search, provider tiles, monitored count, wallet mapping, revoke consent, and an Android settings shortcut.
   - AI rate limiting is scoped per member after authorization; web pull now includes `workspace_members`. Base totals exclude archived/non-base wallets; transaction authorship is enforced by trigger; invite claim rolls back on membership failure; draft approval is one SQLite transaction; partial cloud env fails fast while offline mode still boots.
   - Sync: mobile/web keyset pagination by `(updated_at, id)` with exact server timestamps and no cursor advance on failure; web pulls all phase-2 tables in dependency order; web rewrites the `local-owner` sentinel to the Supabase user at push and never sends it.
   - Web data: invites/creator membership persist via outbox; imports dedupe by hash with a wallet selector and error state; account switch wipes Dexie; health score uses per-category spend (incl. splits), goals, needs, and debt payments; `sanitizeNextPath` rejects encoded/backslash host escapes.
