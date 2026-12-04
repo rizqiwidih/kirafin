@@ -5,13 +5,13 @@ BEGIN;
 
 DO $$
 DECLARE
-  v_owner_id UUID := '0195a000-0000-7000-8000-000000000101';
-  v_member_id UUID := '0195a000-0000-7000-8000-000000000102';
-  v_outsider_id UUID := '0195a000-0000-7000-8000-000000000105';
-  v_new_member_id UUID := '0195a000-0000-7000-8000-000000000106';
-  v_ws_id UUID := '0195a000-0000-7000-8000-000000000201';
-  v_wallet_a UUID := '0195a000-0000-7000-8000-000000000301';
-  v_wallet_b UUID := '0195a000-0000-7000-8000-000000000302';
+  v_owner_id UUID := '0195a000-0000-7000-8000-000000003101';
+  v_member_id UUID := '0195a000-0000-7000-8000-000000003102';
+  v_outsider_id UUID := '0195a000-0000-7000-8000-000000003105';
+  v_new_member_id UUID := '0195a000-0000-7000-8000-000000003106';
+  v_ws_id UUID := '0195a000-0000-7000-8000-000000003201';
+  v_wallet_a UUID := '0195a000-0000-7000-8000-000000003301';
+  v_wallet_b UUID := '0195a000-0000-7000-8000-000000003302';
   v_count INTEGER;
   v_failed BOOLEAN;
 BEGIN
@@ -27,14 +27,14 @@ BEGIN
   VALUES (v_ws_id, 'Shared Household', 'family', v_owner_id);
 
   INSERT INTO public.workspace_members (id, workspace_id, user_id, role)
-  VALUES ('0195a000-0000-7000-8000-000000000402', v_ws_id, v_member_id, 'member');
+  VALUES ('0195a000-0000-7000-8000-000000003402', v_ws_id, v_member_id, 'member');
 
   INSERT INTO public.wallets (id, workspace_id, name, type, opening_balance_minor, cached_balance_minor) VALUES
     (v_wallet_a, v_ws_id, 'Household Bank', 'bank', 10000000, 10000000),
     (v_wallet_b, v_ws_id, 'Daily Cash', 'cash', 500000, 500000);
 
   INSERT INTO public.transactions (id, workspace_id, wallet_id, type, amount_minor, base_amount_minor, occurred_at, created_by)
-  VALUES ('0195a000-0000-7000-8000-000000000501', v_ws_id, v_wallet_a, 'expense', 15000, 15000, now(), v_owner_id);
+  VALUES ('0195a000-0000-7000-8000-000000003501', v_ws_id, v_wallet_a, 'expense', 15000, 15000, now(), v_owner_id);
 
   INSERT INTO public.workspace_ai_configs (
     workspace_id, base_url, encrypted_api_key, encryption_iv, encryption_tag,
@@ -54,13 +54,13 @@ BEGIN
   END IF;
 
   INSERT INTO public.transactions (id, workspace_id, wallet_id, type, amount_minor, base_amount_minor, occurred_at, created_by)
-  VALUES ('0195a000-0000-7000-8000-000000000502', v_ws_id, v_wallet_b, 'expense', 5000, 5000, now(), v_member_id);
+  VALUES ('0195a000-0000-7000-8000-000000003502', v_ws_id, v_wallet_b, 'expense', 5000, 5000, now(), v_member_id);
 
   -- 2. A member cannot manage membership, invites, or workspace settings.
   v_failed := FALSE;
   BEGIN
     INSERT INTO public.workspace_members (id, workspace_id, user_id, role)
-    VALUES ('0195a000-0000-7000-8000-000000000403', v_ws_id, v_new_member_id, 'member');
+    VALUES ('0195a000-0000-7000-8000-000000003403', v_ws_id, v_new_member_id, 'member');
   EXCEPTION WHEN insufficient_privilege THEN
     v_failed := TRUE;
   END;
@@ -71,7 +71,7 @@ BEGIN
   v_failed := FALSE;
   BEGIN
     INSERT INTO public.workspace_invites (id, workspace_id, invite_code, role, created_by, expires_at)
-    VALUES ('0195a000-0000-7000-8000-000000000601', v_ws_id, 'KRF-MEMBER', 'member', v_member_id, now() + interval '1 day');
+    VALUES ('0195a000-0000-7000-8000-000000003601', v_ws_id, 'KRF-MEMBER', 'member', v_member_id, now() + interval '1 day');
   EXCEPTION WHEN insufficient_privilege THEN
     v_failed := TRUE;
   END;
@@ -92,10 +92,10 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub', v_owner_id::text, true);
 
   INSERT INTO public.workspace_members (id, workspace_id, user_id, role)
-  VALUES ('0195a000-0000-7000-8000-000000000404', v_ws_id, v_new_member_id, 'member');
+  VALUES ('0195a000-0000-7000-8000-000000003404', v_ws_id, v_new_member_id, 'member');
 
   INSERT INTO public.workspace_invites (id, workspace_id, invite_code, role, created_by, expires_at)
-  VALUES ('0195a000-0000-7000-8000-000000000602', v_ws_id, 'KRF-OWNER1', 'member', v_owner_id, now() + interval '1 day');
+  VALUES ('0195a000-0000-7000-8000-000000003602', v_ws_id, 'KRF-OWNER1', 'member', v_owner_id, now() + interval '1 day');
 
   -- 4. The last owner cannot demote themselves.
   v_failed := FALSE;
