@@ -1,6 +1,7 @@
-import { radii, spacing } from '@kirafin/ui';
+import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScreenHeader } from '../../src/components/v2/Headers';
 import { helpDoc } from '../../src/content/legal/help';
 import { privacyDoc } from '../../src/content/legal/privacy';
 import { termsDoc } from '../../src/content/legal/terms';
@@ -27,15 +28,19 @@ export default function LegalDocScreen() {
         accessibilityRole="button"
         accessibilityLabel="Back"
         onPress={() => router.back()}
-        style={styles.back}
+        style={[
+          styles.back,
+          {
+            backgroundColor: tokens.surfaceElevated,
+            borderColor: tokens.borderSubtle,
+            borderRadius: radii.pill,
+          },
+        ]}
       >
         <Text style={[styles.backText, { color: tokens.accentText }]}>Back</Text>
       </Pressable>
 
-      <Text style={[styles.title, { color: tokens.textPrimary }]}>{document.title}</Text>
-      <Text style={[styles.meta, { color: tokens.textMuted }]}>
-        Last updated {document.lastUpdated}
-      </Text>
+      <ScreenHeader title={document.title} subtitle={`Last updated ${document.lastUpdated}`} />
 
       <View
         style={[
@@ -43,7 +48,7 @@ export default function LegalDocScreen() {
           {
             backgroundColor: tokens.surface,
             borderColor: tokens.borderSubtle,
-            borderRadius: radii.md,
+            borderRadius: radii.card,
             padding: spacing.md,
           },
         ]}
@@ -61,10 +66,14 @@ export default function LegalDocScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { gap: spacing.md, paddingBottom: 40 },
-  back: { minHeight: 44, justifyContent: 'center' },
+  back: {
+    minHeight: TOUCH_TARGET_MIN_PX,
+    borderWidth: 1,
+    paddingHorizontal: spacing.md,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+  },
   backText: { fontSize: 13, fontWeight: '600' },
-  title: { fontSize: 22, fontWeight: '700' },
-  meta: { fontSize: 12 },
-  card: { borderWidth: 1, gap: 12 },
+  card: { borderWidth: 1, gap: spacing.sm },
   body: { fontSize: 14, lineHeight: 21 },
 });

@@ -6,6 +6,7 @@ import {
   DEFAULT_BALANCE_MASK,
   detectLatteFactorAndAnomalies,
   formatMoney,
+  getLocalDateParts,
   getPaydayCycleBounds,
 } from '@kirafin/core';
 import Link from 'next/link';
@@ -32,17 +33,23 @@ export default function WebReportsPage() {
         return;
       }
       const db = getWebDb();
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getLocalDateParts(new Date().toISOString()).isoDate;
       const cycle = getPaydayCycleBounds({
         referenceIsoUtc: new Date().toISOString(),
         paydayDay: ws.paydayDay,
+        weekendShift: ws.paydayWeekendShift ?? 'none',
       });
-      const [wallets, txs, bills] = await Promise.all([
-        repo.listWallets({ workspaceId: ws.id, role: 'owner', userId: 'local-owner' }),
-        repo.listTransactions({ workspaceId: ws.id, role: 'owner', userId: 'local-owner' }),
-        repo.listBills(ws.id),
-      ]);
-      const budgets = await db.budgets.where('workspaceId').equals(ws.id).toArray();
+      const [wallets, txs, bills, budgets, categories, goals, debtPayments, splits] =
+        await Promise.all([
+          repo.listWallets({ workspaceId: ws.id, role: 'owner', userId: 'local-owner' }),
+          repo.listTransactions({ workspaceId: ws.id, role: 'owner', userId: 'local-owner' }),
+          repo.listBills(ws.id),
+          db.budgets.where('workspaceId').equals(ws.id).toArray(),
+          db.categories.where('workspaceId').equals(ws.id).toArray(),
+          db.goals.where('workspaceId').equals(ws.id).toArray(),
+          db.debtPayments.where('workspaceId').equals(ws.id).toArray(),
+          db.transactionSplits.where('workspaceId').equals(ws.id).toArray(),
+        ]);
 
       const liquidMinor = wallets
         .filter((w) => w.type !== 'credit_card')
@@ -60,22 +67,71 @@ export default function WebReportsPage() {
 
       const monthKey = today.slice(0, 7);
       const monthIncome = txs
-        .filter((t) => t.type === 'income' && t.occurredAt.slice(0, 7) === monthKey)
+        .filter(
+          (t) =>
+            t.type === 'income' && getLocalDateParts(t.occurredAt).isoDate.slice(0, 7) === monthKey,
+        )
         .reduce((s, t) => s + t.baseAmountMinor, 0);
       const monthExpense = txs
-        .filter((t) => t.type === 'expense' && t.occurredAt.slice(0, 7) === monthKey)
+        .filter(
+          (t) =>
+            t.type === 'expense' &&
+            getLocalDateParts(t.occurredAt).isoDate.slice(0, 7) === monthKey,
+        )
         .reduce((s, t) => s + t.baseAmountMinor, 0);
+
+      // Per-category spend for the month, including split children.
+      const txById = new Map(txs.map((tx) => [tx.id, tx]));
+      const spendByCategory = new Map<string, number>();
+      const addSpend = (categoryId: string | null, amountMinor: number) => {
+        if (!categoryId) return;
+        spendByCategory.set(categoryId, (spendByCategory.get(categoryId) ?? 0) + amountMinor);
+      };
+      for (const tx of txs) {
+        if (tx.type !== 'expense' || tx.deletedAt || tx.isSplitParent) continue;
+        if (getLocalDateParts(tx.occurredAt).isoDate.slice(0, 7) !== monthKey) continue;
+        addSpend(tx.categoryId, tx.baseAmountMinor);
+      }
+      for (const split of splits) {
+        if (split.deletedAt) continue;
+        const parent = txById.get(split.transactionId);
+        if (!parent || getLocalDateParts(parent.occurredAt).isoDate.slice(0, 7) !== monthKey)
+          continue;
+        addSpend(split.categoryId, split.amountMinor);
+      }
+
+      const budgetsWithSpend = budgets.flatMap((budget) => {
+        if (budget.deletedAt || budget.cycleKey !== monthKey || !budget.categoryId) return [];
+        return [
+          {
+            limitMinor: budget.limitMinor,
+            spentMinor: spendByCategory.get(budget.categoryId) ?? 0,
+          },
+        ];
+      });
+
+      const needsCategoryIds = new Set(
+        categories.filter((c) => c.budgetBucket === 'needs').map((c) => c.id),
+      );
+      let monthlyNeedsMinor = 0;
+      for (const [categoryId, amountMinor] of spendByCategory) {
+        if (needsCategoryIds.has(categoryId)) monthlyNeedsMinor += amountMinor;
+      }
+
+      const emergencySavedMinor = goals
+        .filter((goal) => !goal.deletedAt && goal.isEmergencyFund)
+        .reduce((sum, goal) => sum + goal.savedMinor, 0);
+      const monthlyDebtPaymentMinor = debtPayments
+        .filter((payment) => !payment.deletedAt && payment.paidAt.slice(0, 7) === monthKey)
+        .reduce((sum, payment) => sum + payment.amountMinor, 0);
 
       const score = calculateFinancialHealthScore({
         monthlyIncomeMinor: monthIncome,
         monthlyExpenseMinor: monthExpense,
-        budgetsWithSpend: budgets.map((b) => ({
-          limitMinor: b.limitMinor,
-          spentMinor: monthExpense,
-        })),
-        emergencySavedMinor: 0,
-        monthlyNeedsMinor: monthExpense,
-        monthlyDebtPaymentMinor: 0,
+        budgetsWithSpend,
+        emergencySavedMinor,
+        monthlyNeedsMinor,
+        monthlyDebtPaymentMinor,
       });
       setHealthScore(score.totalScore);
       setBreakdownText(
@@ -95,40 +151,45 @@ export default function WebReportsPage() {
   return (
     <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)]">
       <header className="border-b border-[var(--border-subtle)] bg-[var(--surface)]">
-        <div className="mx-auto flex max-w-[1024px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <h1 className="text-lg font-bold">Reports, Forecast & Health Score</h1>
+        <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <div>
+            <p className="font-serif-accent text-lg text-[var(--accent-text)]">
+              The shape of your month.
+            </p>
+            <h1 className="text-lg font-bold">Reports, Forecast & Health Score</h1>
+          </div>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => setIsVisible((v) => !v)}
-              className="min-h-[44px] cursor-pointer rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
+              className="min-h-[44px] cursor-pointer rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
             >
               {isVisible ? 'Hide Numbers' : 'Show Numbers'}
             </button>
             <Link
               href="/"
-              className="inline-flex min-h-[44px] items-center rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
+              className="inline-flex min-h-[44px] items-center rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
             >
               Dashboard
             </Link>
           </div>
         </div>
       </header>
-      <main className="mx-auto grid max-w-[1024px] gap-5 px-4 py-6 sm:grid-cols-2 sm:px-6">
+      <main className="mx-auto grid w-full max-w-[1200px] gap-5 px-5 py-6 sm:grid-cols-2">
         {loading ? (
-          <section className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5 text-sm">
+          <section className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5 text-sm">
             Calculating analytics...
           </section>
         ) : (
           <>
-            <section className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
+            <section className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
               <h2 className="text-sm font-semibold text-[var(--text-secondary)]">
                 Financial Health Score
               </h2>
               <p className="mt-2 text-3xl font-bold">{healthScore} / 100</p>
               <p className="mt-2 text-xs text-[var(--text-muted)]">{breakdownText}</p>
             </section>
-            <section className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
+            <section className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
               <h2 className="text-sm font-semibold text-[var(--text-secondary)]">
                 Projected Balance Through Payday
               </h2>
@@ -141,7 +202,7 @@ export default function WebReportsPage() {
                   : 'No deficit projected through next payday.'}
               </p>
             </section>
-            <section className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5 sm:col-span-2">
+            <section className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5 sm:col-span-2">
               <h2 className="text-sm font-semibold text-[var(--text-secondary)]">
                 Latte Factor & Fee Leaks (Active Month)
               </h2>

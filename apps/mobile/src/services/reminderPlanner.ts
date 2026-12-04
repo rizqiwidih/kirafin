@@ -1,6 +1,7 @@
 import {
   formatDynamicCopy,
   formatMoney,
+  getLocalDateParts,
   type Locale,
   type TonePersona,
   type WalletType,
@@ -128,8 +129,8 @@ export function planScheduledReminders(
           (tx) =>
             !tx.deletedAt &&
             tx.type === 'expense' &&
-            tx.occurredAt.slice(0, 10) >= input.cycleStartDate &&
-            tx.occurredAt.slice(0, 10) <= input.cycleEndDate &&
+            getLocalDateParts(tx.occurredAt).isoDate >= input.cycleStartDate &&
+            getLocalDateParts(tx.occurredAt).isoDate <= input.cycleEndDate &&
             (budget.categoryId === null || tx.categoryId === budget.categoryId),
         )
         .reduce((sum, tx) => sum + tx.baseAmountMinor, 0);

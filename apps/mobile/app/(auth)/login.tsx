@@ -1,4 +1,4 @@
-import { getUiCopy, type WorkspaceType } from '@kirafin/core';
+import { getUiCopy, type PaydayWeekendShift, type WorkspaceType } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
@@ -134,6 +134,7 @@ export default function MobileLoginScreen() {
         role: 'owner' as const,
         baseCurrency: ws.baseCurrency,
         paydayDay: ws.paydayDay,
+        paydayWeekendShift: ws.paydayWeekendShift as PaydayWeekendShift,
       }));
       setWorkspaces(freshList, freshList[0]?.id);
       void triggerHaptic('warning');
@@ -154,7 +155,7 @@ export default function MobileLoginScreen() {
             {
               backgroundColor: tokens.surface,
               borderColor: tokens.borderSubtle,
-              borderRadius: radii.md,
+              borderRadius: radii.card,
               padding: spacing.lg,
             },
           ]}
@@ -265,7 +266,7 @@ export default function MobileLoginScreen() {
                 backgroundColor: tokens.surface,
                 borderColor: tokens.borderControl,
                 color: tokens.textPrimary,
-                borderRadius: radii.sm,
+                borderRadius: radii.control,
               },
             ]}
           />
@@ -287,7 +288,7 @@ export default function MobileLoginScreen() {
                 backgroundColor: tokens.surface,
                 borderColor: tokens.borderControl,
                 color: tokens.textPrimary,
-                borderRadius: radii.sm,
+                borderRadius: radii.control,
               },
             ]}
           />
@@ -300,7 +301,7 @@ export default function MobileLoginScreen() {
               {
                 backgroundColor: tokens.surface,
                 borderColor: tokens.expense,
-                borderRadius: radii.sm,
+                borderRadius: radii.control,
               },
             ]}
           >
@@ -364,19 +365,19 @@ const styles = StyleSheet.create({
   content: { gap: spacing.md, paddingTop: spacing.xl, paddingBottom: 40 },
   signedInCard: { borderWidth: 1, gap: 8 },
   rowCenter: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 24 },
-  subtitle: { fontFamily: 'SpaceGrotesk_400Regular', fontSize: 14, lineHeight: 20 },
+  title: { fontFamily: 'Sora_700Bold', fontSize: 28, lineHeight: 32, letterSpacing: -0.4 },
+  subtitle: { fontFamily: 'Sora_400Regular', fontSize: 14, lineHeight: 20 },
   fieldGroup: { gap: 6 },
-  label: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 13 },
+  label: { fontFamily: 'Sora_600SemiBold', fontSize: 13 },
   input: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
     paddingHorizontal: 14,
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 15,
   },
   errorBox: { borderWidth: 1, padding: 12 },
-  errorText: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 13, lineHeight: 19 },
+  errorText: { fontFamily: 'Sora_600SemiBold', fontSize: 13, lineHeight: 19 },
   primaryBtn: {
     minHeight: 50,
     justifyContent: 'center',
@@ -390,12 +391,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 20,
   },
-  btnText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 14 },
+  btnText: { fontFamily: 'Sora_700Bold', fontSize: 14 },
   linkBtn: {
     minHeight: TOUCH_TARGET_MIN_PX,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 16,
   },
-  linkText: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 14 },
+  linkText: { fontFamily: 'Sora_600SemiBold', fontSize: 14 },
 });

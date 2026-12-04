@@ -1,9 +1,9 @@
 import {
-  DEFAULT_BALANCE_MASK,
   formatDateHeaderLabel,
   formatDateTimeLabel,
   formatMoney,
   formatTimeLabel,
+  getLocalDateParts,
   getUiCopy,
   translateCategoryLabel,
 } from '@kirafin/core';
@@ -15,13 +15,15 @@ import {
   ArrowUpRight,
   Copy,
   Search,
+  SlidersHorizontal,
   Trash2,
 } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DuplicateSuggestions } from '../../src/components/DuplicateSuggestions';
 import { EmptyStateCard, ErrorStateCard, LoadingStateCard } from '../../src/components/StateViews';
+import { FilterSheet } from '../../src/components/v2/FilterSheet';
 import { WhiteBottomSheet } from '../../src/components/WhiteBottomSheet';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
@@ -31,7 +33,7 @@ import {
   useTransactionsQuery,
   useWalletsQuery,
 } from '../../src/hooks/useLedgerData';
-import { usePreferencesStore, usePrivacyStore, useSessionStore } from '../../src/stores';
+import { usePreferencesStore, useSessionStore } from '../../src/stores';
 import { triggerHaptic } from '../../src/utils/haptics';
 import { canUseLedger } from '../../src/workspace/permissions';
 
@@ -52,7 +54,6 @@ export default function TransactionsScreen() {
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const activeRole = useSessionStore((s) => s.activeRole);
   const userId = useSessionStore((s) => s.user.id);
-  const isBalanceVisible = usePrivacyStore((s) => s.isBalanceVisible);
   const locale = usePreferencesStore((s) => s.resolvedLocale);
   const invalidate = useInvalidateWorkspace();
   const copy = getUiCopy(locale);
@@ -63,16 +64,33 @@ export default function TransactionsScreen() {
 
   const [search, setSearch] = useState('');
   const [filterKind, setFilterKind] = useState<FilterKind>('all');
+  const [walletFilter, setWalletFilter] = useState('all');
+  const [filterOpen, setFilterOpen] = useState(false);
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null);
 
   const transactions = transactionsQuery.data ?? [];
   const categories = categoriesQuery.data ?? [];
   const wallets = walletsQuery.data ?? [];
+
+  const prevWorkspaceIdRef = useRef(activeWorkspaceId);
+  useEffect(() => {
+    if (prevWorkspaceIdRef.current !== activeWorkspaceId) {
+      prevWorkspaceIdRef.current = activeWorkspaceId;
+      setWalletFilter('all');
+    }
+  }, [activeWorkspaceId]);
+
+  useEffect(() => {
+    if (walletFilter !== 'all' && !wallets.some((wallet) => wallet.id === walletFilter)) {
+      setWalletFilter('all');
+    }
+  }, [walletFilter, wallets]);
   const categoryMap = new Map(categories.map((c) => [c.id, c.name]));
   const walletMap = new Map(wallets.map((w) => [w.id, w.name]));
 
   const filtered = transactions.filter((tx) => {
     if (filterKind !== 'all' && tx.type !== filterKind) return false;
+    if (walletFilter !== 'all' && tx.walletId !== walletFilter) return false;
     if (search.trim()) {
       const q = search.trim().toLowerCase();
       const cat = tx.categoryId ? (categoryMap.get(tx.categoryId) ?? '') : '';
@@ -84,7 +102,7 @@ export default function TransactionsScreen() {
 
   const groupsMap = new Map<string, typeof filtered>();
   for (const tx of filtered) {
-    const dayKey = tx.occurredAt.slice(0, 10);
+    const dayKey = getLocalDateParts(tx.occurredAt).isoDate;
     const group = groupsMap.get(dayKey) ?? [];
     group.push(tx);
     groupsMap.set(dayKey, group);
@@ -132,7 +150,7 @@ export default function TransactionsScreen() {
       >
         <Text
           style={{
-            fontFamily: 'SpaceGrotesk_700Bold',
+            fontFamily: 'Sora_700Bold',
             fontSize: 22,
             letterSpacing: -0.4,
             color: tokens.textPrimary,
@@ -164,42 +182,55 @@ export default function TransactionsScreen() {
             style={[styles.searchInput, { color: tokens.textPrimary }]}
           />
         </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipsRow}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            void triggerHaptic('light');
+            setFilterOpen(true);
+          }}
+          style={[
+            styles.filterButton,
+            {
+              backgroundColor: tokens.surface,
+              borderColor: tokens.borderSubtle,
+              borderRadius: radii.control,
+            },
+          ]}
         >
-          {(['all', 'expense', 'income', 'transfer', 'adjustment'] as const).map((kind) => {
-            const active = filterKind === kind;
-            return (
-              <Pressable
-                key={kind}
-                accessibilityRole="button"
-                onPress={() => {
-                  void triggerHaptic('light');
-                  setFilterKind(kind);
-                }}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: active ? tokens.accent : tokens.surface,
-                    borderColor: active ? tokens.accent : tokens.borderSubtle,
-                    borderRadius: radii.full,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    { color: active ? tokens.onAccent : tokens.textSecondary },
-                  ]}
-                >
-                  {FILTER_LABELS[kind][locale]}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+          <SlidersHorizontal size={16} color={tokens.textPrimary} strokeWidth={1.8} />
+          <Text style={[styles.filterText, { color: tokens.textPrimary }]}>
+            {locale === 'id' ? 'Filter' : 'Filters'}
+          </Text>
+          {filterKind !== 'all' || walletFilter !== 'all' ? (
+            <View style={[styles.filterDot, { backgroundColor: tokens.accent }]} />
+          ) : null}
+        </Pressable>
+
+        <FilterSheet
+          visible={filterOpen}
+          onClose={() => setFilterOpen(false)}
+          kinds={(['all', 'expense', 'income', 'transfer', 'adjustment'] as const).map((kind) => ({
+            value: kind,
+            label: FILTER_LABELS[kind][locale],
+          }))}
+          kind={filterKind}
+          onKind={(value) => setFilterKind(value as FilterKind)}
+          wallets={[
+            { value: 'all', label: locale === 'id' ? 'Semua dompet' : 'All wallets' },
+            ...wallets
+              .filter((wallet) => !wallet.deletedAt)
+              .map((wallet) => ({
+                value: wallet.id,
+                label: wallet.name,
+              })),
+          ]}
+          walletId={walletFilter}
+          onWallet={setWalletFilter}
+          onReset={() => {
+            setFilterKind('all');
+            setWalletFilter('all');
+          }}
+        />
       </View>
 
       <ScrollView
@@ -334,9 +365,7 @@ export default function TransactionsScreen() {
                         </Text>
                       </View>
                       <Text style={[styles.rowAmount, { color: amountColor }]}>
-                        {isBalanceVisible
-                          ? `${sign}${formatMoney(tx.amountMinor, tx.currencyCode)}`
-                          : DEFAULT_BALANCE_MASK}
+                        {`${sign}${formatMoney(tx.amountMinor, tx.currencyCode)}`}
                       </Text>
                     </Pressable>
                   );
@@ -379,9 +408,7 @@ export default function TransactionsScreen() {
                 {locale === 'id' ? 'Nominal' : 'Amount'}
               </Text>
               <Text style={[styles.sheetAmount, { color: tokens.sheetTextPrimary }]}>
-                {isBalanceVisible
-                  ? formatMoney(selectedTx.amountMinor, selectedTx.currencyCode)
-                  : DEFAULT_BALANCE_MASK}
+                {formatMoney(selectedTx.amountMinor, selectedTx.currencyCode)}
               </Text>
             </View>
 
@@ -440,9 +467,19 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 14,
   },
+  filterButton: {
+    minHeight: 44,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  filterText: { fontSize: 13, fontWeight: '600' },
+  filterDot: { width: 6, height: 6, borderRadius: 3 },
   chipsRow: { gap: TOUCH_TARGET_GAP_MIN_PX },
   chip: {
     minHeight: TOUCH_TARGET_MIN_PX - 4,
@@ -450,11 +487,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     justifyContent: 'center',
   },
-  chipText: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 13, fontWeight: '600' },
+  chipText: { fontFamily: 'Sora_600SemiBold', fontSize: 13, fontWeight: '600' },
   listContent: { gap: spacing.md, paddingBottom: 96 },
   dayGroup: { gap: 6 },
   dayHeader: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 12,
     fontWeight: '600',
     paddingHorizontal: 2,
@@ -475,18 +512,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   rowText: { flex: 1, gap: 2 },
-  rowTitle: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 14, fontWeight: '600' },
-  rowMeta: { fontFamily: 'SpaceGrotesk_400Regular', fontSize: 12 },
+  rowTitle: { fontFamily: 'Sora_600SemiBold', fontSize: 14, fontWeight: '600' },
+  rowMeta: { fontFamily: 'Sora_400Regular', fontSize: 12 },
   rowAmount: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 14,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   sheetDetailCard: { gap: 4 },
-  sheetLabel: { fontFamily: 'SpaceGrotesk_500Medium', fontSize: 12 },
+  sheetLabel: { fontFamily: 'Sora_500Medium', fontSize: 12 },
   sheetAmount: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 24,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
@@ -500,5 +537,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  btnText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 14, fontWeight: '700' },
+  btnText: { fontFamily: 'Sora_700Bold', fontSize: 14, fontWeight: '700' },
 });

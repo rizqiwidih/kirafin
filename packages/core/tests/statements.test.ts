@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   exportTransactionsToCsv,
   exportTransactionsToXlsxBytes,
+  extractTextFromPdfBytes,
   generateMonthlyReportPdfBytes,
   parseCsvStatementRows,
   parseIndonesianBankPdfText,
@@ -41,6 +42,41 @@ describe('@kirafin/core CSV, XLSX, and Indonesian Bank PDF statements', () => {
     expect(exportedCsv).toContain('28000');
   });
 
+  it('parses quoted CSV fields with negative amounts and extracts generated PDF text', () => {
+    const csv = ['Date,Description,Amount', '2026-12-01,"Kopi, Kenangan",-28000'].join('\n');
+    const imported = parseCsvStatementRows(csv);
+    expect(imported).toHaveLength(1);
+    expect(imported[0]?.description).toBe('Kopi, Kenangan');
+    expect(imported[0]?.type).toBe('expense');
+    expect(imported[0]?.amountMinor).toBe(28_000);
+
+    const pdfBytes = generateMonthlyReportPdfBytes({
+      workspaceName: 'Personal',
+      cycleLabel: '2026-12',
+      totalIncomeMinor: 0,
+      totalExpenseMinor: 145_000,
+      rows: [
+        {
+          id: 'tx-1',
+          occurredAt: '2026-12-01T00:00:00.000Z',
+          walletName: 'Mandiri',
+          categoryName: 'Groceries',
+          type: 'expense',
+          amountMinor: 145_000,
+          feeMinor: 0,
+          currencyCode: 'IDR',
+          merchantName: 'Superindo',
+          note: '',
+          source: 'manual',
+        },
+      ],
+    });
+    const extracted = extractTextFromPdfBytes(pdfBytes);
+    expect(extracted.isEncrypted).toBe(false);
+    expect(extracted.extractedText).toContain('Superindo');
+    expect(extracted.extractedText).toContain('Kirafin Monthly Statement');
+  });
+
   it('round-trips standard XLSX OOXML workbooks and computes stable dedupe hashes', () => {
     const sampleRows = [
       {
@@ -64,6 +100,8 @@ describe('@kirafin/core CSV, XLSX, and Indonesian Bank PDF statements', () => {
     expect(parsedBack[0]?.amountMinor).toBe(145_000);
     expect(parsedBack[0]?.description).toBe('Superindo');
     expect(parsedBack[0]?.dedupeHash).toMatch(/^stmt_[0-9a-f]{16}$/);
+    // Re-parsing the same bytes must produce the same dedupe hash.
+    expect(parseXlsxStatementBytes(xlsxBytes)[0]?.dedupeHash).toBe(parsedBack[0]?.dedupeHash);
   });
 
   it('parses BCA/Mandiri/BRI/BNI tabular e-statement text and generates printable PDF bytes', () => {

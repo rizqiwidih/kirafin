@@ -1,6 +1,10 @@
 export interface CoupleSummaryInput {
   readonly goals: ReadonlyArray<{ targetMinor: number; savedMinor: number }>;
-  readonly wallets: ReadonlyArray<{ cachedBalanceMinor: number; includeInTotalBalance: boolean }>;
+  readonly wallets: ReadonlyArray<{
+    cachedBalanceMinor: number;
+    includeInTotalBalance: boolean;
+    isArchived?: boolean;
+  }>;
   readonly cycleTransactions: ReadonlyArray<{ amountMinor: number; type: string }>;
 }
 
@@ -18,7 +22,7 @@ export function coupleSummary(input: CoupleSummaryInput): {
 
   let sharedTotalMinor = 0;
   for (const wallet of input.wallets) {
-    if (wallet.includeInTotalBalance) {
+    if (wallet.includeInTotalBalance && !wallet.isArchived) {
       sharedTotalMinor += wallet.cachedBalanceMinor;
     }
   }

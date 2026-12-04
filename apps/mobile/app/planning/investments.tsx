@@ -1,13 +1,9 @@
-import {
-  type AssetClass,
-  DEFAULT_BALANCE_MASK,
-  evaluateInvestmentPortfolio,
-  formatMoney,
-} from '@kirafin/core';
+import { type AssetClass, evaluateInvestmentPortfolio, formatMoney } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { EmptyStateCard, ErrorStateCard, LoadingStateCard } from '../../src/components/StateViews';
+import { SectionHeader } from '../../src/components/v2/Headers';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import {
@@ -17,7 +13,7 @@ import {
   useWalletsQuery,
 } from '../../src/hooks/useLedgerData';
 import { refreshFreeMarketRatesIfStale } from '../../src/services/marketRatesClient';
-import { usePreferencesStore, usePrivacyStore, useSessionStore } from '../../src/stores';
+import { usePreferencesStore, useSessionStore } from '../../src/stores';
 
 const ASSET_CLASSES: ReadonlyArray<{ id: AssetClass; labelId: string; labelEn: string }> = [
   { id: 'gold', labelId: 'Emas', labelEn: 'Gold' },
@@ -35,7 +31,6 @@ export default function InvestmentsScreen() {
   const locale = usePreferencesStore((s) => s.resolvedLocale);
   const isId = locale === 'id';
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
-  const isBalanceVisible = usePrivacyStore((s) => s.isBalanceVisible);
   const invalidate = useInvalidateWorkspace();
 
   const holdingsQuery = useHoldingsQuery(activeWorkspaceId);
@@ -167,9 +162,7 @@ export default function InvestmentsScreen() {
       >
         <Text style={[styles.label, { color: tokens.textSecondary }]}>Total Portfolio Value</Text>
         <Text style={[styles.heroAmount, { color: tokens.textPrimary }]}>
-          {isBalanceVisible
-            ? formatMoney(summary.totalMarketValueMinor, 'IDR')
-            : DEFAULT_BALANCE_MASK}
+          {formatMoney(summary.totalMarketValueMinor, 'IDR')}
         </Text>
         <Text
           style={[
@@ -178,9 +171,7 @@ export default function InvestmentsScreen() {
           ]}
         >
           Unrealized P&amp;L:{' '}
-          {isBalanceVisible
-            ? `${formatMoney(summary.totalUnrealizedPnlMinor, 'IDR', { showPlusSign: true })} (${(summary.totalUnrealizedPnlBps / 100).toFixed(2)}%)`
-            : DEFAULT_BALANCE_MASK}
+          {`${formatMoney(summary.totalUnrealizedPnlMinor, 'IDR', { showPlusSign: true })} (${(summary.totalUnrealizedPnlBps / 100).toFixed(2)}%)`}
         </Text>
         <Pressable
           accessibilityRole="button"
@@ -210,9 +201,7 @@ export default function InvestmentsScreen() {
       <View
         style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.borderSubtle }]}
       >
-        <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-          {isId ? 'Tambah Aset Investasi' : 'Add Asset Holding'}
-        </Text>
+        <SectionHeader title={isId ? 'Tambah Aset Investasi' : 'Add Asset Holding'} />
         <View style={styles.chipRow}>
           {ASSET_CLASSES.map((ac) => {
             const active = assetClass === ac.id;
@@ -346,8 +335,7 @@ export default function InvestmentsScreen() {
               </Text>
             </View>
             <Text style={[styles.bodyText, { color: tokens.textPrimary }]}>
-              Qty {item.quantity} | Value:{' '}
-              {isBalanceVisible ? formatMoney(item.marketValueMinor, 'IDR') : DEFAULT_BALANCE_MASK}
+              Qty {item.quantity} | Value: {formatMoney(item.marketValueMinor, 'IDR')}
             </Text>
             <Text
               style={[
@@ -355,10 +343,7 @@ export default function InvestmentsScreen() {
                 { color: item.unrealizedPnlMinor >= 0 ? tokens.income : tokens.expense },
               ]}
             >
-              P&amp;L:{' '}
-              {isBalanceVisible
-                ? formatMoney(item.unrealizedPnlMinor, 'IDR', { showPlusSign: true })
-                : DEFAULT_BALANCE_MASK}
+              P&amp;L: {formatMoney(item.unrealizedPnlMinor, 'IDR', { showPlusSign: true })}
             </Text>
             <View style={styles.rowGap}>
               <TextInput
@@ -416,7 +401,7 @@ const styles = StyleSheet.create({
   },
   card: {
     borderWidth: 1,
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
     padding: spacing.md,
     gap: spacing.xs,
   },
@@ -449,7 +434,7 @@ const styles = StyleSheet.create({
   chip: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    borderRadius: radii.sm,
+    borderRadius: radii.full,
     paddingHorizontal: 12,
     justifyContent: 'center',
   },
@@ -473,7 +458,7 @@ const styles = StyleSheet.create({
   },
   primaryBtn: {
     minHeight: TOUCH_TARGET_MIN_PX,
-    borderRadius: radii.md,
+    borderRadius: radii.full,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: spacing.xs,

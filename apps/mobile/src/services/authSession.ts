@@ -14,7 +14,7 @@ import {
 } from '../stores';
 import {
   formatFriendlyAuthError,
-  hasAuthCallbackPayload,
+  isConfiguredAuthCallbackUrl,
   parseAuthCallbackParams,
 } from './authCallbackParser';
 import { clearStoredPin } from './pinSecurity';
@@ -163,11 +163,12 @@ export async function resendSignupConfirmation(email: string) {
 }
 
 export async function completeAuthFromUrl(url: string): Promise<boolean> {
-  const parsed = parseAuthCallbackParams(url);
-  if (!hasAuthCallbackPayload(parsed)) {
-    return false;
+  const scheme = process.env.EXPO_PUBLIC_APP_SCHEME ?? 'kirafin';
+  if (!isConfiguredAuthCallbackUrl(url, scheme)) {
+    throw new Error('Authentication callback URL does not match the configured app redirect.');
   }
 
+  const parsed = parseAuthCallbackParams(url);
   const locale = usePreferencesStore.getState().resolvedLocale;
   const client = getMobileSupabase();
   if (!client) {
@@ -189,12 +190,12 @@ export async function completeAuthFromUrl(url: string): Promise<boolean> {
   }
 
   if (parsed.tokenHash && parsed.type) {
-    const otpType: EmailOtpType = VALID_EMAIL_OTP_TYPES.has(parsed.type as EmailOtpType)
-      ? (parsed.type as EmailOtpType)
-      : 'signup';
+    if (!VALID_EMAIL_OTP_TYPES.has(parsed.type as EmailOtpType)) {
+      throw new Error('Unsupported authentication token type in callback.');
+    }
     const { data, error } = await client.auth.verifyOtp({
       token_hash: parsed.tokenHash,
-      type: otpType,
+      type: parsed.type as EmailOtpType,
     });
     if (error) {
       throw new Error(formatFriendlyAuthError(error.message, locale));
@@ -203,19 +204,7 @@ export async function completeAuthFromUrl(url: string): Promise<boolean> {
     return true;
   }
 
-  if (parsed.accessToken && parsed.refreshToken) {
-    const { data, error } = await client.auth.setSession({
-      access_token: parsed.accessToken,
-      refresh_token: parsed.refreshToken,
-    });
-    if (error) {
-      throw new Error(formatFriendlyAuthError(error.message, locale));
-    }
-    syncSessionStoreUser(data.user ?? data.session?.user);
-    return true;
-  }
-
-  return false;
+  throw new Error('Unsupported authentication callback payload.');
 }
 
 export async function signInWithGoogleOAuth() {

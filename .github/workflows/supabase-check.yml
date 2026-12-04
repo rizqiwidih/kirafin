@@ -32,13 +32,36 @@ jobs:
 
       - name: Typecheck and lint Edge Functions
         run: |
-          deno check --config supabase/functions/deno.json supabase/functions/_shared/*.ts supabase/functions/invite-redeem/index.ts supabase/functions/ai-models/index.ts supabase/functions/ai-proxy/index.ts supabase/functions/market-rates/index.ts supabase/functions/delete-account/index.ts
+          shopt -s globstar
+          deno check --config supabase/functions/deno.json supabase/functions/**/*.ts
           deno lint --config supabase/functions/deno.json supabase/functions/
 
       - name: Validate SQL migration ordering
         run: |
-          ls -1 supabase/migrations/*.sql | sort -c
-          for file in supabase/migrations/*.sql; do
+          shopt -s nullglob
+          export LC_ALL=C
+          files=(supabase/migrations/*.sql)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No migration files found"
+            exit 1
+          fi
+          listed="$(printf '%s\n' "${files[@]}")"
+          sorted="$(printf '%s\n' "${files[@]}" | sort -V)"
+          if [ "$listed" != "$sorted" ]; then
+            echo "::error::Migration files are not in version order"
+            diff <(printf '%s\n' "$listed") <(printf '%s\n' "$sorted") || true
+            exit 1
+          fi
+          for file in "${files[@]}"; do
+            base="$(basename "$file")"
+            file_num="${base#*_}"
+            file_num="${file_num%%_*}"
+            file_num="${file_num%.sql}"
+            header_num="$(grep -m1 -oE '^-- Migration [0-9]+' "$file" | awk '{print $3}' || true)"
+            if [ -n "$header_num" ] && [ "$header_num" != "$file_num" ]; then
+              echo "::error::$base declares -- Migration $header_num but is numbered $file_num"
+              exit 1
+            fi
             echo "Verified migration file: $file"
           done
 
@@ -64,17 +87,21 @@ jobs:
       PGPORT: 5432
       PGUSER: postgres
       PGPASSWORD: postgres
-      PGDATABASE: postgres
+      PGDATABASE: kirafin_test
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Create test databases
+        run: |
+          psql -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE kirafin_test'
+          psql -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE kirafin_staged_test'
 
       - name: Apply migrations and run SQL assertions
         run: bash scripts/db-test.sh
 
       - name: Run staged legacy-role migration assertions
         run: |
-          psql -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE staged_role_migration'
-          PGDATABASE=staged_role_migration \
+          PGDATABASE=kirafin_staged_test \
             DB_PRE_007_FIXTURE=supabase/tests/fixtures/roles_before.sql \
             bash scripts/db-test.sh

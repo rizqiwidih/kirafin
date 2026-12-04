@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { ensureWebUserDataOwner } from '../lib/authSession';
+import { createWebBrowserSupabaseClient } from '../lib/supabase/client';
 
 interface NavGroup {
   readonly label: string;
@@ -65,16 +67,34 @@ export function WebAppShell({ children }: { readonly children: ReactNode }) {
   const pathname = usePathname();
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [theme, setTheme] = useState<'dark' | 'light'>('light');
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
 
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const drawerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const saved = window.localStorage.getItem('kirafin-web-theme');
-    const resolved = saved === 'dark' ? 'dark' : 'light';
+    const resolved = saved === 'light' ? 'light' : 'dark';
     setTheme(resolved);
     document.documentElement.setAttribute('data-theme', resolved);
+  }, []);
+
+  // OAuth returns through the server callback route; reconcile the local Dexie
+  // owner here so a different signed-in account never reuses stale tables.
+  useEffect(() => {
+    let active = true;
+    async function ensureOwner() {
+      const client = createWebBrowserSupabaseClient();
+      if (!client) return;
+      const { data } = await client.auth.getUser();
+      if (active && data.user) {
+        await ensureWebUserDataOwner(data.user.id);
+      }
+    }
+    void ensureOwner().catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Trap keyboard focus inside mobile/tablet drawer and close cleanly on Escape.
@@ -145,7 +165,7 @@ export function WebAppShell({ children }: { readonly children: ReactNode }) {
     <div className="flex min-h-dvh bg-[var(--bg)] text-[var(--text-primary)]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-[8px] focus:bg-[var(--accent)] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-[var(--on-accent)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-[16px] focus:bg-[var(--accent)] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-[var(--on-accent)]"
       >
         Skip to main content
       </a>
@@ -170,7 +190,7 @@ export function WebAppShell({ children }: { readonly children: ReactNode }) {
             aria-expanded={sidebarExpanded}
             aria-label={sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
             onClick={() => setSidebarExpanded((prev) => !prev)}
-            className="min-h-[44px] min-w-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-2 text-xs font-bold text-[var(--text-primary)] hover:opacity-90"
+            className="min-h-[44px] min-w-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-2 text-xs font-bold text-[var(--text-primary)] hover:opacity-90"
           >
             {sidebarExpanded ? '<<' : '>>'}
           </button>
@@ -180,7 +200,7 @@ export function WebAppShell({ children }: { readonly children: ReactNode }) {
           <Link
             href="/quick-add"
             aria-label="Log Transaction"
-            className="flex min-h-[44px] items-center justify-center rounded-[8px] bg-[var(--accent)] px-3 text-sm font-bold text-[var(--on-accent)] hover:opacity-90"
+            className="flex min-h-[44px] items-center justify-center rounded-[16px] bg-[var(--accent)] px-3 text-sm font-bold text-[var(--on-accent)] hover:opacity-90"
           >
             {sidebarExpanded ? '+ Log Transaction' : '+'}
           </Link>
@@ -203,7 +223,7 @@ export function WebAppShell({ children }: { readonly children: ReactNode }) {
                         href={item.href}
                         aria-label={item.label}
                         aria-current={active ? 'page' : undefined}
-                        className={`flex min-h-[44px] items-center rounded-[8px] px-3 text-sm font-semibold ${
+                        className={`flex min-h-[44px] items-center rounded-[16px] px-3 text-sm font-semibold ${
                           active
                             ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                             : 'text-[var(--text-primary)] hover:bg-[var(--surface-elevated)]'
@@ -225,7 +245,7 @@ export function WebAppShell({ children }: { readonly children: ReactNode }) {
             onClick={toggleTheme}
             aria-pressed={theme === 'light'}
             aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            className="w-full min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--text-primary)] hover:opacity-90"
+            className="w-full min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--text-primary)] hover:opacity-90"
           >
             {sidebarExpanded
               ? theme === 'dark'
@@ -239,7 +259,7 @@ export function WebAppShell({ children }: { readonly children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface)] px-4 py-2 lg:hidden">
+        <header className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface)] px-5 py-2 lg:hidden">
           <div className="flex items-center gap-2">
             <button
               ref={menuButtonRef}
@@ -247,18 +267,21 @@ export function WebAppShell({ children }: { readonly children: ReactNode }) {
               aria-expanded={drawerOpen}
               aria-controls="web-mobile-drawer"
               onClick={() => setDrawerOpen(true)}
-              className="min-h-[44px] min-w-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold text-[var(--text-primary)]"
+              className="min-h-[44px] min-w-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold text-[var(--text-primary)]"
             >
               Menu
             </button>
-            <Link href="/" className="text-base font-bold tracking-tight">
+            <Link
+              href="/"
+              className="inline-flex min-h-[44px] items-center text-base font-bold tracking-tight"
+            >
               Kirafin
             </Link>
           </div>
           <div className="flex items-center gap-2">
             <Link
               href="/quick-add"
-              className="inline-flex min-h-[44px] items-center rounded-[8px] bg-[var(--accent)] px-3 text-sm font-bold text-[var(--on-accent)]"
+              className="inline-flex min-h-[44px] items-center rounded-[16px] bg-[var(--accent)] px-3 text-sm font-bold text-[var(--on-accent)]"
             >
               + Add
             </Link>
@@ -266,7 +289,7 @@ export function WebAppShell({ children }: { readonly children: ReactNode }) {
               type="button"
               onClick={toggleTheme}
               aria-pressed={theme === 'light'}
-              className="min-h-[44px] min-w-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--text-primary)]"
+              className="min-h-[44px] min-w-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--text-primary)]"
             >
               {theme === 'dark' ? 'Light' : 'Dark'}
             </button>
@@ -294,11 +317,11 @@ export function WebAppShell({ children }: { readonly children: ReactNode }) {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
-                className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[8px] px-2 text-xs font-bold ${
+                className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[16px] px-2 text-xs font-bold ${
                   item.accent
                     ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                     : active
-                      ? 'text-[var(--accent-text)] underline'
+                      ? 'bg-[var(--surface-elevated)] text-[var(--accent-text)]'
                       : 'text-[var(--text-secondary)]'
                 }`}
               >
@@ -319,7 +342,7 @@ export function WebAppShell({ children }: { readonly children: ReactNode }) {
           <div
             ref={drawerRef}
             id="web-mobile-drawer"
-            className="flex h-full w-72 max-w-[85vw] flex-col border-r border-[var(--border-subtle)] bg-[var(--surface)] p-4"
+            className="flex h-full w-72 max-w-[85vw] flex-col border-r border-[var(--border-subtle)] bg-[var(--surface)] p-5"
           >
             <div className="mb-4 flex items-center justify-between">
               <span className="text-lg font-bold">Kirafin Menu</span>
@@ -327,7 +350,7 @@ export function WebAppShell({ children }: { readonly children: ReactNode }) {
                 type="button"
                 aria-label="Close navigation menu"
                 onClick={() => setDrawerOpen(false)}
-                className="min-h-[44px] min-w-[44px] rounded-[8px] border border-[var(--border-control)] px-3 text-sm font-semibold"
+                className="min-h-[44px] min-w-[44px] rounded-[16px] border border-[var(--border-control)] px-3 text-sm font-semibold"
               >
                 Close
               </button>
@@ -347,7 +370,7 @@ export function WebAppShell({ children }: { readonly children: ReactNode }) {
                             href={item.href}
                             aria-current={active ? 'page' : undefined}
                             onClick={() => setDrawerOpen(false)}
-                            className={`flex min-h-[44px] items-center rounded-[8px] px-3 text-sm font-semibold ${
+                            className={`flex min-h-[44px] items-center rounded-[16px] px-3 text-sm font-semibold ${
                               active
                                 ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                                 : 'text-[var(--text-primary)] hover:bg-[var(--surface-elevated)]'

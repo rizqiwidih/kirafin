@@ -41,6 +41,26 @@ function escapeCsvCell(value: string): string {
   return value;
 }
 
+function inferTxType(rawType: string, rawAmount: string): TxType | null {
+  const type = rawType.toLowerCase();
+  if (type.includes('cr') || type.includes('credit') || type.includes('kredit')) return 'income';
+  if (type.includes('income') || type.includes('masuk')) return 'income';
+  if (type.includes('transfer')) return 'transfer';
+  if (
+    type.includes('db') ||
+    type.includes('debit') ||
+    type.includes('expense') ||
+    type.includes('keluar')
+  ) {
+    return 'expense';
+  }
+
+  const amount = rawAmount.trim();
+  if (amount.startsWith('-')) return 'expense';
+  if (amount.startsWith('+')) return 'income';
+  return null;
+}
+
 export function parseCsvStatementRows(csvText: string): ImportedStatementRow[] {
   const lines = csvText
     .replace(/^\uFEFF/, '')
@@ -60,11 +80,21 @@ export function parseCsvStatementRows(csvText: string): ImportedStatementRow[] {
       h.includes('desc') ||
       h.includes('keterangan') ||
       h.includes('note') ||
-      h.includes('merchant'),
+      h.includes('merchant') ||
+      h.includes('uraian'),
   );
-  const amountCol = headers.findIndex((h) => h.includes('amount') || h.includes('nominal'));
+  const amountCol = headers.findIndex(
+    (h) =>
+      h.includes('amount') || h.includes('nominal') || h.includes('jumlah') || h.includes('nilai'),
+  );
   const typeCol = headers.findIndex(
-    (h) => h.includes('type') || h.includes('db/cr') || h.includes('tipe'),
+    (h) =>
+      h.includes('type') ||
+      h.includes('tipe') ||
+      h.includes('db/cr') ||
+      h.includes('dbcr') ||
+      h.includes('debit/kredit') ||
+      h.includes('mutasi'),
   );
 
   if (dateCol < 0 || amountCol < 0) {
@@ -79,21 +109,9 @@ export function parseCsvStatementRows(csvText: string): ImportedStatementRow[] {
     const amountMinor = normalizeStatementAmountMinor(rawAmount);
     if (!occurredAt || !amountMinor) continue;
 
-    const rawType = (cells[typeCol] ?? '').toLowerCase();
-    let txType: TxType = rawAmount.trim().startsWith('-') ? 'expense' : 'expense';
-    if (rawType.includes('cr') || rawType.includes('income') || rawType.includes('masuk')) {
-      txType = 'income';
-    } else if (rawType.includes('transfer')) {
-      txType = 'transfer';
-    } else if (
-      rawType.includes('db') ||
-      rawType.includes('expense') ||
-      rawType.includes('keluar')
-    ) {
-      txType = 'expense';
-    } else if (typeCol < 0 && !rawAmount.trim().startsWith('-')) {
-      txType = 'expense';
-    }
+    const rawType = cells[typeCol >= 0 ? typeCol : -1] ?? '';
+    const txType = inferTxType(rawType, rawAmount);
+    if (!txType) continue;
 
     const description = (cells[descCol] ?? 'CSV Import Row').slice(0, 120);
     parsedRows.push({

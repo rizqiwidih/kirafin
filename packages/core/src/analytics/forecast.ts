@@ -53,6 +53,26 @@ function daysBetweenDates(startDate: string, endDate: string): number {
   return Math.max(0, Math.round((endMs - startMs) / 86_400_000));
 }
 
+function dayOfMonth(date: string): number {
+  return Number.parseInt(date.slice(8, 10), 10);
+}
+
+function daysInMonth(date: string): number {
+  const year = Number.parseInt(date.slice(0, 4), 10);
+  const month = Number.parseInt(date.slice(5, 7), 10);
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+function monthIndex(date: string): number {
+  return Number.parseInt(date.slice(0, 4), 10) * 12 + Number.parseInt(date.slice(5, 7), 10) - 1;
+}
+
+// A schedule anchored past the month's length (e.g. the 31st) falls on the
+// last day of shorter months instead of being skipped.
+function dayMatchesAnchor(anchorDate: string, targetDate: string): boolean {
+  return dayOfMonth(targetDate) === Math.min(dayOfMonth(anchorDate), daysInMonth(targetDate));
+}
+
 function ruleMatchesDate(rule: ForecastRecurringRule, targetDate: string): boolean {
   if (!rule.isActive) return false;
   if (targetDate < rule.nextRunDate) return false;
@@ -61,12 +81,25 @@ function ruleMatchesDate(rule: ForecastRecurringRule, targetDate: string): boole
   if (rule.cadence === 'daily') return true;
   if (rule.cadence === 'weekly') return diff % 7 === 0;
   if (rule.cadence === 'biweekly') return diff % 14 === 0;
-  if (rule.cadence === 'monthly') {
-    const targetDay = Number.parseInt(targetDate.slice(8, 10), 10);
-    const runDay = Number.parseInt(rule.nextRunDate.slice(8, 10), 10);
-    return targetDay === runDay;
+  if (rule.cadence === 'monthly') return dayMatchesAnchor(rule.nextRunDate, targetDate);
+  return (
+    targetDate.slice(5, 7) === rule.nextRunDate.slice(5, 7) &&
+    dayMatchesAnchor(rule.nextRunDate, targetDate)
+  );
+}
+
+function billMatchesDate(bill: ForecastBillItem, targetDate: string): boolean {
+  if (!bill.isActive || targetDate < bill.nextDueDate) return false;
+  if (bill.cadence === 'monthly') {
+    return dayOfMonth(targetDate) === Math.min(bill.billingDay, daysInMonth(targetDate));
   }
-  return targetDate.slice(5, 10) === rule.nextRunDate.slice(5, 10);
+  const monthDiff = monthIndex(targetDate) - monthIndex(bill.nextDueDate);
+  const cadenceMonths = bill.cadence === 'quarterly' ? 3 : 12;
+  return (
+    monthDiff >= 0 &&
+    monthDiff % cadenceMonths === 0 &&
+    dayMatchesAnchor(bill.nextDueDate, targetDate)
+  );
 }
 
 export function buildCashflowForecast(params: {
@@ -121,11 +154,9 @@ export function buildCashflowForecast(params: {
       }
 
       for (const bill of bills) {
-        if (!bill.isActive) continue;
-        if (bill.nextDueDate === currentDate) {
-          scheduledDeltaMinor -= bill.amountMinor;
-          events.push(`Bill: ${bill.name}`);
-        }
+        if (!billMatchesDate(bill, currentDate)) continue;
+        scheduledDeltaMinor -= bill.amountMinor;
+        events.push(`Bill: ${bill.name}`);
       }
     }
 

@@ -2,6 +2,7 @@ import { getPaydayCycleBounds, type WalletType } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { SectionHeader } from '../../src/components/v2/Headers';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import {
   useBillsQuery,
@@ -25,6 +26,7 @@ export default function RemindersSettingsScreen() {
   const cycleBounds = getPaydayCycleBounds({
     referenceIsoUtc: new Date().toISOString(),
     paydayDay: activeWs?.paydayDay ?? 1,
+    weekendShift: activeWs?.paydayWeekendShift ?? 'none',
   });
 
   const fxTickerEnabled = usePreferencesStore((s) => s.fxTickerEnabled);
@@ -125,18 +127,18 @@ export default function RemindersSettingsScreen() {
           {
             backgroundColor: tokens.surface,
             borderColor: tokens.borderSubtle,
-            borderRadius: radii.md,
+            borderRadius: radii.card,
           },
         ]}
       >
-        <Text style={[styles.title, { color: tokens.textPrimary }]}>OS Due-Date Notifications</Text>
+        <SectionHeader title="OS Due-Date Notifications" />
         <Text style={[styles.helper, { color: tokens.textSecondary }]}>
           Status: {permissionGranted ? 'OS Permission Granted' : 'Permission Not Granted Yet'}
         </Text>
         <Pressable
           accessibilityRole="button"
           onPress={() => void handleEnableOrSync()}
-          style={[styles.primaryBtn, { backgroundColor: tokens.accent, borderRadius: radii.sm }]}
+          style={[styles.primaryBtn, { backgroundColor: tokens.accent, borderRadius: radii.pill }]}
         >
           <Text style={[styles.btnText, { color: tokens.onAccent }]}>
             {permissionGranted ? 'Sync Scheduled Reminders Now' : 'Allow Notifications & Sync'}
@@ -153,11 +155,11 @@ export default function RemindersSettingsScreen() {
           {
             backgroundColor: tokens.surface,
             borderColor: tokens.borderSubtle,
-            borderRadius: radii.md,
+            borderRadius: radii.card,
           },
         ]}
       >
-        <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>Reminder Types</Text>
+        <SectionHeader title="Reminder Types" />
 
         <View style={styles.switchRow}>
           <View style={{ flex: 1 }}>
@@ -226,11 +228,11 @@ export default function RemindersSettingsScreen() {
           {
             backgroundColor: tokens.surface,
             borderColor: tokens.borderSubtle,
-            borderRadius: radii.md,
+            borderRadius: radii.card,
           },
         ]}
       >
-        <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>Home Display</Text>
+        <SectionHeader title="Home Display" />
         <View style={styles.switchRow}>
           <View style={{ flex: 1 }}>
             <Text style={[styles.rowTitle, { color: tokens.textPrimary }]}>
@@ -251,8 +253,6 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: spacing.md, gap: spacing.md, paddingBottom: 48 },
   card: { borderWidth: 1, padding: spacing.md, gap: spacing.sm },
-  title: { fontSize: 18, fontWeight: '700' },
-  sectionTitle: { fontSize: 15, fontWeight: '700' },
   rowTitle: { fontSize: 14, fontWeight: '600' },
   helper: { fontSize: 12 },
   switchRow: {
@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET_MIN_PX,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 14,
+    paddingHorizontal: spacing.md,
   },
   btnText: { fontSize: 14, fontWeight: '700' },
 });

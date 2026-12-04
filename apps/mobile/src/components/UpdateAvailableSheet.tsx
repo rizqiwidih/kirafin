@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   title: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 20,
     flexShrink: 1,
   },
@@ -203,14 +203,14 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   versionText: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 12,
   },
   notesBox: {
     gap: 6,
   },
   notesText: {
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 13,
     lineHeight: 20,
   },
@@ -222,11 +222,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   progressText: {
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 13,
   },
   progressPct: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 13,
     fontVariant: ['tabular-nums'],
   },
@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   errorText: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 13,
   },
   actions: {
@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   primaryBtnText: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 15,
     lineHeight: 20,
   },
@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   secondaryBtnText: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 14,
     lineHeight: 20,
   },

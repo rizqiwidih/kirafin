@@ -1,6 +1,10 @@
 import { handleCorsPreflight } from '../_shared/cors.ts';
 import { jsonError, jsonOk } from '../_shared/errors.ts';
-import { createServiceClient, getAuthenticatedUserId } from '../_shared/supabaseAdmin.ts';
+import {
+  createServiceClient,
+  getAuthenticatedUserId,
+  type ServiceClient,
+} from '../_shared/supabaseAdmin';
 
 interface InviteRow {
   id: string;
@@ -21,6 +25,18 @@ function validateInviteActive(invite: InviteRow | null, nowMs: number): string |
   if (Date.parse(invite.expires_at) <= nowMs) return 'This invite code has expired.';
   if (invite.used_count >= invite.max_uses) return 'This invite code has reached its usage limit.';
   return null;
+}
+
+async function isWorkspaceDeleted(
+  adminClient: ServiceClient,
+  workspaceId: string,
+): Promise<boolean> {
+  const { data } = await adminClient
+    .from('workspaces')
+    .select('deleted_at')
+    .eq('id', workspaceId)
+    .maybeSingle<{ deleted_at: string | null }>();
+  return !data || data.deleted_at !== null;
 }
 
 Deno.serve(async (req: Request) => {
@@ -54,9 +70,13 @@ Deno.serve(async (req: Request) => {
 
       const { data: workspace } = await adminClient
         .from('workspaces')
-        .select('name, type')
+        .select('name, type, deleted_at')
         .eq('id', invite.workspace_id)
-        .maybeSingle<{ name: string; type: string }>();
+        .maybeSingle<{ name: string; type: string; deleted_at: string | null }>();
+
+      if (!workspace || workspace.deleted_at) {
+        return jsonError(404, 'INVITE_EXPIRED', 'This workspace is no longer available.');
+      }
 
       return jsonOk({
         workspace_id: invite.workspace_id,
@@ -92,6 +112,10 @@ Deno.serve(async (req: Request) => {
       const invalidReason = validateInviteActive(invite, Date.now());
       if (invalidReason || !invite) {
         return jsonError(404, 'INVITE_EXPIRED', invalidReason ?? 'Invite unavailable.');
+      }
+
+      if (await isWorkspaceDeleted(adminClient, invite.workspace_id)) {
+        return jsonError(404, 'INVITE_EXPIRED', 'This workspace is no longer available.');
       }
 
       // Reject an existing member before consuming an invite use.
@@ -136,6 +160,12 @@ Deno.serve(async (req: Request) => {
       );
 
       if (memberError) {
+        // Release the claimed use only if this request's increment is still there.
+        await adminClient
+          .from('workspace_invites')
+          .update({ used_count: invite.used_count })
+          .eq('id', invite.id)
+          .eq('used_count', invite.used_count + 1);
         return jsonError(500, 'INTERNAL_ERROR', memberError.message, true);
       }
 

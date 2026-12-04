@@ -73,17 +73,17 @@ export function NestedCurrencyText({
 
 const styles = StyleSheet.create({
   base: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontVariant: ['tabular-nums'],
     letterSpacing: -0.5,
   },
   prefix: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
   },
   major: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
   },
   tail: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
   },
 });

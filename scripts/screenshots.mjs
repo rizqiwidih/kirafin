@@ -8,7 +8,7 @@ const ROUTES = [
   '/transactions',
   '/budget',
   '/reports',
-  '/settings',
+  '/settings/ai',
   '/ai',
   '/kalkulator-kpr',
   '/kalkulator-budget-50-30-20',

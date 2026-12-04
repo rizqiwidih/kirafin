@@ -24,8 +24,15 @@ describe('Supabase Edge security primitives (AES-256-GCM + SSRF)', () => {
     expect(isPrivateOrReservedIp('169.254.169.254')).toBe(true);
     expect(isPrivateOrReservedIp('10.0.0.5')).toBe(true);
     expect(isPrivateOrReservedIp('192.168.1.5')).toBe(true);
+    expect(isPrivateOrReservedIp('192.0.2.10')).toBe(true);
+    expect(isPrivateOrReservedIp('198.18.0.1')).toBe(true);
     expect(isPrivateOrReservedIp('::1')).toBe(true);
+    expect(isPrivateOrReservedIp('[::1]')).toBe(true);
+    expect(isPrivateOrReservedIp('::ffff:127.0.0.1')).toBe(true);
+    expect(isPrivateOrReservedIp('[::ffff:10.0.0.1]')).toBe(true);
+    expect(isPrivateOrReservedIp('2001:db8::1')).toBe(true);
     expect(isPrivateOrReservedIp('1.1.1.1')).toBe(false);
+    expect(isPrivateOrReservedIp('[2606:4700:4700::1111]')).toBe(false);
 
     await expect(assertSafeUpstreamBaseUrl('http://api.openai.com/v1')).rejects.toThrow();
     await expect(assertSafeUpstreamBaseUrl('https://127.0.0.1/v1')).rejects.toThrow();
@@ -33,5 +40,51 @@ describe('Supabase Edge security primitives (AES-256-GCM + SSRF)', () => {
     await expect(assertSafeUpstreamBaseUrl('https://openrouter.ai/api/v1/')).resolves.toBe(
       'https://openrouter.ai/api/v1',
     );
+  });
+
+  it('fails closed when DNS resolution errors or returns a private address', async () => {
+    const globals = globalThis as unknown as {
+      Deno?:
+        | {
+            env: { get: (key: string) => string | undefined };
+            resolveDns: (hostname: string, recordType: 'A' | 'AAAA') => Promise<string[]>;
+          }
+        | undefined;
+    };
+    const previousDeno = globals.Deno;
+
+    try {
+      globals.Deno = {
+        env: { get: () => undefined },
+        resolveDns: () => Promise.reject(new Error('dns down')),
+      };
+      await expect(assertSafeUpstreamBaseUrl('https://example.com/v1')).rejects.toThrow(
+        /fail-closed/,
+      );
+
+      globals.Deno = {
+        env: { get: () => undefined },
+        resolveDns: (_hostname, recordType) =>
+          Promise.resolve(recordType === 'A' ? ['10.0.0.5'] : []),
+      };
+      await expect(assertSafeUpstreamBaseUrl('https://example.com/v1')).rejects.toThrow(
+        /private or reserved/,
+      );
+
+      globals.Deno = {
+        env: { get: () => undefined },
+        resolveDns: (_hostname, recordType) =>
+          Promise.resolve(recordType === 'A' ? ['1.1.1.1'] : []),
+      };
+      await expect(assertSafeUpstreamBaseUrl('https://example.com/v1/')).resolves.toBe(
+        'https://example.com/v1',
+      );
+    } finally {
+      if (previousDeno === undefined) {
+        delete globals.Deno;
+      } else {
+        globals.Deno = previousDeno;
+      }
+    }
   });
 });

@@ -1,12 +1,14 @@
 import '../src/polyfills/crypto';
+import { InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif';
 import {
-  SpaceGrotesk_400Regular,
-  SpaceGrotesk_500Medium,
-  SpaceGrotesk_600SemiBold,
-  SpaceGrotesk_700Bold,
+  Sora_300Light,
+  Sora_400Regular,
+  Sora_500Medium,
+  Sora_600SemiBold,
+  Sora_700Bold,
   useFonts,
-} from '@expo-google-fonts/space-grotesk';
-import { lightTheme } from '@kirafin/ui';
+} from '@expo-google-fonts/sora';
+import { darkTheme } from '@kirafin/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
@@ -21,6 +23,7 @@ import { UpdateAvailableSheet } from '../src/components/UpdateAvailableSheet';
 import { mobileRepository } from '../src/db/repository';
 import { useAppTheme } from '../src/hooks/useAppTheme';
 import { useBootstrapLocalWorkspace } from '../src/hooks/useLedgerData';
+import { assertMobileEnvIfConfigured } from '../src/lib/env';
 import { completeAuthFromUrl } from '../src/services/authSession';
 import {
   drainAndProcessAndroidNotifications,
@@ -40,6 +43,7 @@ import {
   type UpdateReleaseInfo,
 } from '../src/services/updateService';
 import {
+  hydrateLockoutState,
   useCaptureStore,
   useLockStore,
   usePreferencesStore,
@@ -48,6 +52,7 @@ import {
 } from '../src/stores';
 import { registerKirafinWidgetHandler } from '../src/widget/widgetTaskHandler';
 
+assertMobileEnvIfConfigured();
 void SplashScreen.preventAutoHideAsync();
 registerKirafinWidgetHandler();
 
@@ -81,6 +86,8 @@ function AppShell({ fontsLoaded }: { readonly fontsLoaded: boolean }) {
   useEffect(() => {
     let active = true;
     async function initPinAndSessionState() {
+      // Restore failed-attempt/lockout state before any PIN gate evaluates.
+      await hydrateLockoutState();
       const client = getMobileSupabase();
       const [pinExists, bioPref, sessionRes] = await Promise.all([
         hasStoredPin(),
@@ -292,7 +299,7 @@ function AppShell({ fontsLoaded }: { readonly fontsLoaded: boolean }) {
   }, [hasCompletedOnboarding, hasShareIntent, resetShareIntent, router, shareIntent]);
 
   if (!isHydrated || !pinChecked) {
-    return <View style={[styles.bootGate, { backgroundColor: lightTheme.bg }]} />;
+    return <View style={[styles.bootGate, { backgroundColor: darkTheme.bg }]} />;
   }
 
   return (
@@ -301,7 +308,7 @@ function AppShell({ fontsLoaded }: { readonly fontsLoaded: boolean }) {
         screenOptions={{
           headerStyle: { backgroundColor: tokens.surface },
           headerTintColor: tokens.textPrimary,
-          headerTitleStyle: { fontFamily: 'SpaceGrotesk_600SemiBold' },
+          headerTitleStyle: { fontFamily: 'Sora_600SemiBold' },
           contentStyle: { backgroundColor: tokens.bg },
         }}
       >
@@ -370,10 +377,12 @@ function AppShell({ fontsLoaded }: { readonly fontsLoaded: boolean }) {
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
-    SpaceGrotesk_400Regular,
-    SpaceGrotesk_500Medium,
-    SpaceGrotesk_600SemiBold,
-    SpaceGrotesk_700Bold,
+    Sora_300Light,
+    Sora_400Regular,
+    Sora_500Medium,
+    Sora_600SemiBold,
+    Sora_700Bold,
+    InstrumentSerif_400Regular_Italic,
   });
 
   return (

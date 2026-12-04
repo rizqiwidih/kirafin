@@ -19,6 +19,7 @@ export default function WebQuickAddPage() {
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [wallets, setWallets] = useState<WalletEntity[]>([]);
   const [selectedWalletId, setSelectedWalletId] = useState<string>('');
+  const [destinationWalletId, setDestinationWalletId] = useState<string>('');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -119,14 +120,23 @@ export default function WebQuickAddPage() {
       setErrorMessage('Scan a receipt image or paste valid receipt text first.');
       return;
     }
+    if (
+      receiptDraft.txType === 'transfer' &&
+      (!destinationWalletId || destinationWalletId === selectedWalletId)
+    ) {
+      setErrorMessage('Choose a destination wallet for this transfer proof.');
+      return;
+    }
     const repo = createWebRepository();
     await repo.recordTransactionWithOutbox({
       workspaceId,
       walletId: selectedWalletId,
+      counterpartyWalletId: receiptDraft.txType === 'transfer' ? destinationWalletId : null,
       categoryId: null,
       type: receiptDraft.txType,
+      // Parsed totals already include the admin fee; adding it again double counts.
       amountMinor: receiptDraft.totalMinor,
-      feeMinor: receiptDraft.adminFeeMinor,
+      feeMinor: 0,
       merchantName: receiptDraft.merchantName ?? 'Scanned Receipt',
       note: receiptDraft.referenceCode
         ? `Ref ${receiptDraft.referenceCode}`
@@ -144,23 +154,28 @@ export default function WebQuickAddPage() {
   return (
     <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)]">
       <header className="border-b border-[var(--border-subtle)] bg-[var(--surface)]">
-        <div className="mx-auto flex max-w-[960px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <h1 className="text-lg font-bold tracking-tight">Quick Capture (Voice & Local OCR)</h1>
+        <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <div>
+            <p className="font-serif-accent text-lg text-[var(--accent-text)]">
+              Capture it before it fades.
+            </p>
+            <h1 className="text-lg font-bold tracking-tight">Quick Capture (Voice & Local OCR)</h1>
+          </div>
           <Link
             href="/"
-            className="inline-flex min-h-[44px] items-center rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
+            className="inline-flex min-h-[44px] items-center rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
           >
             Dashboard
           </Link>
         </div>
       </header>
 
-      <main className="mx-auto flex max-w-[960px] flex-col gap-5 px-4 py-6 sm:px-6">
+      <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-5 py-6">
         <div className="flex gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('voice')}
-            className={`min-h-[44px] cursor-pointer rounded-[8px] border px-4 text-sm font-semibold ${
+            className={`min-h-[44px] cursor-pointer rounded-full border px-4 text-sm font-semibold ${
               activeTab === 'voice'
                 ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]'
                 : 'border-[var(--border-control)] bg-[var(--surface)]'
@@ -171,7 +186,7 @@ export default function WebQuickAddPage() {
           <button
             type="button"
             onClick={() => setActiveTab('scan')}
-            className={`min-h-[44px] cursor-pointer rounded-[8px] border px-4 text-sm font-semibold ${
+            className={`min-h-[44px] cursor-pointer rounded-full border px-4 text-sm font-semibold ${
               activeTab === 'scan'
                 ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]'
                 : 'border-[var(--border-control)] bg-[var(--surface)]'
@@ -182,7 +197,7 @@ export default function WebQuickAddPage() {
         </div>
 
         {statusMessage ? (
-          <div className="rounded-[10px] border border-[var(--positive)] bg-[var(--surface)] p-3 text-sm text-[var(--positive)]">
+          <div className="rounded-[24px] border border-[var(--positive)] bg-[var(--surface)] p-3 text-sm text-[var(--positive)]">
             {statusMessage}
           </div>
         ) : null}
@@ -190,7 +205,7 @@ export default function WebQuickAddPage() {
         {errorMessage ? (
           <div
             role="alert"
-            className="rounded-[10px] border border-[var(--danger)] bg-[var(--surface)] p-3 text-sm text-[var(--danger)]"
+            className="rounded-[24px] border border-[var(--danger)] bg-[var(--surface)] p-3 text-sm text-[var(--danger)]"
           >
             {errorMessage}
           </div>
@@ -208,7 +223,7 @@ export default function WebQuickAddPage() {
               id="quick-wallet"
               value={selectedWalletId}
               onChange={(e) => setSelectedWalletId(e.target.value)}
-              className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--surface)] px-3 text-sm"
+              className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--surface)] px-3 text-sm"
             >
               {wallets.map((w) => (
                 <option key={w.id} value={w.id}>
@@ -219,8 +234,34 @@ export default function WebQuickAddPage() {
           </div>
         ) : null}
 
+        {receiptDraft?.txType === 'transfer' && wallets.length > 0 ? (
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="quick-destination-wallet"
+              className="text-xs font-semibold uppercase text-[var(--text-muted)]"
+            >
+              Destination Wallet
+            </label>
+            <select
+              id="quick-destination-wallet"
+              value={destinationWalletId}
+              onChange={(e) => setDestinationWalletId(e.target.value)}
+              className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--surface)] px-3 text-sm"
+            >
+              <option value="">Choose destination</option>
+              {wallets
+                .filter((wallet) => wallet.id !== selectedWalletId)
+                .map((wallet) => (
+                  <option key={wallet.id} value={wallet.id}>
+                    {wallet.name}
+                  </option>
+                ))}
+            </select>
+          </div>
+        ) : null}
+
         {activeTab === 'voice' ? (
-          <section className="flex flex-col gap-4 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
+          <section className="flex flex-col gap-4 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-[var(--text-secondary)]">
                 Speak or type phrases such as &quot;makan siang 45rb&quot; or &quot;lunch 12.50
@@ -229,7 +270,7 @@ export default function WebQuickAddPage() {
               <button
                 type="button"
                 onClick={isListening ? stopListening : startListening}
-                className="min-h-[44px] cursor-pointer rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+                className="min-h-[44px] cursor-pointer rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
               >
                 {isListening ? 'Stop Microphone' : 'Start Speech Input'}
               </button>
@@ -241,10 +282,10 @@ export default function WebQuickAddPage() {
               value={transcript}
               onChange={(e) => updateTranscript(e.target.value)}
               placeholder="Dictated text or manual slang input..."
-              className="rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] p-3 text-sm"
+              className="rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] p-3 text-sm"
             />
             {voiceDraft ? (
-              <div className="rounded-[10px] border border-[var(--accent)] bg-[var(--surface-elevated)] p-4">
+              <div className="rounded-[24px] border border-[var(--accent)] bg-[var(--surface-elevated)] p-4">
                 <p className="tabular-nums text-2xl font-bold">
                   {formatMoney(voiceDraft.amountMinor, voiceDraft.currencyCode)}
                 </p>
@@ -254,7 +295,7 @@ export default function WebQuickAddPage() {
                 <button
                   type="button"
                   onClick={() => void handleSaveVoice()}
-                  className="mt-3 min-h-[44px] cursor-pointer rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+                  className="mt-3 min-h-[44px] cursor-pointer rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
                 >
                   Confirm & Save
                 </button>
@@ -262,7 +303,7 @@ export default function WebQuickAddPage() {
             ) : null}
           </section>
         ) : (
-          <section className="flex flex-col gap-4 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
+          <section className="flex flex-col gap-4 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
             <label htmlFor="ocr-upload" className="text-sm font-semibold">
               Upload Receipt or Transfer Screenshot (Tesseract.js Local OCR)
             </label>
@@ -285,10 +326,10 @@ export default function WebQuickAddPage() {
               value={rawText}
               onChange={(e) => setRawText(e.target.value)}
               placeholder="Extracted OCR text appears here (or paste sample receipt lines)..."
-              className="rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] p-3 text-sm"
+              className="rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] p-3 text-sm"
             />
             {receiptDraft ? (
-              <div className="rounded-[10px] border border-[var(--accent)] bg-[var(--surface-elevated)] p-4">
+              <div className="rounded-[24px] border border-[var(--accent)] bg-[var(--surface-elevated)] p-4">
                 <p className="tabular-nums text-2xl font-bold">
                   {formatMoney(receiptDraft.totalMinor, receiptDraft.currencyCode)}
                 </p>
@@ -299,7 +340,7 @@ export default function WebQuickAddPage() {
                 <button
                   type="button"
                   onClick={() => void handleSaveScan()}
-                  className="mt-3 min-h-[44px] cursor-pointer rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+                  className="mt-3 min-h-[44px] cursor-pointer rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
                 >
                   Confirm & Save
                 </button>

@@ -125,27 +125,30 @@ export default function WebKiraChatPage() {
   return (
     <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)]">
       <header className="border-b border-[var(--border-subtle)] bg-[var(--surface)]">
-        <div className="mx-auto flex max-w-[960px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <h1 className="text-lg font-bold">Ask Kira</h1>
+        <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <div>
+            <p className="font-serif-accent text-lg text-[var(--accent-text)]">Ask, and know.</p>
+            <h1 className="text-lg font-bold">Ask Kira</h1>
+          </div>
           <div className="flex gap-2">
             <Link
               href="/settings/ai"
-              className="inline-flex min-h-[44px] items-center rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
+              className="inline-flex min-h-[44px] items-center rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
             >
               AI Settings
             </Link>
             <Link
               href="/"
-              className="inline-flex min-h-[44px] items-center rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
+              className="inline-flex min-h-[44px] items-center rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
             >
               Dashboard
             </Link>
           </div>
         </div>
       </header>
-      <main className="mx-auto flex max-w-[960px] flex-col gap-4 px-4 py-6 sm:px-6">
+      <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-5 py-6">
         {!config?.is_enabled ? (
-          <section className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-6">
+          <section className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-6">
             <h2 className="text-base font-bold">Kira AI is not configured</h2>
             <p className="mt-1 text-sm text-[var(--text-secondary)]">
               Connect an OpenAI-compatible Base URL, encrypted API key, and primary model to ask
@@ -153,7 +156,7 @@ export default function WebKiraChatPage() {
             </p>
             <Link
               href="/settings/ai"
-              className="mt-4 inline-flex min-h-[44px] items-center rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+              className="mt-4 inline-flex min-h-[44px] items-center rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
             >
               Configure Provider
             </Link>
@@ -161,12 +164,12 @@ export default function WebKiraChatPage() {
         ) : (
           <>
             {errorMessage ? (
-              <div className="rounded-[10px] border border-[var(--danger)] bg-[var(--surface)] p-3 text-sm text-[var(--danger)]">
+              <div className="rounded-[24px] border border-[var(--danger)] bg-[var(--surface)] p-3 text-sm text-[var(--danger)]">
                 {errorMessage}
               </div>
             ) : null}
             {statusMessage ? (
-              <div className="rounded-[10px] border border-[var(--positive)] bg-[var(--surface)] p-3 text-sm text-[var(--positive)]">
+              <div className="rounded-[24px] border border-[var(--positive)] bg-[var(--surface)] p-3 text-sm text-[var(--positive)]">
                 {statusMessage}
               </div>
             ) : null}
@@ -174,7 +177,7 @@ export default function WebKiraChatPage() {
               {turns.map((turn) => (
                 <div
                   key={turn.id}
-                  className={`max-w-[85%] rounded-[12px] border p-4 text-sm ${
+                  className={`max-w-[85%] rounded-[24px] border p-4 text-sm break-words ${
                     turn.role === 'user'
                       ? 'self-end border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]'
                       : 'self-start border-[var(--border-subtle)] bg-[var(--surface)]'
@@ -182,7 +185,7 @@ export default function WebKiraChatPage() {
                 >
                   <p>{turn.content}</p>
                   {turn.draft ? (
-                    <div className="mt-3 rounded-[8px] border border-[var(--accent)] bg-[var(--bg)] p-3 text-[var(--text-primary)]">
+                    <div className="mt-3 rounded-[16px] border border-[var(--accent)] bg-[var(--bg)] p-3 text-[var(--text-primary)]">
                       <p className="font-bold">
                         {formatMoney(turn.draft.amount_minor, turn.draft.currency_code)}
                       </p>
@@ -191,7 +194,7 @@ export default function WebKiraChatPage() {
                         onClick={() => {
                           if (turn.draft) void handleConfirmDraft(turn.draft);
                         }}
-                        className="mt-2 min-h-[44px] cursor-pointer rounded-[8px] bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--on-accent)]"
+                        className="mt-2 min-h-[44px] cursor-pointer rounded-[16px] bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--on-accent)]"
                       >
                         Confirm & Save
                       </button>
@@ -205,11 +208,11 @@ export default function WebKiraChatPage() {
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 placeholder="Ask Kira about budgets, Safe-to-Spend, or record a transaction..."
-                className="min-h-[44px] flex-1 rounded-[8px] border border-[var(--border-control)] bg-[var(--surface)] px-3 text-sm"
+                className="min-h-[44px] flex-1 rounded-[16px] border border-[var(--border-control)] bg-[var(--surface)] px-3 text-sm"
               />
               <button
                 type="submit"
-                className="min-h-[44px] cursor-pointer rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+                className="min-h-[44px] cursor-pointer rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
               >
                 Send
               </button>

@@ -42,6 +42,48 @@ describe('@kirafin/core analytics, forecasting, goals, pockets, and portfolio', 
     expect(deficitForecast.lowestBalanceMinor).toBe(-150_000);
   });
 
+  it('starts at day 0 and folds day-31 schedules onto the last day of short months', () => {
+    const forecast = buildCashflowForecast({
+      startDate: '2026-02-27',
+      endDate: '2026-03-02',
+      openingLiquidMinor: 1_000_000,
+      historicalTransactions: [],
+      recurringRules: [
+        {
+          id: 'r-1',
+          type: 'expense',
+          title: 'Statement fee',
+          amountMinor: 100_000,
+          cadence: 'monthly',
+          nextRunDate: '2026-01-31',
+          isActive: true,
+        },
+      ],
+      bills: [
+        {
+          id: 'b-1',
+          name: 'Rent',
+          amountMinor: 500_000,
+          billingDay: 31,
+          cadence: 'monthly',
+          nextDueDate: '2026-01-31',
+          isActive: true,
+        },
+      ],
+    });
+
+    expect(forecast.points[0]).toMatchObject({
+      date: '2026-02-27',
+      projectedBalanceMinor: 1_000_000,
+      scheduledDeltaMinor: 0,
+      variableSpendEstimateMinor: 0,
+    });
+    const monthEnd = forecast.points.find((point) => point.date === '2026-02-28');
+    expect(monthEnd?.scheduledDeltaMinor).toBe(-600_000);
+    expect(monthEnd?.projectedBalanceMinor).toBe(400_000);
+    expect(monthEnd?.events).toEqual(expect.arrayContaining(['-Statement fee', 'Bill: Rent']));
+  });
+
   it('computes transparent 0-100 Financial Health Score, Latte Factor leaks, and 1.5x category anomalies', () => {
     const score = calculateFinancialHealthScore({
       monthlyIncomeMinor: 10_000_000,

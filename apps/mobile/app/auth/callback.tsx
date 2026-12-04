@@ -43,8 +43,9 @@ export default function AuthCallbackScreen() {
         searchPairs.set('error_description', params.error_description);
       }
 
+      const scheme = process.env.EXPO_PUBLIC_APP_SCHEME ?? 'kirafin';
       const fallbackUrl = searchPairs.toString()
-        ? `kirafin://auth/callback?${searchPairs.toString()}`
+        ? `${scheme}://auth/callback?${searchPairs.toString()}`
         : '';
       const targetUrl = incomingUrl || fallbackUrl;
 
@@ -57,7 +58,10 @@ export default function AuthCallbackScreen() {
       }
 
       try {
-        await completeAuthFromUrl(targetUrl);
+        const completed = await completeAuthFromUrl(targetUrl);
+        if (!completed) {
+          throw new Error(copy.auth.callbackFailed);
+        }
         await syncAllWorkspacesOnAuthChange();
         await queryClient.invalidateQueries();
         if (!active) return;
@@ -142,7 +146,7 @@ const styles = StyleSheet.create({
     maxWidth: 320,
   },
   title: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 16,
     textAlign: 'center',
     lineHeight: 24,
@@ -154,7 +158,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   buttonText: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 14,
   },
 });

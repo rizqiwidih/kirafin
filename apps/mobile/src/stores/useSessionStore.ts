@@ -1,4 +1,4 @@
-import type { MemberRole, WorkspaceType } from '@kirafin/core';
+import type { MemberRole, PaydayWeekendShift, WorkspaceType } from '@kirafin/core';
 import { create } from 'zustand';
 
 export interface SessionUser {
@@ -15,6 +15,7 @@ export interface WorkspaceSummary {
   readonly role: MemberRole;
   readonly baseCurrency: string;
   readonly paydayDay: number;
+  readonly paydayWeekendShift: PaydayWeekendShift;
 }
 
 interface SessionState {

@@ -20,6 +20,7 @@ import {
   type SplitBillParticipantInput,
   SyncOutboxMutationSchema,
   type SyncOutboxTable,
+  type TransactionEntity,
   TransactionEntitySchema,
   TransactionSplitEntitySchema,
   type TransactionSplitPart,
@@ -65,6 +66,66 @@ import {
   workspaceMembersTable,
   workspacesTable,
 } from './schema';
+
+// Every local table that carries a workspace_id. Used to decide whether a
+// workspace is an empty bootstrap shell and to prune it without orphans.
+const WORKSPACE_SCOPED_TABLES = [
+  'workspace_members',
+  'workspace_invites',
+  'wallet_groups',
+  'wallets',
+  'categories',
+  'transactions',
+  'transaction_splits',
+  'budgets',
+  'auto_category_rules',
+  'recurring_rules',
+  'bills_subscriptions',
+  'goals',
+  'debts_receivables',
+  'debt_payments',
+  'investment_holdings',
+  'allocation_pockets',
+  'notification_rules',
+  'notification_drafts',
+  'couple_loans',
+  'couple_loan_payments',
+  'credit_card_statements',
+  'duplicate_dismissals',
+  'emoney_terminals',
+  'gamification_stats',
+  'sync_outbox',
+] as const;
+
+// Children before parents so foreign keys never block the prune.
+const WORKSPACE_DELETE_ORDER = [
+  'transaction_splits',
+  'transactions',
+  'debt_payments',
+  'debts_receivables',
+  'couple_loan_payments',
+  'couple_loans',
+  'credit_card_statements',
+  'bills_subscriptions',
+  'recurring_rules',
+  'auto_category_rules',
+  'budgets',
+  'goals',
+  'investment_holdings',
+  'allocation_pockets',
+  'notification_rules',
+  'notification_drafts',
+  'duplicate_dismissals',
+  'emoney_terminals',
+  'gamification_stats',
+  'workspace_invites',
+  'workspace_members',
+  'categories',
+  'wallets',
+  'wallet_groups',
+  'sync_outbox',
+  'sync_cursors',
+] as const;
 
 function appendOutboxSync(
   workspaceId: string,
@@ -310,87 +371,32 @@ export const mobileRepository = {
   },
 
   isWorkspaceEffectivelyEmpty(workspaceId: string): boolean {
-    const db = getMobileDb();
-    const txCount = db
-      .select()
-      .from(transactionsTable)
-      .where(
-        and(eq(transactionsTable.workspaceId, workspaceId), isNull(transactionsTable.deletedAt)),
-      )
-      .all().length;
-    if (txCount > 0) return false;
+    const sqlite = getMobileSqlite();
+    const escaped = workspaceId.replace(/'/g, "''");
 
-    const goalsCount = db
-      .select()
-      .from(goalsTable)
-      .where(and(eq(goalsTable.workspaceId, workspaceId), isNull(goalsTable.deletedAt)))
-      .all().length;
-    const billsCount = db
-      .select()
-      .from(billsSubscriptionsTable)
-      .where(
-        and(
-          eq(billsSubscriptionsTable.workspaceId, workspaceId),
-          isNull(billsSubscriptionsTable.deletedAt),
-        ),
-      )
-      .all().length;
-    const holdingsCount = db
-      .select()
-      .from(investmentHoldingsTable)
-      .where(
-        and(
-          eq(investmentHoldingsTable.workspaceId, workspaceId),
-          isNull(investmentHoldingsTable.deletedAt),
-        ),
-      )
-      .all().length;
-    const budgetsCount = db
-      .select()
-      .from(budgetsTable)
-      .where(and(eq(budgetsTable.workspaceId, workspaceId), isNull(budgetsTable.deletedAt)))
-      .all().length;
-    if (goalsCount > 0 || billsCount > 0 || holdingsCount > 0 || budgetsCount > 0) {
-      return false;
+    // Any row in any workspace-scoped table (including soft-deleted tombstones
+    // and queued changes) means this is not a disposable bootstrap workspace.
+    for (const table of WORKSPACE_SCOPED_TABLES) {
+      const row = sqlite.getFirstSync<{ one: number }>(
+        `SELECT 1 AS one FROM ${table} WHERE workspace_id = '${escaped}' LIMIT 1`,
+      );
+      if (row) return false;
     }
-
-    const wallets = db
-      .select()
-      .from(walletsTable)
-      .where(and(eq(walletsTable.workspaceId, workspaceId), isNull(walletsTable.deletedAt)))
-      .all();
-    if (wallets.length > 1) return false;
-    const onlyWallet = wallets[0];
-    if (!onlyWallet) return true;
-
-    const isDefaultName = onlyWallet.name === 'Dompet Utama' || onlyWallet.name === 'Main Cash';
-    return (
-      isDefaultName &&
-      onlyWallet.openingBalanceMinor === 0 &&
-      onlyWallet.cachedBalanceMinor === 0 &&
-      onlyWallet.institutionCode === null
-    );
+    return true;
   },
 
   deleteLocalEmptyBootstrapWorkspace(workspaceId: string) {
     const sqlite = getMobileSqlite();
-    const db = getMobileDb();
+    const escaped = workspaceId.replace(/'/g, "''");
     sqlite.withTransactionSync(() => {
-      db.delete(syncOutboxTable).where(eq(syncOutboxTable.workspaceId, workspaceId)).run();
-      db.delete(syncCursorsTable).where(eq(syncCursorsTable.workspaceId, workspaceId)).run();
-      db.delete(notificationRulesTable)
-        .where(eq(notificationRulesTable.workspaceId, workspaceId))
-        .run();
-      db.delete(notificationDraftsTable)
-        .where(eq(notificationDraftsTable.workspaceId, workspaceId))
-        .run();
-      db.delete(workspaceMembersTable)
-        .where(eq(workspaceMembersTable.workspaceId, workspaceId))
-        .run();
-      db.delete(categoriesTable).where(eq(categoriesTable.workspaceId, workspaceId)).run();
-      db.delete(walletsTable).where(eq(walletsTable.workspaceId, workspaceId)).run();
-      db.delete(walletGroupsTable).where(eq(walletGroupsTable.workspaceId, workspaceId)).run();
-      db.delete(workspacesTable).where(eq(workspacesTable.id, workspaceId)).run();
+      sqlite.execSync(
+        `DELETE FROM wallet_local_media WHERE wallet_id IN ` +
+          `(SELECT id FROM wallets WHERE workspace_id = '${escaped}');`,
+      );
+      for (const table of WORKSPACE_DELETE_ORDER) {
+        sqlite.execSync(`DELETE FROM ${table} WHERE workspace_id = '${escaped}';`);
+      }
+      sqlite.execSync(`DELETE FROM workspaces WHERE id = '${escaped}';`);
     });
   },
 
@@ -480,13 +486,27 @@ export const mobileRepository = {
     const sqlite = getMobileSqlite();
     const db = getMobileDb();
     const nowIso = new Date().toISOString();
+    const workspace = db
+      .select()
+      .from(workspacesTable)
+      .where(eq(workspacesTable.id, params.workspaceId))
+      .get();
+    const baseCurrency = workspace?.baseCurrency ?? 'IDR';
+    const currencyCode = params.currencyCode ?? baseCurrency;
+    // Until transaction entry collects an explicit FX rate, a wallet must stay
+    // in the workspace base currency so cached balances remain additive.
+    if (currencyCode !== baseCurrency) {
+      throw new Error(
+        `Wallet currency ${currencyCode} needs an FX rate; only ${baseCurrency} is supported.`,
+      );
+    }
     const wallet = WalletEntitySchema.parse({
       id: generateUuidV7(),
       workspaceId: params.workspaceId,
       walletGroupId: params.walletGroupId ?? null,
       name: params.name,
       type: params.type,
-      currencyCode: params.currencyCode ?? 'IDR',
+      currencyCode,
       openingBalanceMinor: params.openingBalanceMinor,
       cachedBalanceMinor: params.openingBalanceMinor,
       includeInTotalBalance:
@@ -855,6 +875,9 @@ export const mobileRepository = {
     source?: TxSource;
     dedupeHash?: string | null;
     splits?: readonly TransactionSplitPart[];
+    transactional?: boolean;
+    fxRateToBase?: number;
+    baseAmountMinor?: number;
     createdBy: string;
     deviceId?: string;
   }) {
@@ -871,6 +894,40 @@ export const mobileRepository = {
     const deviceId = params.deviceId ?? 'mobile-local';
     const txId = generateUuidV7();
 
+    const wallet = db
+      .select()
+      .from(walletsTable)
+      .where(
+        and(eq(walletsTable.id, params.walletId), eq(walletsTable.workspaceId, params.workspaceId)),
+      )
+      .get();
+    if (!wallet) {
+      throw new Error('Wallet not found for transaction');
+    }
+    const workspace = db
+      .select()
+      .from(workspacesTable)
+      .where(eq(workspacesTable.id, params.workspaceId))
+      .get();
+    const baseCurrency = workspace?.baseCurrency ?? 'IDR';
+
+    let fxRateToBase = 1;
+    let baseAmountMinor = params.amountMinor;
+    if (wallet.currencyCode !== baseCurrency) {
+      if (params.fxRateToBase && params.fxRateToBase > 0) {
+        fxRateToBase = params.fxRateToBase;
+        baseAmountMinor = params.baseAmountMinor ?? Math.round(params.amountMinor * fxRateToBase);
+      } else if (params.baseAmountMinor && params.baseAmountMinor > 0) {
+        baseAmountMinor = params.baseAmountMinor;
+        fxRateToBase = baseAmountMinor / params.amountMinor;
+      } else {
+        throw new Error(
+          `Transaksi dalam ${wallet.currencyCode} membutuhkan kurs ke ${baseCurrency} ` +
+            '(fxRateToBase atau baseAmountMinor).',
+        );
+      }
+    }
+
     const tx = TransactionEntitySchema.parse({
       id: txId,
       workspaceId: params.workspaceId,
@@ -879,9 +936,9 @@ export const mobileRepository = {
       categoryId: params.splits && params.splits.length > 0 ? null : (params.categoryId ?? null),
       type: params.type,
       amountMinor: params.amountMinor,
-      currencyCode: 'IDR',
-      fxRateToBase: 1,
-      baseAmountMinor: params.amountMinor,
+      currencyCode: wallet.currencyCode,
+      fxRateToBase,
+      baseAmountMinor,
       feeMinor: params.feeMinor ?? 0,
       adjustmentDirection: null,
       splitBillAdvanceMinor: 0,
@@ -904,7 +961,7 @@ export const mobileRepository = {
       updatedByDeviceId: deviceId,
     });
 
-    sqlite.withTransactionSync(() => {
+    const persist = () => {
       db.insert(transactionsTable).values(tx).run();
       appendOutboxSync(params.workspaceId, 'transactions', tx.id, 'upsert', tx, nowIso);
 
@@ -938,9 +995,29 @@ export const mobileRepository = {
       if (params.counterpartyWalletId) {
         recomputeAndPersistWalletBalance(params.workspaceId, params.counterpartyWalletId);
       }
-    });
+    };
+
+    if (params.transactional === false) {
+      persist();
+    } else {
+      sqlite.withTransactionSync(persist);
+    }
 
     return tx;
+  },
+
+  listTransactionSplits(workspaceId: string) {
+    const db = getMobileDb();
+    return db
+      .select()
+      .from(transactionSplitsTable)
+      .where(
+        and(
+          eq(transactionSplitsTable.workspaceId, workspaceId),
+          isNull(transactionSplitsTable.deletedAt),
+        ),
+      )
+      .all();
   },
 
   softDeleteTransactionWithOutbox(params: {
@@ -1781,28 +1858,53 @@ export const mobileRepository = {
       .get();
     if (!draft) return null;
 
-    const tx = this.recordTransactionWithOutbox({
-      workspaceId: draft.workspaceId,
-      walletId: params.walletId,
-      categoryId: params.categoryId ?? draft.suggestedCategoryId,
-      type: draft.parsedType as TxType,
-      amountMinor: draft.parsedAmountMinor,
-      occurredAt: draft.receivedAt,
-      merchantName: draft.parsedMerchant,
-      source: 'notification_draft',
-      dedupeHash: draft.dedupeHash,
-      createdBy: params.createdBy,
-    });
+    // A retry (or a second notification for the same event) must not add a
+    // duplicate row: the dedupe hash already ties the draft to its transaction.
+    const duplicate = db
+      .select()
+      .from(transactionsTable)
+      .where(
+        and(
+          eq(transactionsTable.workspaceId, draft.workspaceId),
+          eq(transactionsTable.dedupeHash, draft.dedupeHash),
+          isNull(transactionsTable.deletedAt),
+        ),
+      )
+      .get();
+    if (duplicate) {
+      db.update(notificationDraftsTable)
+        .set({ status: 'approved', rawTitle: '', rawBody: '' })
+        .where(eq(notificationDraftsTable.id, params.draftId))
+        .run();
+      return null;
+    }
 
-    // Privacy rule: purge raw notification payload text once draft is promoted.
-    db.update(notificationDraftsTable)
-      .set({
-        status: 'approved',
-        rawTitle: '',
-        rawBody: '',
-      })
-      .where(eq(notificationDraftsTable.id, params.draftId))
-      .run();
+    let tx: TransactionEntity | null = null;
+    getMobileSqlite().withTransactionSync(() => {
+      tx = this.recordTransactionWithOutbox({
+        workspaceId: draft.workspaceId,
+        walletId: params.walletId,
+        categoryId: params.categoryId ?? draft.suggestedCategoryId,
+        type: draft.parsedType as TxType,
+        amountMinor: draft.parsedAmountMinor,
+        occurredAt: draft.receivedAt,
+        merchantName: draft.parsedMerchant,
+        source: 'notification_draft',
+        dedupeHash: draft.dedupeHash,
+        createdBy: params.createdBy,
+        transactional: false,
+      });
+
+      // Privacy rule: purge raw notification payload text once draft is promoted.
+      db.update(notificationDraftsTable)
+        .set({
+          status: 'approved',
+          rawTitle: '',
+          rawBody: '',
+        })
+        .where(eq(notificationDraftsTable.id, params.draftId))
+        .run();
+    });
 
     return tx;
   },
@@ -2086,6 +2188,7 @@ export const mobileRepository = {
     amountMinor: number;
     createdBy: string;
   }) {
+    const sqlite = getMobileSqlite();
     const db = getMobileDb();
     const statement = db
       .select()
@@ -2098,33 +2201,68 @@ export const mobileRepository = {
     if (statement.paidAt) {
       return { statementId: statement.id, transactionId: statement.paymentTransactionId ?? '' };
     }
-    const tx = this.recordTransactionWithOutbox({
-      workspaceId: params.workspaceId,
-      walletId: params.sourceWalletId,
-      counterpartyWalletId: statement.walletId,
-      type: 'transfer',
-      amountMinor: params.amountMinor,
-      note: `Card statement ${statement.cycleKey}`,
-      createdBy: params.createdBy,
-    });
-    const nowIso = new Date().toISOString();
-    db.update(creditCardStatementsTable)
-      .set({
-        paidAt: nowIso,
-        paymentTransactionId: tx.id,
-        updatedAt: nowIso,
-        version: statement.version + 1,
-      })
+    const dedupeHash = `card-statement-payment:${statement.id}`;
+    const existingPayment = db
+      .select()
+      .from(transactionsTable)
+      .where(
+        and(
+          eq(transactionsTable.workspaceId, params.workspaceId),
+          eq(transactionsTable.dedupeHash, dedupeHash),
+          isNull(transactionsTable.deletedAt),
+        ),
+      )
+      .get();
+    const tx =
+      existingPayment ??
+      this.recordTransactionWithOutbox({
+        workspaceId: params.workspaceId,
+        walletId: params.sourceWalletId,
+        counterpartyWalletId: statement.walletId,
+        type: 'transfer',
+        amountMinor: params.amountMinor,
+        note: `Card statement ${statement.cycleKey}`,
+        dedupeHash,
+        createdBy: params.createdBy,
+      });
+
+    // Re-read to stay idempotent if a previous attempt wrote the payment but
+    // crashed before marking the statement paid.
+    const latest = db
+      .select()
+      .from(creditCardStatementsTable)
       .where(eq(creditCardStatementsTable.id, statement.id))
-      .run();
-    appendOutboxSync(
-      params.workspaceId,
-      'credit_card_statements',
-      statement.id,
-      'upsert',
-      { ...statement, paidAt: nowIso, paymentTransactionId: tx.id, updatedAt: nowIso },
-      nowIso,
-    );
+      .get();
+    if (latest?.paidAt) {
+      return {
+        statementId: latest.id,
+        transactionId: latest.paymentTransactionId ?? tx.id,
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+    const nextVersion = (latest?.version ?? statement.version) + 1;
+    const paidRecord = {
+      ...(latest ?? statement),
+      paidAt: nowIso,
+      paymentTransactionId: tx.id,
+      updatedAt: nowIso,
+      version: nextVersion,
+    };
+    sqlite.withTransactionSync(() => {
+      db.update(creditCardStatementsTable)
+        .set(paidRecord)
+        .where(eq(creditCardStatementsTable.id, statement.id))
+        .run();
+      appendOutboxSync(
+        params.workspaceId,
+        'credit_card_statements',
+        statement.id,
+        'upsert',
+        paidRecord,
+        nowIso,
+      );
+    });
     return { statementId: statement.id, transactionId: tx.id };
   },
 

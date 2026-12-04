@@ -234,23 +234,23 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   logoFallbackText: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 10,
   },
   cardName: {
     flexShrink: 1,
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 15,
   },
   typeBadge: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 12,
   },
   balanceSection: {
     justifyContent: 'center',
   },
   balanceAmount: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 24,
     fontVariant: ['tabular-nums'],
   },
@@ -266,11 +266,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   quickLogText: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 13,
   },
   currencyTag: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 12,
   },
 });

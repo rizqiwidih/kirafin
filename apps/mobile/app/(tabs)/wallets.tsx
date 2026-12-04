@@ -2,7 +2,6 @@ import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import {
   computeReconciliationDelta,
   computeRecordedTotalBalanceMinor,
-  DEFAULT_BALANCE_MASK,
   formatDateTimeLabel,
   formatMoney,
   getPaydayCycleBounds,
@@ -46,7 +45,7 @@ import {
   useWalletLocalMediaQuery,
   useWalletsQuery,
 } from '../../src/hooks/useLedgerData';
-import { usePreferencesStore, usePrivacyStore, useSessionStore } from '../../src/stores';
+import { usePreferencesStore, useSessionStore } from '../../src/stores';
 import { triggerHaptic } from '../../src/utils/haptics';
 import { canUseLedger } from '../../src/workspace/permissions';
 
@@ -58,7 +57,6 @@ export default function WalletsScreen() {
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const activeRole = useSessionStore((s) => s.activeRole);
   const userId = useSessionStore((s) => s.user.id);
-  const isBalanceVisible = usePrivacyStore((s) => s.isBalanceVisible);
   const locale = usePreferencesStore((s) => s.resolvedLocale);
   const invalidate = useInvalidateWorkspace();
   const copy = getUiCopy(locale);
@@ -68,6 +66,7 @@ export default function WalletsScreen() {
   const cycleBounds = getPaydayCycleBounds({
     referenceIsoUtc: new Date().toISOString(),
     paydayDay: activeWs?.paydayDay ?? 1,
+    weekendShift: activeWs?.paydayWeekendShift ?? 'none',
   });
 
   const walletsQuery = useWalletsQuery(activeWorkspaceId);
@@ -149,7 +148,10 @@ export default function WalletsScreen() {
     }
   }
 
-  const recordedTotalMinor = computeRecordedTotalBalanceMinor(typedWallets);
+  const recordedTotalMinor = computeRecordedTotalBalanceMinor(
+    typedWallets,
+    activeWs?.baseCurrency ?? 'IDR',
+  );
   const reconcileTarget = wallets.find((w) => w.id === reconcileWalletId) ?? null;
   const parsedActualMinor =
     actualBalanceInput.trim().length > 0
@@ -262,7 +264,7 @@ export default function WalletsScreen() {
               <View style={styles.collapsibleLeft}>
                 <Text style={[styles.collapsibleLabel, { color: tokens.textSecondary }]}>
                   {orderedCards.length} {isId ? 'dompet' : 'wallets'} ·{' '}
-                  {isBalanceVisible ? formatMoney(recordedTotalMinor, 'IDR') : DEFAULT_BALANCE_MASK}
+                  {formatMoney(recordedTotalMinor, 'IDR')}
                 </Text>
               </View>
               <View style={styles.collapsibleRight}>
@@ -304,9 +306,7 @@ export default function WalletsScreen() {
                 >
                   <Text style={[styles.creditMeta, { color: tokens.textPrimary }]}>{w.name}</Text>
                   <Text style={[styles.creditMeta, { color: tokens.textSecondary }]}>
-                    {isBalanceVisible
-                      ? formatMoney(w.cachedBalanceMinor, w.currencyCode)
-                      : DEFAULT_BALANCE_MASK}
+                    {formatMoney(w.cachedBalanceMinor, w.currencyCode)}
                   </Text>
                 </Pressable>
               ))}
@@ -327,9 +327,7 @@ export default function WalletsScreen() {
           >
             <Text style={[styles.collapsibleLabel, { color: tokens.textPrimary }]}>
               {isId ? 'Kartu e-money' : 'E-money cards'} ({sections.emoneyCards.length}) ·{' '}
-              {isBalanceVisible
-                ? formatMoney(sections.emoneyTotalMinor, 'IDR')
-                : DEFAULT_BALANCE_MASK}
+              {formatMoney(sections.emoneyTotalMinor, 'IDR')}
             </Text>
             {emoneyStackExpanded ? (
               <ChevronUp size={16} color={tokens.accentText} strokeWidth={2.2} />
@@ -381,9 +379,7 @@ export default function WalletsScreen() {
                       {card.name}
                     </Text>
                     <Text style={[styles.creditMeta, { color: tokens.accentText }]}>
-                      {isBalanceVisible
-                        ? formatMoney(card.cachedBalanceMinor, card.currencyCode)
-                        : DEFAULT_BALANCE_MASK}
+                      {formatMoney(card.cachedBalanceMinor, card.currencyCode)}
                     </Text>
                   </Pressable>
                 ))
@@ -469,7 +465,7 @@ export default function WalletsScreen() {
                 type={selectedWallet.type}
                 currencyCode={selectedWallet.currencyCode}
                 balanceMinor={selectedWallet.cachedBalanceMinor}
-                isBalanceVisible={isBalanceVisible}
+                isBalanceVisible={true}
                 colorToken={selectedWallet.colorToken}
                 iconKey={selectedWallet.iconKey}
                 textColorMode={selectedWallet.textColorMode}
@@ -512,9 +508,7 @@ export default function WalletsScreen() {
                     {copy.home.monthlyInflow}
                   </Text>
                   <Text style={[styles.cashflowVal, { color: tokens.income }]}>
-                    {isBalanceVisible
-                      ? `+${formatMoney(selectedInflowMinor, selectedWallet.currencyCode)}`
-                      : DEFAULT_BALANCE_MASK}
+                    {`+${formatMoney(selectedInflowMinor, selectedWallet.currencyCode)}`}
                   </Text>
                 </View>
 
@@ -532,9 +526,7 @@ export default function WalletsScreen() {
                     {copy.home.monthlyOutflow}
                   </Text>
                   <Text style={[styles.cashflowVal, { color: tokens.expense }]}>
-                    {isBalanceVisible
-                      ? `-${formatMoney(selectedOutflowMinor, selectedWallet.currencyCode)}`
-                      : DEFAULT_BALANCE_MASK}
+                    {`-${formatMoney(selectedOutflowMinor, selectedWallet.currencyCode)}`}
                   </Text>
                 </View>
               </View>
@@ -769,9 +761,7 @@ export default function WalletsScreen() {
                           </Text>
                         </View>
                         <Text style={[styles.txAmount, { color: amountColor }]}>
-                          {isBalanceVisible
-                            ? `${sign}${formatMoney(tx.amountMinor, tx.currencyCode)}`
-                            : DEFAULT_BALANCE_MASK}
+                          {`${sign}${formatMoney(tx.amountMinor, tx.currencyCode)}`}
                         </Text>
                       </Pressable>
                     );
@@ -869,9 +859,7 @@ export default function WalletsScreen() {
                   {w.name}
                 </Text>
                 <Text style={[styles.creditMeta, { color: tokens.sheetTextSecondary }]}>
-                  {isBalanceVisible
-                    ? formatMoney(w.cachedBalanceMinor, w.currencyCode)
-                    : DEFAULT_BALANCE_MASK}
+                  {formatMoney(w.cachedBalanceMinor, w.currencyCode)}
                 </Text>
               </View>
               <Switch
@@ -915,7 +903,7 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET_MIN_PX,
   },
   headerButtons: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 22, letterSpacing: -0.4 },
+  title: { fontFamily: 'Sora_700Bold', fontSize: 22, letterSpacing: -0.4 },
   secondaryHeaderBtn: {
     minHeight: 40,
     borderWidth: 1,
@@ -931,7 +919,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  btnText: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 13 },
+  btnText: { fontFamily: 'Sora_600SemiBold', fontSize: 13 },
   collapsibleBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -943,7 +931,7 @@ const styles = StyleSheet.create({
   collapsibleLeft: { flex: 1 },
   collapsibleRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   collapsibleLabel: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 13,
     fontVariant: ['tabular-nums'],
   },
@@ -988,7 +976,7 @@ const styles = StyleSheet.create({
     borderRadius: 9999,
   },
   walletTabText: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 13,
     flexShrink: 1,
   },
@@ -1007,11 +995,11 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   cashflowLabel: {
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 11,
   },
   cashflowVal: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 14,
     fontVariant: ['tabular-nums'],
   },
@@ -1047,7 +1035,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   sheetTitle: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 17,
   },
   fourActionRow: {
@@ -1068,7 +1056,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   circleActionLabel: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 12,
     textAlign: 'center',
   },
@@ -1078,12 +1066,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   sheetEmptyTitle: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 15,
     textAlign: 'center',
   },
   sheetEmptyDesc: {
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 13,
     textAlign: 'center',
     lineHeight: 18,
@@ -1109,34 +1097,34 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   txTitle: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 14,
   },
   txMeta: {
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 12,
   },
   txAmount: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 14,
     fontVariant: ['tabular-nums'],
   },
-  creditMeta: { fontFamily: 'SpaceGrotesk_500Medium', fontSize: 12 },
+  creditMeta: { fontFamily: 'Sora_500Medium', fontSize: 12 },
   sheetInput: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
     paddingHorizontal: 14,
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 20,
     fontVariant: ['tabular-nums'],
   },
-  deltaText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 14 },
+  deltaText: { fontFamily: 'Sora_700Bold', fontSize: 14 },
   sheetSaveBtn: {
     minHeight: 50,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sheetSaveText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 15 },
+  sheetSaveText: { fontFamily: 'Sora_700Bold', fontSize: 15 },
   breakdownRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  walletName: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 14 },
+  walletName: { fontFamily: 'Sora_700Bold', fontSize: 14 },
 });

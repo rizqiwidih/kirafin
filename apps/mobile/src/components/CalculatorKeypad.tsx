@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   expressionText: {
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 13,
     fontVariant: ['tabular-nums'],
   },
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
     gap: TOUCH_TARGET_GAP_MIN_PX,
   },
   evaluatedText: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 28,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   utilityLabel: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 16,
     fontWeight: '700',
   },
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   keyText: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 18,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],

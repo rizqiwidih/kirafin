@@ -113,7 +113,7 @@ export default function NotificationDraftQueueScreen() {
                 <Text style={[styles.merchant, { color: tokens.textPrimary }]}>
                   {draft.parsedMerchant || draft.rawTitle || draft.packageName}
                 </Text>
-                <Text style={[styles.amount, { color: tokens.accent }]}>
+                <Text style={[styles.amount, { color: tokens.textPrimary }]}>
                   {formatMoney(draft.parsedAmountMinor, 'IDR')}
                 </Text>
               </View>
@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
   },
   card: {
     borderWidth: 1,
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
     padding: spacing.md,
     gap: spacing.xs,
   },
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
   walletChip: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    borderRadius: radii.sm,
+    borderRadius: radii.full,
     paddingHorizontal: 10,
     justifyContent: 'center',
   },
@@ -255,14 +255,14 @@ const styles = StyleSheet.create({
   },
   actionsRow: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    gap: spacing.xs,
     marginTop: spacing.sm,
   },
   actionBtn: {
     flex: 1,
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    borderRadius: radii.md,
+    borderRadius: radii.full,
     alignItems: 'center',
     justifyContent: 'center',
   },

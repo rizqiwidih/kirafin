@@ -41,7 +41,18 @@ export async function runOutboxPushWithTransport(params: {
     }
     seenMutationIds.add(mutation.mutationId);
 
-    const parsedPayload = JSON.parse(mutation.payloadJson) as Record<string, unknown>;
+    let parsedPayload: Record<string, unknown>;
+    try {
+      parsedPayload = JSON.parse(mutation.payloadJson) as Record<string, unknown>;
+    } catch {
+      failedCount += 1;
+      await params.onMutationFailed(
+        mutation.mutationId,
+        'Corrupt outbox payload',
+        mutation.retryCount + 1,
+      );
+      continue;
+    }
     const snakePayload = mapRecordToSnakeCase(parsedPayload);
     const res = await params.transport.upsertRow(mutation.tableName, snakePayload);
 

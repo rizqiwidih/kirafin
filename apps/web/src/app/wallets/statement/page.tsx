@@ -23,6 +23,7 @@ export default function CardStatementPage() {
     Array<{
       id: string;
       walletId: string;
+      counterpartyWalletId: string | null;
       amountMinor: number;
       occurredAt: string;
       type: string;
@@ -64,14 +65,17 @@ export default function CardStatementPage() {
       cycleKey,
       closingDay: card.statementDay ?? 25,
       dueDay: card.dueDay ?? 10,
+      currencyCode: card.currencyCode,
       transactions: transactions
-        .filter((tx) => tx.walletId === card.id)
+        .filter((tx) => tx.walletId === card.id || tx.counterpartyWalletId === card.id)
         .map((tx) => ({
           id: tx.id,
           amountMinor: tx.amountMinor,
           occurredAt: tx.occurredAt,
           type: tx.type as 'expense' | 'income' | 'transfer',
           installmentGroupId: tx.installmentGroupId,
+          walletId: tx.walletId,
+          counterpartyWalletId: tx.counterpartyWalletId,
         })),
     });
   }, [card, cycleKey, transactions]);
@@ -116,12 +120,15 @@ export default function CardStatementPage() {
   }
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-5 px-4 py-8 text-[var(--text-primary)]">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-bold tracking-tight">Credit card statement</h1>
+    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-5 py-8 text-[var(--text-primary)]">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="font-serif-accent text-lg text-[var(--accent-text)]">Know what is due.</p>
+          <h1 className="text-xl font-bold tracking-tight">Credit card statement</h1>
+        </div>
         <Link
           href="/wallets"
-          className="inline-flex min-h-[44px] items-center rounded-[8px] border border-[var(--border-control)] px-3 text-sm font-semibold"
+          className="inline-flex min-h-[44px] items-center rounded-[16px] border border-[var(--border-control)] px-3 text-sm font-semibold"
         >
           Wallets
         </Link>
@@ -137,7 +144,7 @@ export default function CardStatementPage() {
                 key={wallet.id}
                 type="button"
                 onClick={() => setCardId(wallet.id)}
-                className={`min-h-[44px] rounded-[9px] border px-3 text-xs font-semibold ${
+                className={`min-h-[44px] rounded-full border px-3 text-xs font-semibold ${
                   wallet.id === cardId
                     ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]'
                     : 'border-[var(--border-control)] bg-[var(--bg)]'
@@ -148,7 +155,7 @@ export default function CardStatementPage() {
             ))}
           </div>
 
-          <section className="flex flex-col gap-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
+          <section className="flex flex-col gap-2 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
             <span className="text-xs text-[var(--text-secondary)]">{cycleKey}</span>
             <span className="text-3xl font-bold">
               {formatMoney(statement.statementMinor, card?.currencyCode ?? 'IDR')}
@@ -167,7 +174,7 @@ export default function CardStatementPage() {
                 key={wallet.id}
                 type="button"
                 onClick={() => setBankId(wallet.id)}
-                className={`min-h-[44px] rounded-[9px] border px-3 text-xs font-semibold ${
+                className={`min-h-[44px] rounded-full border px-3 text-xs font-semibold ${
                   wallet.id === bankId
                     ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]'
                     : 'border-[var(--border-control)] bg-[var(--bg)]'
@@ -182,14 +189,14 @@ export default function CardStatementPage() {
             <button
               type="button"
               onClick={() => void handleSave()}
-              className="min-h-[44px] rounded-[14px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+              className="min-h-[44px] rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
             >
               Save statement
             </button>
             <button
               type="button"
               onClick={() => void handlePay()}
-              className="min-h-[44px] rounded-[14px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-4 text-sm font-semibold"
+              className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-4 text-sm font-semibold"
             >
               Pay in full
             </button>

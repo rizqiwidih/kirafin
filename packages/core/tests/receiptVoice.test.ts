@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { parseLocalReceiptOrTransferText, parseVoiceTranscript } from '../src';
+import {
+  parseLocalReceiptOrTransferText,
+  parseVoiceTranscript,
+  recomputeWalletBalance,
+} from '../src';
 
 describe('@kirafin/core local receipt and voice parsers', () => {
   it('parses Indonesian minimarket receipt grand total while ignoring subtotal, discount, PPN, and change', () => {
@@ -47,6 +51,38 @@ describe('@kirafin/core local receipt and voice parsers', () => {
     expect(parsed?.dedupeHash).toBe(secondRun?.dedupeHash);
   });
 
+  it('debits the parsed total once because the admin fee is already included', () => {
+    const transferText = [
+      'Transfer Berhasil BI-FAST',
+      'Penerima : ANDI WIJAYA',
+      'Nominal : Rp 500.000',
+      'Biaya Admin : Rp 2.500',
+      'Total Transaksi : Rp 502.500',
+    ].join('\n');
+    const parsed = parseLocalReceiptOrTransferText(transferText);
+    if (!parsed) throw new Error('expected a parsed transfer proof');
+
+    expect(parsed.totalMinor).toBe(502_500);
+    expect(parsed.adminFeeMinor).toBe(2_500);
+
+    const balance = recomputeWalletBalance({
+      walletId: 'bank-1',
+      openingBalanceMinor: 1_000_000,
+      transactions: [
+        {
+          id: 'tx-1',
+          walletId: 'bank-1',
+          counterpartyWalletId: 'destination-1',
+          type: 'transfer',
+          amountMinor: parsed.totalMinor,
+          // Callers must not add the parsed fee again.
+          feeMinor: 0,
+        },
+      ],
+    });
+    expect(balance).toBe(497_500);
+  });
+
   it('parses Indonesian slang and English voice transcripts', () => {
     expect(parseVoiceTranscript('makan siang 45rb')).toMatchObject({
       txType: 'expense',
@@ -83,6 +119,20 @@ describe('@kirafin/core local receipt and voice parsers', () => {
       currencyCode: 'USD',
       walletHint: 'cash',
       note: 'lunch',
+    });
+  });
+
+  it('detects transfer intent and keeps the wallet hint for top-ups', () => {
+    expect(parseVoiceTranscript('top up saldo 100rb ke Dana')).toMatchObject({
+      txType: 'transfer',
+      amountMinor: 100_000,
+      currencyCode: 'IDR',
+      walletHint: 'dana',
+    });
+    expect(parseVoiceTranscript('transfer ke BCA 250.000')).toMatchObject({
+      txType: 'transfer',
+      amountMinor: 250_000,
+      walletHint: 'bca',
     });
   });
 });

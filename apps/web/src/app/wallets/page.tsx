@@ -248,9 +248,12 @@ export default function WebWalletsPage() {
   const recordedTotalMinor = computeRecordedTotalBalanceMinor(wallets);
 
   return (
-    <div className="mx-auto flex max-w-[1160px] flex-col gap-6 px-4 py-6 sm:px-6">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-5 py-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
+          <p className="font-serif-accent text-lg text-[var(--accent-text)]">
+            Cards that feel like yours.
+          </p>
           <h1 className="text-2xl font-bold text-[var(--text-primary)]">
             Wallets, Cards &amp; Groups
           </h1>
@@ -263,13 +266,13 @@ export default function WebWalletsPage() {
             type="button"
             onClick={() => setIsBalanceVisible((p) => !p)}
             aria-pressed={isBalanceVisible}
-            className="min-h-[44px] cursor-pointer rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+            className="min-h-[44px] cursor-pointer rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
           >
             {isBalanceVisible ? 'Hide Balance' : 'Show Balance'}
           </button>
           <Link
             href="/"
-            className="inline-flex min-h-[44px] items-center rounded-[8px] border border-[var(--border-control)] px-4 text-sm font-semibold text-[var(--text-primary)]"
+            className="inline-flex min-h-[44px] items-center rounded-[16px] border border-[var(--border-control)] px-4 text-sm font-semibold text-[var(--text-primary)]"
           >
             Dashboard
           </Link>
@@ -277,24 +280,24 @@ export default function WebWalletsPage() {
       </div>
 
       {statusMessage ? (
-        <div className="rounded-[10px] border border-[var(--border-control)] bg-[var(--surface)] p-3 text-sm text-[var(--text-secondary)]">
+        <div className="rounded-[24px] border border-[var(--border-control)] bg-[var(--surface)] p-3 text-sm text-[var(--text-secondary)]">
           {statusMessage}
         </div>
       ) : null}
 
       {loading ? (
-        <section className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-6 text-sm text-[var(--text-secondary)]">
+        <section className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-6 text-sm text-[var(--text-secondary)]">
           Loading wallets and local card media...
         </section>
       ) : null}
 
       {!loading && errorMessage ? (
-        <section className="rounded-[14px] border border-[var(--danger)] bg-[var(--surface)] p-6">
+        <section className="rounded-[24px] border border-[var(--danger)] bg-[var(--surface)] p-6">
           <p className="text-sm text-[var(--danger)]">{errorMessage}</p>
           <button
             type="button"
             onClick={() => void loadData()}
-            className="mt-3 min-h-[44px] cursor-pointer rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+            className="mt-3 min-h-[44px] cursor-pointer rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
           >
             Retry
           </button>
@@ -303,7 +306,7 @@ export default function WebWalletsPage() {
 
       {!loading && !errorMessage ? (
         <>
-          <section className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
+          <section className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
             <p className="text-xs font-semibold uppercase text-[var(--text-muted)]">
               Recorded Balance Total (Included Wallets)
             </p>
@@ -312,7 +315,7 @@ export default function WebWalletsPage() {
             </p>
           </section>
 
-          <section className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
+          <section className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
             <h2 className="text-base font-bold text-[var(--text-primary)]">
               Add Wallet Preset or Group
             </h2>
@@ -326,7 +329,7 @@ export default function WebWalletsPage() {
                     setNewType(preset.walletType);
                     setNewColor(preset.colorToken);
                   }}
-                  className="min-h-[44px] cursor-pointer rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--text-primary)]"
+                  className="min-h-[44px] cursor-pointer rounded-full border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--text-primary)]"
                 >
                   {preset.label}
                 </button>
@@ -340,7 +343,7 @@ export default function WebWalletsPage() {
                     setNewType('paylater');
                     setNewColor(preset.colorToken);
                   }}
-                  className="min-h-[44px] cursor-pointer rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--text-primary)]"
+                  className="min-h-[44px] cursor-pointer rounded-full border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--text-primary)]"
                 >
                   {preset.label}
                 </button>
@@ -351,12 +354,12 @@ export default function WebWalletsPage() {
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="Wallet name"
-                className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
+                className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
               />
               <select
                 value={newType}
                 onChange={(e) => setNewType(e.target.value as WalletType)}
-                className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
+                className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
               >
                 <option value="bank">Bank</option>
                 <option value="e_wallet">E-Wallet</option>
@@ -369,12 +372,12 @@ export default function WebWalletsPage() {
                 value={newBalance}
                 onChange={(e) => setNewBalance(e.target.value)}
                 placeholder="Opening balance"
-                className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
+                className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
               />
               <button
                 type="button"
                 onClick={() => void handleAddWallet()}
-                className="min-h-[44px] cursor-pointer rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+                className="min-h-[44px] cursor-pointer rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
               >
                 Create Wallet
               </button>
@@ -384,12 +387,12 @@ export default function WebWalletsPage() {
                 value={newGroupName}
                 onChange={(e) => setNewGroupName(e.target.value)}
                 placeholder="New wallet group name"
-                className="min-h-[44px] flex-1 rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
+                className="min-h-[44px] flex-1 rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
               />
               <button
                 type="button"
                 onClick={() => void handleAddGroup()}
-                className="min-h-[44px] cursor-pointer rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-4 text-sm font-semibold text-[var(--text-primary)]"
+                className="min-h-[44px] cursor-pointer rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-4 text-sm font-semibold text-[var(--text-primary)]"
               >
                 Add Group
               </button>
@@ -397,7 +400,7 @@ export default function WebWalletsPage() {
           </section>
 
           {sections.emoneyCards.length > 0 ? (
-            <section className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
+            <section className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
               <h2 className="text-base font-bold text-[var(--text-primary)]">
                 E-Money Cards ({sections.emoneyCards.length})
               </h2>
@@ -420,10 +423,10 @@ export default function WebWalletsPage() {
               return (
                 <div
                   key={wallet.id}
-                  className="flex flex-col gap-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-4"
+                  className="flex flex-col gap-2 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-4"
                 >
                   <div
-                    className="relative flex aspect-[1.586/1] flex-col justify-between overflow-hidden rounded-[12px] p-4"
+                    className="relative flex aspect-[1.586/1] flex-col justify-between overflow-hidden rounded-[16px] p-4"
                     style={{
                       backgroundColor: getWalletCardHex(wallet.colorToken),
                       backgroundImage: localMedia?.cardImageUri
@@ -462,9 +465,7 @@ export default function WebWalletsPage() {
                       </span>
                     </div>
                     <p className="tabular-nums relative text-2xl font-bold">
-                      {isBalanceVisible
-                        ? formatMoney(wallet.cachedBalanceMinor, wallet.currencyCode)
-                        : DEFAULT_BALANCE_MASK}
+                      {formatMoney(wallet.cachedBalanceMinor, wallet.currencyCode)}
                     </p>
                   </div>
                   <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
@@ -474,7 +475,7 @@ export default function WebWalletsPage() {
                     <button
                       type="button"
                       onClick={() => openEditor(wallet)}
-                      className="min-h-[44px] cursor-pointer rounded-[8px] border border-[var(--border-control)] px-3 text-xs font-semibold text-[var(--text-primary)]"
+                      className="min-h-[44px] cursor-pointer rounded-[16px] border border-[var(--border-control)] px-3 text-xs font-semibold text-[var(--text-primary)]"
                     >
                       Edit Card
                     </button>
@@ -485,7 +486,7 @@ export default function WebWalletsPage() {
           </section>
 
           {editingWallet ? (
-            <section className="rounded-[14px] border border-[var(--accent)] bg-[var(--surface)] p-5">
+            <section className="rounded-[24px] border border-[var(--accent)] bg-[var(--surface)] p-5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-lg font-bold text-[var(--text-primary)]">
                   Edit Wallet: {editingWallet.name}
@@ -494,14 +495,14 @@ export default function WebWalletsPage() {
                   <button
                     type="button"
                     onClick={() => setEditTab('general')}
-                    className="min-h-[44px] cursor-pointer rounded-[8px] border border-[var(--border-control)] px-3 text-sm font-semibold text-[var(--text-primary)]"
+                    className="min-h-[44px] cursor-pointer rounded-[16px] border border-[var(--border-control)] px-3 text-sm font-semibold text-[var(--text-primary)]"
                   >
                     General
                   </button>
                   <button
                     type="button"
                     onClick={() => setEditTab('appearance')}
-                    className="min-h-[44px] cursor-pointer rounded-[8px] border border-[var(--border-control)] px-3 text-sm font-semibold text-[var(--text-primary)]"
+                    className="min-h-[44px] cursor-pointer rounded-[16px] border border-[var(--border-control)] px-3 text-sm font-semibold text-[var(--text-primary)]"
                   >
                     Appearance
                   </button>
@@ -542,7 +543,7 @@ export default function WebWalletsPage() {
                         key={mode}
                         type="button"
                         onClick={() => setEditTextMode(mode)}
-                        className={`min-h-[44px] cursor-pointer rounded-[8px] border px-4 text-sm font-semibold ${
+                        className={`min-h-[44px] cursor-pointer rounded-[16px] border px-4 text-sm font-semibold ${
                           editTextMode === mode
                             ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]'
                             : 'border-[var(--border-control)] text-[var(--text-primary)]'
@@ -574,12 +575,12 @@ export default function WebWalletsPage() {
                   <input
                     value={editName}
                     onChange={(e) => setEditName(e.target.value)}
-                    className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
+                    className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
                   />
                   <select
                     value={editGroupId ?? ''}
                     onChange={(e) => setEditGroupId(e.target.value || null)}
-                    className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
+                    className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
                   >
                     <option value="">No Group</option>
                     {groups.map((g) => (
@@ -603,7 +604,7 @@ export default function WebWalletsPage() {
                 <button
                   type="button"
                   onClick={() => void handleDeleteWallet()}
-                  className="min-h-[44px] cursor-pointer rounded-[8px] border border-[var(--danger)] px-4 text-sm font-semibold text-[var(--danger)]"
+                  className="min-h-[44px] cursor-pointer rounded-[16px] border border-[var(--danger)] px-4 text-sm font-semibold text-[var(--danger)]"
                 >
                   Delete Wallet
                 </button>
@@ -611,14 +612,14 @@ export default function WebWalletsPage() {
                   <button
                     type="button"
                     onClick={() => setEditingWallet(null)}
-                    className="min-h-[44px] cursor-pointer rounded-[8px] border border-[var(--border-control)] px-4 text-sm font-semibold text-[var(--text-primary)]"
+                    className="min-h-[44px] cursor-pointer rounded-[16px] border border-[var(--border-control)] px-4 text-sm font-semibold text-[var(--text-primary)]"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleSaveEdit()}
-                    className="min-h-[44px] cursor-pointer rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+                    className="min-h-[44px] cursor-pointer rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
                   >
                     Save Changes
                   </button>

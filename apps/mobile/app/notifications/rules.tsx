@@ -31,6 +31,7 @@ import {
   isNotificationAccessEnabled,
   openNotificationAccessSettings,
 } from '../../modules/kirafin-notif-listener/src';
+import { SectionHeader } from '../../src/components/v2/Headers';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import {
@@ -262,20 +263,20 @@ export default function NotificationRulesScreen() {
             style={[
               styles.statusPill,
               {
-                backgroundColor: accessGranted ? 'rgba(22, 163, 74, 0.16)' : tokens.surfaceElevated,
-                borderColor: accessGranted ? '#16A34A' : tokens.borderControl,
+                backgroundColor: tokens.surfaceElevated,
+                borderColor: accessGranted ? tokens.income : tokens.borderControl,
               },
             ]}
           >
             {accessGranted ? (
-              <CheckCircle2 size={14} color="#22C55E" strokeWidth={2.2} />
+              <CheckCircle2 size={14} color={tokens.income} strokeWidth={2.2} />
             ) : (
               <Bell size={14} color={tokens.textSecondary} strokeWidth={2} />
             )}
             <Text
               style={[
                 styles.statusPillText,
-                { color: accessGranted ? '#4ADE80' : tokens.textSecondary },
+                { color: accessGranted ? tokens.income : tokens.textSecondary },
               ]}
             >
               {accessGranted
@@ -293,9 +294,9 @@ export default function NotificationRulesScreen() {
           </View>
         </View>
 
-        <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-          {isId ? 'Pencatatan Otomatis Notifikasi' : 'Automatic Notification Capture'}
-        </Text>
+        <SectionHeader
+          title={isId ? 'Pencatatan Otomatis Notifikasi' : 'Automatic Notification Capture'}
+        />
         <Text style={[styles.helperText, { color: tokens.textSecondary }]}>
           {isId
             ? 'Notifikasi bank & e-wallet diproses langsung di HP tanpa dikirim ke server. Jika dompet penyedia belum ada, dompet akan dibuat otomatis.'
@@ -404,11 +405,13 @@ export default function NotificationRulesScreen() {
       <View
         style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.borderSubtle }]}
       >
-        <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-          {isId
-            ? `Bank & E-Wallet yang Dipantau (${groupedProviders.length})`
-            : `Monitored Banks & E-Wallets (${groupedProviders.length})`}
-        </Text>
+        <SectionHeader
+          title={
+            isId
+              ? `Bank & E-Wallet yang Dipantau (${groupedProviders.length})`
+              : `Monitored Banks & E-Wallets (${groupedProviders.length})`
+          }
+        />
         <Text style={[styles.helperText, { color: tokens.textSecondary }]}>
           {isId
             ? 'Ketuk tombol dompet pada tiap bank jika ingin mengarahkan hasil catatan ke dompet tertentu.'
@@ -485,9 +488,9 @@ export default function NotificationRulesScreen() {
               { backgroundColor: tokens.surface, borderColor: tokens.borderSubtle },
             ]}
           >
-            <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-              {isId ? 'Simulasi Uji Notifikasi' : 'Notification Parser Simulator'}
-            </Text>
+            <SectionHeader
+              title={isId ? 'Simulasi Uji Notifikasi' : 'Notification Parser Simulator'}
+            />
             <TextInput
               value={testPkg}
               onChangeText={setTestPkg}
@@ -567,9 +570,7 @@ export default function NotificationRulesScreen() {
               { backgroundColor: tokens.surface, borderColor: tokens.borderSubtle },
             ]}
           >
-            <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-              {isId ? 'Tambah Aturan Aplikasi Kustom' : 'Add Custom App Rule'}
-            </Text>
+            <SectionHeader title={isId ? 'Tambah Aturan Aplikasi Kustom' : 'Add Custom App Rule'} />
             <TextInput
               value={customPackage}
               onChangeText={setCustomPackage}
@@ -734,7 +735,7 @@ const styles = StyleSheet.create({
   },
   card: {
     borderWidth: 1,
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
     padding: spacing.md,
     gap: spacing.sm,
   },
@@ -753,25 +754,21 @@ const styles = StyleSheet.create({
   },
   statusPillText: {
     fontSize: 12,
-    fontFamily: 'SpaceGrotesk_600SemiBold',
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_600SemiBold',
   },
   fieldLabel: {
     fontSize: 12,
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     marginTop: 4,
   },
   bodyText: {
     fontSize: 14,
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
   },
   helperText: {
     fontSize: 12,
     lineHeight: 18,
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
   },
   rowBetween: {
     flexDirection: 'row',
@@ -800,7 +797,7 @@ const styles = StyleSheet.create({
   },
   modeChipText: {
     fontSize: 13,
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
   },
   secondaryBtn: {
     minHeight: TOUCH_TARGET_MIN_PX,
@@ -818,11 +815,11 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: {
     fontSize: 14,
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
   },
   btnText: {
     fontSize: 12,
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
   },
   privacyNote: {
     flexDirection: 'row',
@@ -846,7 +843,7 @@ const styles = StyleSheet.create({
   },
   walletMapBtn: {
     alignSelf: 'flex-start',
-    minHeight: 34,
+    minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
     borderRadius: radii.full,
     paddingHorizontal: 10,
@@ -874,7 +871,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
   },
   multilineInput: {
     minHeight: 76,

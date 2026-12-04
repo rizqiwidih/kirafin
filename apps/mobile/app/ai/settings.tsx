@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LoadingStateCard } from '../../src/components/StateViews';
+import { ScreenHeader } from '../../src/components/v2/Headers';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import {
   type DiscoveredAiModel,
@@ -242,6 +243,13 @@ export default function WorkspaceAiSettingsScreen() {
       ]}
       keyboardShouldPersistTaps="handled"
     >
+      <ScreenHeader
+        title={isId ? 'Pengaturan AI Kira' : 'Kira AI Settings'}
+        subtitle={
+          isId ? 'Penyedia, privasi, dan model bahasa' : 'Provider, privacy, and language model'
+        }
+      />
+
       {!isSignedIn ? (
         <View
           style={[
@@ -544,28 +552,28 @@ const styles = StyleSheet.create({
   },
   card: {
     borderWidth: 1,
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
     padding: spacing.md,
     gap: spacing.sm,
   },
   sectionTitle: {
     fontSize: 16,
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
   },
   label: {
     fontSize: 12,
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     marginTop: 4,
   },
   bodyText: {
     fontSize: 14,
     lineHeight: 20,
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
   },
   helper: {
     fontSize: 12,
     lineHeight: 17,
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
   },
   presetRow: {
     flexDirection: 'row',
@@ -581,15 +589,15 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontSize: 12,
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
   },
   input: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    borderRadius: radii.md,
+    borderRadius: radii.control,
     paddingHorizontal: 12,
     fontSize: 14,
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
   },
   modelBox: {
     gap: spacing.xs,
@@ -614,7 +622,7 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: {
     fontSize: 14,
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
   },
   secondaryBtn: {
     minHeight: TOUCH_TARGET_MIN_PX,

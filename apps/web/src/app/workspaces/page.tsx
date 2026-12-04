@@ -150,28 +150,31 @@ export default function WorkspacesPage() {
   return (
     <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)]">
       <header className="border-b border-[var(--border-subtle)] bg-[var(--surface)]">
-        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <div className="flex flex-col">
+            <p className="font-serif-accent text-lg text-[var(--accent-text)]">
+              Shared money, clear roles.
+            </p>
             <h1 className="text-lg font-bold tracking-tight">Workspaces & Roles</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/"
-              className="inline-flex min-h-[44px] items-center rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
+              className="inline-flex min-h-[44px] items-center rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
             >
               Dashboard
             </Link>
             <button
               type="button"
               onClick={() => void handleSyncNow()}
-              className="min-h-[44px] cursor-pointer rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
+              className="min-h-[44px] cursor-pointer rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
             >
               Sync Now
             </button>
             <button
               type="button"
               onClick={() => void handleSignOutAndWipe()}
-              className="min-h-[44px] cursor-pointer rounded-[8px] border border-[var(--danger)] px-3 text-sm font-semibold text-[var(--danger)]"
+              className="min-h-[44px] cursor-pointer rounded-[16px] border border-[var(--danger)] px-3 text-sm font-semibold text-[var(--danger)]"
             >
               Sign Out & Wipe Local Data
             </button>
@@ -179,29 +182,29 @@ export default function WorkspacesPage() {
         </div>
       </header>
 
-      <main className="mx-auto flex max-w-[1280px] flex-col gap-6 px-4 py-6 sm:px-6">
+      <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-5 py-6">
         {errorMessage ? (
           <div
             role="alert"
-            className="rounded-[10px] border border-[var(--danger)] bg-[var(--surface)] p-4 text-sm text-[var(--danger)]"
+            className="rounded-[24px] border border-[var(--danger)] bg-[var(--surface)] p-4 text-sm break-words text-[var(--danger)]"
           >
             {errorMessage}
           </div>
         ) : null}
 
         {statusMessage ? (
-          <div className="rounded-[10px] border border-[var(--positive)] bg-[var(--surface)] p-4 text-sm text-[var(--positive)]">
+          <div className="rounded-[24px] border border-[var(--positive)] bg-[var(--surface)] p-4 text-sm break-words text-[var(--positive)]">
             {statusMessage}
           </div>
         ) : null}
 
         {loading ? (
-          <section className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-6 text-sm text-[var(--text-secondary)]">
+          <section className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-6 text-sm text-[var(--text-secondary)]">
             Loading workspaces, members, and active invitations...
           </section>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-2">
-            <section className="flex flex-col gap-4 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
+          <div className="grid gap-5 lg:grid-cols-2">
+            <section className="flex flex-col gap-4 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
               <h2 className="text-base font-bold">Workspace Switcher & Create</h2>
               <div className="flex flex-col gap-2">
                 {workspaces.map((ws) => {
@@ -211,10 +214,10 @@ export default function WorkspacesPage() {
                       key={ws.id}
                       type="button"
                       onClick={() => void loadWorkspaceState(ws.id)}
-                      className={`flex min-h-[44px] cursor-pointer items-center justify-between rounded-[10px] border px-4 py-2 text-left text-sm ${
+                      className={`flex min-h-[44px] cursor-pointer items-center justify-between rounded-[16px] border px-4 py-2 text-left text-sm ${
                         isActive
                           ? 'border-[var(--accent)] bg-[var(--surface-elevated)] font-semibold'
-                          : 'border-[var(--border-subtle)] bg-[var(--bg)]'
+                          : 'border-[var(--border-control)] bg-[var(--bg)]'
                       }`}
                     >
                       <span>{ws.name}</span>
@@ -238,13 +241,13 @@ export default function WorkspacesPage() {
                     value={newWsName}
                     onChange={(e) => setNewWsName(e.target.value)}
                     placeholder="Family Household"
-                    className="min-h-[44px] flex-1 rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
+                    className="min-h-[44px] flex-1 rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
                   />
                   <select
                     aria-label="Workspace type"
                     value={newWsType}
                     onChange={(e) => setNewWsType(e.target.value as WorkspaceType)}
-                    className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
+                    className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
                   >
                     <option value="personal">Personal</option>
                     <option value="couple">Couple</option>
@@ -252,7 +255,7 @@ export default function WorkspacesPage() {
                   </select>
                   <button
                     type="submit"
-                    className="min-h-[44px] cursor-pointer rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+                    className="min-h-[44px] cursor-pointer rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
                   >
                     Create
                   </button>
@@ -273,7 +276,7 @@ export default function WorkspacesPage() {
                     value={joinCodeInput}
                     onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
                     placeholder="KRF-XXXXXX"
-                    className="min-h-[44px] flex-1 rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 font-mono text-sm"
+                    className="min-h-[44px] flex-1 rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 font-mono text-sm"
                   />
                   <Link
                     href={
@@ -281,7 +284,7 @@ export default function WorkspacesPage() {
                         ? `/join/${encodeURIComponent(joinCodeInput.trim())}`
                         : '/workspaces'
                     }
-                    className="inline-flex min-h-[44px] items-center rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-4 text-sm font-semibold"
+                    className="inline-flex min-h-[44px] items-center rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-4 text-sm font-semibold"
                   >
                     Open Invite
                   </Link>
@@ -289,7 +292,7 @@ export default function WorkspacesPage() {
               </div>
             </section>
 
-            <section className="flex flex-col gap-4 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
+            <section className="flex flex-col gap-4 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
               <h2 className="text-base font-bold">Members & Roles</h2>
               <p className="text-sm text-[var(--text-secondary)]">
                 One owner keeps membership, invites, and workspace settings. Members read and write
@@ -304,10 +307,10 @@ export default function WorkspacesPage() {
                   {members.map((member) => (
                     <div
                       key={member.id}
-                      className="flex flex-col gap-2 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg)] p-3"
+                      className="flex flex-col gap-2 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--bg)] p-3"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono text-xs text-[var(--text-primary)]">
+                        <span className="font-mono text-xs break-all text-[var(--text-primary)]">
                           {member.userId}
                         </span>
                         <span className="text-xs font-semibold uppercase text-[var(--text-muted)]">
@@ -318,7 +321,7 @@ export default function WorkspacesPage() {
                         <button
                           type="button"
                           onClick={() => void handleRemoveMember(member.id)}
-                          className="min-h-[44px] self-start cursor-pointer rounded-[8px] border border-[var(--danger)] px-3 text-xs font-semibold text-[var(--danger)]"
+                          className="min-h-[44px] self-start cursor-pointer rounded-[16px] border border-[var(--danger)] px-3 text-xs font-semibold text-[var(--danger)]"
                         >
                           Remove Member
                         </button>
@@ -337,7 +340,7 @@ export default function WorkspacesPage() {
                   <button
                     type="button"
                     onClick={() => void handleCreateInvite()}
-                    className="min-h-[44px] cursor-pointer rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+                    className="min-h-[44px] cursor-pointer rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
                   >
                     Generate Invite
                   </button>
@@ -353,7 +356,7 @@ export default function WorkspacesPage() {
                       return (
                         <div
                           key={inv.id}
-                          className="flex flex-wrap items-center justify-between gap-4 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg)] p-3"
+                          className="flex flex-wrap items-center justify-between gap-4 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--bg)] p-3"
                         >
                           <div className="flex flex-col gap-1">
                             <span className="font-mono text-sm font-bold">{inv.inviteCode}</span>
@@ -362,7 +365,7 @@ export default function WorkspacesPage() {
                             </span>
                             <Link
                               href={`/join/${inv.inviteCode}`}
-                              className="text-xs font-semibold text-[var(--accent)] underline"
+                              className="text-xs font-semibold break-all text-[var(--accent)] underline"
                             >
                               {shareUrl}
                             </Link>

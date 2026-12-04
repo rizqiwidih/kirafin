@@ -28,6 +28,13 @@ export interface KirafinColorTokens {
   readonly accent: string;
   readonly accentText: string;
   readonly onAccent: string;
+  readonly primary: string;
+  readonly primaryPressed: string;
+  readonly onPrimary: string;
+  readonly gradientStart: string;
+  readonly gradientMid: string;
+  readonly gradientEnd: string;
+  readonly glow: string;
   readonly income: string;
   readonly expense: string;
   readonly warning: string;

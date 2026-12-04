@@ -28,7 +28,7 @@ import {
   useWalletLocalMediaQuery,
   useWalletsQuery,
 } from '../../src/hooks/useLedgerData';
-import { usePreferencesStore, usePrivacyStore, useSessionStore } from '../../src/stores';
+import { usePreferencesStore, useSessionStore } from '../../src/stores';
 import { triggerHaptic } from '../../src/utils/haptics';
 
 const ICON_FALLBACKS = ['wallet', 'bank', 'card', 'coin', 'bolt', 'phone', 'bus'] as const;
@@ -38,7 +38,6 @@ export default function EditWalletScreen() {
   const router = useRouter();
   const { walletId } = useLocalSearchParams<{ walletId?: string }>();
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
-  const isBalanceVisible = usePrivacyStore((s) => s.isBalanceVisible);
   const locale = usePreferencesStore((s) => s.resolvedLocale);
   const invalidate = useInvalidateWorkspace();
   const copy = getUiCopy(locale);
@@ -286,7 +285,7 @@ export default function EditWalletScreen() {
                   <Text
                     style={{
                       color: active ? tokens.onAccent : tokens.sheetTextSecondary,
-                      fontFamily: 'SpaceGrotesk_700Bold',
+                      fontFamily: 'Sora_700Bold',
                       fontWeight: '700',
                       fontSize: 13,
                     }}
@@ -318,7 +317,7 @@ export default function EditWalletScreen() {
             type={walletType}
             currencyCode={wallet.currencyCode}
             balanceMinor={wallet.cachedBalanceMinor}
-            isBalanceVisible={isBalanceVisible}
+            isBalanceVisible={true}
             colorToken={colorToken}
             iconKey={iconKey}
             textColorMode={textColorMode}
@@ -366,10 +365,12 @@ export default function EditWalletScreen() {
                     }}
                     style={[
                       styles.removeChip,
-                      { borderColor: '#BE123C', borderRadius: radii.full },
+                      { borderColor: tokens.expense, borderRadius: radii.full },
                     ]}
                   >
-                    <Text style={{ color: '#BE123C', fontSize: 12, fontWeight: '600' }}>Hapus</Text>
+                    <Text style={{ color: tokens.expense, fontSize: 12, fontWeight: '600' }}>
+                      Hapus
+                    </Text>
                   </Pressable>
                 ) : null}
               </View>
@@ -401,10 +402,12 @@ export default function EditWalletScreen() {
                     onPress={() => setLogoImageUri(null)}
                     style={[
                       styles.removeChip,
-                      { borderColor: '#BE123C', borderRadius: radii.full },
+                      { borderColor: tokens.expense, borderRadius: radii.full },
                     ]}
                   >
-                    <Text style={{ color: '#BE123C', fontSize: 12, fontWeight: '600' }}>Reset</Text>
+                    <Text style={{ color: tokens.expense, fontSize: 12, fontWeight: '600' }}>
+                      Reset
+                    </Text>
                   </Pressable>
                 ) : null}
               </View>
@@ -528,14 +531,14 @@ export default function EditWalletScreen() {
                 value={name}
                 onChangeText={setName}
                 placeholder="Nama dompet"
-                placeholderTextColor="#787E78"
+                placeholderTextColor={tokens.sheetTextSecondary}
                 style={[
                   styles.input,
                   {
                     backgroundColor: tokens.sheetSurface,
                     borderColor: tokens.sheetBorder,
                     color: tokens.sheetTextPrimary,
-                    borderRadius: radii.sm,
+                    borderRadius: radii.control,
                   },
                 ]}
               />
@@ -554,7 +557,7 @@ export default function EditWalletScreen() {
                           backgroundColor: tokens.sheetSurface,
                           borderColor: tokens.sheetBorder,
                           color: tokens.sheetTextPrimary,
-                          borderRadius: radii.sm,
+                          borderRadius: radii.control,
                         },
                       ]}
                     />
@@ -573,7 +576,7 @@ export default function EditWalletScreen() {
                           backgroundColor: tokens.sheetSurface,
                           borderColor: tokens.sheetBorder,
                           color: tokens.sheetTextPrimary,
-                          borderRadius: radii.sm,
+                          borderRadius: radii.control,
                         },
                       ]}
                     />
@@ -652,11 +655,15 @@ export default function EditWalletScreen() {
               onPress={handleConfirmDelete}
               style={[
                 styles.deleteBtn,
-                { borderColor: '#FCA5A5', backgroundColor: '#FEF2F2', borderRadius: radii.full },
+                {
+                  borderColor: tokens.expense,
+                  backgroundColor: tokens.surfaceElevated,
+                  borderRadius: radii.full,
+                },
               ]}
             >
-              <Trash2 size={16} color="#B91C1C" strokeWidth={2} />
-              <Text style={{ color: '#B91C1C', fontFamily: 'SpaceGrotesk_700Bold', fontSize: 14 }}>
+              <Trash2 size={16} color={tokens.expense} strokeWidth={2} />
+              <Text style={{ color: tokens.expense, fontFamily: 'Sora_700Bold', fontSize: 14 }}>
                 Hapus
               </Text>
             </Pressable>
@@ -669,7 +676,7 @@ export default function EditWalletScreen() {
               <Text
                 style={{
                   color: tokens.onAccent,
-                  fontFamily: 'SpaceGrotesk_700Bold',
+                  fontFamily: 'Sora_700Bold',
                   fontSize: 15,
                 }}
               >
@@ -700,9 +707,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sectionBlock: { gap: 12 },
-  sectionLabel: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 14, fontWeight: '700' },
-  helper: { fontFamily: 'SpaceGrotesk_400Regular', fontSize: 12, lineHeight: 17 },
-  mediaActionRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  sectionLabel: { fontFamily: 'Sora_700Bold', fontSize: 14, fontWeight: '700' },
+  helper: { fontFamily: 'Sora_400Regular', fontSize: 12, lineHeight: 17 },
+  mediaActionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   uploadTile: {
     flex: 1,
     minHeight: TOUCH_TARGET_MIN_PX + 2,
@@ -713,7 +720,7 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 14,
   },
-  btnLabel: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 13, fontWeight: '600' },
+  btnLabel: { fontFamily: 'Sora_600SemiBold', fontSize: 13, fontWeight: '600' },
   removeChip: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
@@ -721,24 +728,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   swatchRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  iconChip: { minHeight: 38, paddingHorizontal: 14, justifyContent: 'center' },
-  colorCircle: { width: 38, height: 38, borderRadius: 9999 },
+  iconChip: { minHeight: TOUCH_TARGET_MIN_PX, paddingHorizontal: 14, justifyContent: 'center' },
+  colorCircle: { width: TOUCH_TARGET_MIN_PX, height: TOUCH_TARGET_MIN_PX, borderRadius: 9999 },
   switchRow: {
+    minHeight: TOUCH_TARGET_MIN_PX,
     paddingHorizontal: 14,
     paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  switchLabel: { fontFamily: 'SpaceGrotesk_500Medium', fontSize: 14 },
+  switchLabel: { fontFamily: 'Sora_500Medium', fontSize: 14 },
   input: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
     paddingHorizontal: 14,
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 15,
   },
-  footerRow: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  footerRow: { flexDirection: 'row', gap: spacing.xs, marginTop: 6 },
   deleteBtn: {
     minHeight: TOUCH_TARGET_MIN_PX + 4,
     borderWidth: 1,

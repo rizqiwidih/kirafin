@@ -1,15 +1,20 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
+const APP_VERSION = '1.0.4';
+const [major = 1, minor = 0, patch = 0] = APP_VERSION.split('.').map(Number);
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'Kirafin',
   slug: 'kirafin',
-  version: '1.0.4',
+  version: APP_VERSION,
   scheme: process.env.EXPO_PUBLIC_APP_SCHEME ?? 'kirafin',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   android: {
     package: 'app.kirafin.mobile',
+    // Derived from APP_VERSION: major * 10000 + minor * 100 + patch.
+    versionCode: major * 10000 + minor * 100 + patch,
     permissions: ['android.permission.NFC', 'android.permission.REQUEST_INSTALL_PACKAGES'],
     adaptiveIcon: {
       backgroundColor: '#0E110E',

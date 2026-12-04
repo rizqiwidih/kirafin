@@ -11,10 +11,11 @@ This file serves as the **persistent session memory** for both human contributor
 | **Project Name**          | Kirafin (AI Assistant: Kira)                                                                        |
 | **License**               | MIT (Open Source)                                                                                   |
 | **Repository Root**       | `/storage/emulated/0/Projects/Kirafin`                                                              |
-| **Current Phase**         | SAVVR parity rewrite, unreleased: owner/member roles, SAVVR design system, migrations `010`-`016`, public calculators |
-| **Current Version**       | `1.0.3` (rewrite not released)                                                                      |
-| **Active Milestone**      | SAVVR parity (unreleased branch work)                                                               |
-| **Next Immediate Action** | `pnpm install`, then typecheck/lint/test/web build, then push branch and open PR so CI runs `postgres-harness` |
+| **Current Phase**         | Visual V2 and security/sync hardening, released as `1.0.4`; CI/device QA pending |
+| **Current Version**       | `1.0.4`                                                                                             |
+| **Active Milestone**      | M6 web companion polish and release QA                                                              |
+| **Next Immediate Action** | Run `pnpm install`, typecheck/lint/test/web build in CI (lockfile already regenerated), then push so CI runs `postgres-harness` |
+| **Latest Hardening**       | Security/sync/data pass landed 2026-12-04 (see Session 018); Deno parse clean, Vitest still unrun locally |
 | **Last Updated**          | 2026-12-04                                                                                          |
 
 ---
@@ -58,6 +59,38 @@ Do not revisit these settled decisions unless the project owner explicitly reque
 ---
 
 ## 4. Session Log (Append Newest Entry at Top)
+
+### Session 018 (2026-12-04) - Security, sync, and data hardening
+
+- **Completed:**
+  - Migrations 017/018: owner-only `merge_categories` (null-auth reject, anon revoked), immutable `workspaces.created_by` with the deletion-transfer exception, cascade-safe last-owner trigger, workspace-scoped `transaction_splits`, and a stale-write LWW guard on every synced table.
+  - Edge functions: ai-proxy/ai-models require `owner`; SSRF helper canonicalizes bracketed/mapped IPv6, blocks private/reserved ranges, and fails closed on DNS; invite redemption rejects soft-deleted workspaces.
+  - Auth: mobile callback accepts only the configured `kirafin://auth/callback` with PKCE or OTP (implicit tokens rejected); lockout state hydrates before the PIN gate; reset-PIN requires a fresh sign-in and no longer wipes local synced data.
+  - AI rate limiting is scoped per member after authorization; web pull now includes `workspace_members`. Base totals exclude archived/non-base wallets; transaction authorship is enforced by trigger; invite claim rolls back on membership failure; draft approval is one SQLite transaction; partial cloud env fails fast while offline mode still boots.
+  - Sync: mobile/web keyset pagination by `(updated_at, id)` with exact server timestamps and no cursor advance on failure; web pulls all phase-2 tables in dependency order; web rewrites the `local-owner` sentinel to the Supabase user at push and never sends it.
+  - Web data: invites/creator membership persist via outbox; imports dedupe by hash with a wallet selector and error state; account switch wipes Dexie; health score uses per-category spend (incl. splits), goals, needs, and debt payments; `sanitizeNextPath` rejects encoded/backslash host escapes.
+  - Mobile data: split-aware budget/report aggregation via core `aggregateExpenseSpend`; split-safe `isWorkspaceEffectivelyEmpty` + orphan-free prune; notification draft dedupe; idempotent card payment; transactional SQLite migrations with idempotent ALTERs; wallet-currency transactions with an explicit FX error; new wallets restricted to the workspace base currency.
+  - Core: direction-aware card transfers (payment subtracts, cash advance adds, unknown ignored), day-of-month due dates, currency-aware minimum, month-end forecast schedules for bills/rules, and receipt totals no longer double-count the admin fee.
+- **Verification:** Deno parse on every changed TS/TSX: 0 parse errors; `deno check` on new pure helpers (`creditCardStatement`, `forecast`, `sanitizeNextPath`, `authCallbackParser`, `ssrf`) passed. Vitest/typecheck/build were not run; no dependency install was allowed on this device.
+- **Also fixed after the hardening pass:** local-date cycle/month filters and `paydayWeekendShift` on mobile and web, couple cycle spend scoped to the current cycle, dependency ordering for the remaining mobile outbox tables, corrupt-outbox-payload isolation, derived Android `versionCode`, and `pnpm-lock.yaml` regenerated for Sora + Instrument Serif.
+- **Blockers:** none in code. CI still must run `pnpm install`, typecheck, unit tests, web build, and the Postgres harness.
+- **Next:** run the repo test/typecheck/build gates in CI, then visual QA on 320/393 px in both themes.
+
+### Session 017 (2026-12-04) - Visual V2 (dark violet, motion, flow delta)
+
+- **Completed:**
+  - Wrote `docs/superpowers/specs/2026-12-04-visual-v2-design.md`: palette, type, 5-point grid, radius, motion, component inventory, per-screen flow delta, rollout gates.
+  - Updated `DESIGN.md` to the V2 system and recorded the visual rollout in `CHANGELOG.md`.
+  - Replaced `packages/ui` tokens with the dark violet system plus light parity, Sora and Instrument Serif, new radii, motion durations/easings, layout grid constants, and rewritten contrast tests.
+  - Updated mobile and web font loading, dark default, web CSS variables, and the web shell theme.
+  - Added V2 primitives: BalanceCard, ActionPill, TransactionRow, ScreenHeader/SectionHeader/StatCard, SegmentedControl, charts (AreaChart, BarChart, ArcGauge, ScoreRing), FilterSheet.
+  - Dashboard hero uses a violet gradient with four action pills, a People row, a 320ms entrance, and a bottom FAB that opens the quick-capture sheet; transactions use the filter sheet with type and wallet filters.
+  - Reskinned budget, reports, AI chat/settings, settings hub and subpages, onboarding, profile, legal, couple hub/loans/review/wallets, statement, menu, wallets add/edit, planning, investments, import/export, notifications, workspace invite/members/join/switcher, quick-add keypad/scan/voice, and auth login/register/pin-lock.
+  - Scoped the dashboard eye to the hero balance; budget, transactions, wallets, planning, reports, and scan always show their amounts, so one control no longer hides the whole app. Web controls now mask only the page summary total.
+  - Reskinned the web shell plus 18 pages: dark sidebar, violet active states, 24/16/999 radii, Sora, one serif accent per page, and no table overflow.
+- **Verification:** Deno parse across mobile, web, and UI: 0 errors. Static checks: no hard-coded hex in touched screens, no `tokens.` inside `StyleSheet.create`, no unused v2 imports, no em dash. Not run: typecheck, lint, tests, web build, device QA.
+- **Blockers:** `pnpm-lock.yaml` still resolves `space-grotesk`; the new `sora` and `instrument-serif` dependencies need `pnpm install` before CI. No typecheck, build, or device QA yet.
+- **Next:** run `pnpm install`, typecheck, lint, tests, and the web build; capture 320px and 393px screenshots in both themes; then commit and push.
 
 ### Session 016 (2026-12-04) - SAVVR Parity Rewrite
 
@@ -310,7 +343,7 @@ Do not revisit these settled decisions unless the project owner explicitly reque
   - `TURBO_BINARY_PATH="$PREFIX/bin/turbo" pnpm turbo test` -> PASS (4/4 packages: 10/10 Vitest assertions passed)
   - `pnpm --filter @kirafin/web build` (`next build --webpack`) -> PASS (static build succeeded)
 - **Open Blockers / Questions:**
-  - Waiting for project owner confirmation before starting Milestone 1.
+  - Waiting for CI and device QA after the hardening pass.
 - **Exact Next Steps:**
   1. Begin Milestone 1.1 in `docs/TASKS.md`: implement minor-unit currency helpers (`formatMoney`, `parseMoneyInput`, `convertFxMinor`, `divideHalfUp`, `allocateExactShares`, `calculateInstallmentSchedule`) with 100% Vitest coverage in `packages/core/src/math/`.
 

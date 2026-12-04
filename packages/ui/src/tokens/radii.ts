@@ -1,11 +1,11 @@
 export const radii = {
-  chip: 9,
-  sm: 9,
-  control: 14,
-  md: 14,
-  lg: 20,
-  card: 20,
-  sheet: 30,
+  sm: 12,
+  md: 16,
+  lg: 24,
+  card: 24,
+  sheet: 32,
+  control: 16,
+  chip: 999,
   pill: 999,
   full: 999,
 } as const;

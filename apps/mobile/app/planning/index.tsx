@@ -1,12 +1,12 @@
 import {
   calculateDynamicEmergencyFundTarget,
-  DEFAULT_BALANCE_MASK,
   evaluateBillPriceHikesAndReminders,
   formatMoney,
 } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { SectionHeader } from '../../src/components/v2/Headers';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import {
@@ -19,12 +19,11 @@ import {
   useTransactionsQuery,
   useWalletsQuery,
 } from '../../src/hooks/useLedgerData';
-import { usePreferencesStore, usePrivacyStore, useSessionStore } from '../../src/stores';
+import { usePreferencesStore, useSessionStore } from '../../src/stores';
 
 export default function PlanningScreen() {
   const { tokens } = useAppTheme();
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
-  const isBalanceVisible = usePrivacyStore((s) => s.isBalanceVisible);
   const gamificationEnabled = usePreferencesStore((s) => s.gamificationEnabled);
   const setGamificationEnabled = usePreferencesStore((s) => s.setGamificationEnabled);
   const invalidate = useInvalidateWorkspace();
@@ -210,13 +209,9 @@ export default function PlanningScreen() {
           <View
             style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.accent }]}
           >
-            <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-              Dynamic Emergency Fund ({efMonths}x Needs)
-            </Text>
+            <SectionHeader title={`Dynamic Emergency Fund (${efMonths}x Needs)`} />
             <Text style={[styles.heroAmount, { color: tokens.textPrimary }]}>
-              {isBalanceVisible
-                ? formatMoney(efRecommendation.recommendedTargetMinor, 'IDR')
-                : DEFAULT_BALANCE_MASK}
+              {formatMoney(efRecommendation.recommendedTargetMinor, 'IDR')}
             </Text>
             <Text style={[styles.helper, { color: tokens.textSecondary }]}>
               Observed {efRecommendation.monthsObserved} month(s) of Needs | Progress:{' '}
@@ -255,7 +250,7 @@ export default function PlanningScreen() {
               { backgroundColor: tokens.surface, borderColor: tokens.borderSubtle },
             ]}
           >
-            <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>Add Goal</Text>
+            <SectionHeader title="Add Goal" />
             <TextInput
               value={goalName}
               onChangeText={setGoalName}
@@ -294,9 +289,7 @@ export default function PlanningScreen() {
             </Pressable>
             {goals.map((g) => (
               <Text key={g.id} style={[styles.helper, { color: tokens.textSecondary }]}>
-                {g.name}:{' '}
-                {isBalanceVisible ? formatMoney(g.savedMinor, 'IDR') : DEFAULT_BALANCE_MASK} /{' '}
-                {isBalanceVisible ? formatMoney(g.targetMinor, 'IDR') : DEFAULT_BALANCE_MASK}
+                {g.name}: {formatMoney(g.savedMinor, 'IDR')} / {formatMoney(g.targetMinor, 'IDR')}
               </Text>
             ))}
           </View>
@@ -310,9 +303,7 @@ export default function PlanningScreen() {
             { backgroundColor: tokens.surface, borderColor: tokens.borderSubtle },
           ]}
         >
-          <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-            Debts &amp; Receivables
-          </Text>
+          <SectionHeader title={'Debts & Receivables'} />
           <View style={styles.chipRow}>
             {(['receivable', 'debt'] as const).map((k) => (
               <Pressable
@@ -387,8 +378,7 @@ export default function PlanningScreen() {
                   {d.personName} ({d.kind})
                 </Text>
                 <Text style={[styles.helper, { color: tokens.textSecondary }]}>
-                  Remaining:{' '}
-                  {isBalanceVisible ? formatMoney(d.remainingMinor, 'IDR') : DEFAULT_BALANCE_MASK}
+                  Remaining: {formatMoney(d.remainingMinor, 'IDR')}
                 </Text>
               </View>
               {!d.isSettled ? (
@@ -417,9 +407,7 @@ export default function PlanningScreen() {
             { backgroundColor: tokens.surface, borderColor: tokens.borderSubtle },
           ]}
         >
-          <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-            Bills &amp; Subscriptions
-          </Text>
+          <SectionHeader title={'Bills & Subscriptions'} />
           <TextInput
             value={billName}
             onChangeText={setBillName}
@@ -489,9 +477,7 @@ export default function PlanningScreen() {
             { backgroundColor: tokens.surface, borderColor: tokens.borderSubtle },
           ]}
         >
-          <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-            Allocation Pockets (Zakat / Charity / Tax)
-          </Text>
+          <SectionHeader title="Allocation Pockets (Zakat / Charity / Tax)" />
           <View style={styles.chipRow}>
             {(['zakat', 'charity', 'tax'] as const).map((k) => (
               <Pressable
@@ -562,7 +548,7 @@ export default function PlanningScreen() {
           {pockets.map((p) => (
             <Text key={p.id} style={[styles.helper, { color: tokens.textSecondary }]}>
               {p.name} ({(p.percentageBps / 100).toFixed(2)}% on income):{' '}
-              {isBalanceVisible ? formatMoney(p.accumulatedMinor, 'IDR') : DEFAULT_BALANCE_MASK}
+              {formatMoney(p.accumulatedMinor, 'IDR')}
             </Text>
           ))}
         </View>
@@ -591,13 +577,9 @@ const styles = StyleSheet.create({
   },
   card: {
     borderWidth: 1,
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
     padding: spacing.md,
     gap: spacing.sm,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
   },
   heroAmount: {
     fontSize: 26,
@@ -620,7 +602,7 @@ const styles = StyleSheet.create({
   chip: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    borderRadius: radii.sm,
+    borderRadius: radii.full,
     paddingHorizontal: 12,
     justifyContent: 'center',
   },
@@ -639,7 +621,7 @@ const styles = StyleSheet.create({
   },
   primaryBtn: {
     minHeight: TOUCH_TARGET_MIN_PX,
-    borderRadius: radii.md,
+    borderRadius: radii.full,
     alignItems: 'center',
     justifyContent: 'center',
   },

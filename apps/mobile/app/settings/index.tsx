@@ -20,6 +20,8 @@ import {
 import { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { UpdateAvailableSheet } from '../../src/components/UpdateAvailableSheet';
+import { SectionHeader } from '../../src/components/v2/Headers';
+import { SegmentedControl } from '../../src/components/v2/SegmentedControl';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { pushUserProfileToCloud } from '../../src/services/syncEngine';
 import {
@@ -200,7 +202,7 @@ export default function SettingsHubScreen() {
           {
             backgroundColor: tokens.surface,
             borderColor: tokens.borderSubtle,
-            borderRadius: radii.md,
+            borderRadius: radii.card,
           },
         ]}
       >
@@ -230,7 +232,7 @@ export default function SettingsHubScreen() {
                   backgroundColor: tokens.surfaceElevated,
                   borderColor: tokens.borderControl,
                   color: tokens.textPrimary,
-                  borderRadius: radii.sm,
+                  borderRadius: radii.control,
                 },
               ]}
             />
@@ -255,65 +257,28 @@ export default function SettingsHubScreen() {
       </View>
 
       <View style={styles.sectionBlock}>
-        <Text style={[styles.sectionTitle, { color: tokens.textSecondary }]}>
-          {copy.settingsHub.themeLabel}
-        </Text>
-        <View
-          style={[
-            styles.segmentBar,
-            {
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderSubtle,
-              borderRadius: radii.full,
-            },
-          ]}
-        >
-          {themeOptions.map((opt) => {
-            const active = themeMode === opt.key;
-            return (
-              <Pressable
-                key={opt.key}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                onPress={() => {
-                  void triggerHaptic('light');
-                  setThemeMode(opt.key);
-                  void pushUserProfileToCloud();
-                }}
-                style={[
-                  styles.segmentItem,
-                  {
-                    backgroundColor: active ? tokens.accent : 'transparent',
-                    borderRadius: radii.full,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.segmentText,
-                    { color: active ? tokens.onAccent : tokens.textSecondary },
-                  ]}
-                >
-                  {opt.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <SectionHeader title={copy.settingsHub.themeLabel} />
+        <SegmentedControl
+          options={themeOptions.map((option) => ({ value: option.key, label: option.label }))}
+          value={themeMode}
+          onChange={(nextMode) => {
+            void triggerHaptic('light');
+            setThemeMode(nextMode);
+            void pushUserProfileToCloud();
+          }}
+        />
       </View>
 
       {rows.map((group) => (
         <View key={group.section} style={styles.sectionBlock}>
-          <Text style={[styles.sectionTitle, { color: tokens.textSecondary }]}>
-            {group.section}
-          </Text>
+          <SectionHeader title={group.section} />
           <View
             style={[
               styles.groupCard,
               {
                 backgroundColor: tokens.surface,
                 borderColor: tokens.borderSubtle,
-                borderRadius: radii.md,
+                borderRadius: radii.card,
               },
             ]}
           >
@@ -351,16 +316,14 @@ export default function SettingsHubScreen() {
       ))}
 
       <View style={styles.sectionBlock}>
-        <Text style={[styles.sectionTitle, { color: tokens.textSecondary }]}>
-          {copy.settingsHub.appSection}
-        </Text>
+        <SectionHeader title={copy.settingsHub.appSection} />
         <View
           style={[
             styles.groupCard,
             {
               backgroundColor: tokens.surface,
               borderColor: tokens.borderSubtle,
-              borderRadius: radii.md,
+              borderRadius: radii.card,
               padding: spacing.md,
               gap: spacing.sm,
             },
@@ -430,7 +393,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 18,
     fontWeight: '700',
   },
@@ -439,7 +402,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   profileLabel: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 12,
     fontWeight: '600',
   },
@@ -453,7 +416,7 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
     paddingHorizontal: 12,
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 14,
   },
   saveNameBtn: {
@@ -463,35 +426,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   saveNameText: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 13,
     fontWeight: '700',
   },
   sectionBlock: {
     gap: 8,
-  },
-  sectionTitle: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
-    fontSize: 13,
-    fontWeight: '600',
-    paddingHorizontal: 4,
-  },
-  segmentBar: {
-    flexDirection: 'row',
-    borderWidth: 1,
-    padding: 4,
-    gap: 4,
-  },
-  segmentItem: {
-    flex: 1,
-    minHeight: TOUCH_TARGET_MIN_PX,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segmentText: {
-    fontFamily: 'SpaceGrotesk_700Bold',
-    fontSize: 13,
-    fontWeight: '700',
   },
   groupCard: {
     borderWidth: 1,
@@ -506,12 +446,12 @@ const styles = StyleSheet.create({
   },
   menuLabel: {
     flex: 1,
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 14,
     fontWeight: '500',
   },
   menuValue: {
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 12,
   },
   versionRow: {
@@ -520,7 +460,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   versionValue: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 13,
     fontVariant: ['tabular-nums'],
   },
@@ -533,12 +473,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
   },
   updateBtnText: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 14,
     fontWeight: '700',
   },
   updateMessage: {
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 12,
     textAlign: 'center',
   },

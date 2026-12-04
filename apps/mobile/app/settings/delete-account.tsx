@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { ScreenHeader } from '../../src/components/v2/Headers';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { deleteAccount } from '../../src/services/deleteAccount';
 import { usePreferencesStore, useSessionStore } from '../../src/stores';
@@ -54,9 +55,7 @@ export default function DeleteAccountScreen() {
       style={[styles.container, { backgroundColor: tokens.bg }]}
       contentContainerStyle={[styles.content, { padding: spacing.md }]}
     >
-      <Text style={[styles.title, { color: tokens.textPrimary }]}>
-        {isId ? 'Hapus akun' : 'Delete account'}
-      </Text>
+      <ScreenHeader title={isId ? 'Hapus akun' : 'Delete account'} />
 
       <View
         style={[
@@ -64,7 +63,7 @@ export default function DeleteAccountScreen() {
           {
             backgroundColor: tokens.surface,
             borderColor: tokens.borderSubtle,
-            borderRadius: radii.md,
+            borderRadius: radii.card,
             padding: spacing.md,
           },
         ]}
@@ -91,7 +90,7 @@ export default function DeleteAccountScreen() {
               color: tokens.textPrimary,
               borderColor: tokens.borderControl,
               backgroundColor: tokens.bg,
-              borderRadius: radii.sm,
+              borderRadius: radii.control,
             },
           ]}
         />
@@ -104,7 +103,7 @@ export default function DeleteAccountScreen() {
             {
               backgroundColor: tokens.surface,
               borderColor: tokens.expense,
-              borderRadius: radii.md,
+              borderRadius: radii.card,
               padding: spacing.md,
             },
           ]}
@@ -115,7 +114,7 @@ export default function DeleteAccountScreen() {
             onPress={() => void handleDelete()}
             style={[
               styles.secondaryBtn,
-              { borderColor: tokens.borderControl, borderRadius: radii.sm },
+              { borderColor: tokens.borderControl, borderRadius: radii.pill },
             ]}
           >
             <Text style={[styles.btnText, { color: tokens.textPrimary }]}>
@@ -132,7 +131,7 @@ export default function DeleteAccountScreen() {
             {
               backgroundColor: tokens.surface,
               borderColor: tokens.income,
-              borderRadius: radii.md,
+              borderRadius: radii.card,
               padding: spacing.md,
             },
           ]}
@@ -145,7 +144,10 @@ export default function DeleteAccountScreen() {
           <Pressable
             accessibilityRole="button"
             onPress={() => router.replace('/(auth)/login')}
-            style={[styles.primaryBtn, { backgroundColor: tokens.accent, borderRadius: radii.sm }]}
+            style={[
+              styles.primaryBtn,
+              { backgroundColor: tokens.accent, borderRadius: radii.pill },
+            ]}
           >
             <Text style={[styles.btnText, { color: tokens.onAccent }]}>
               {isId ? 'Kembali ke masuk' : 'Back to sign in'}
@@ -165,7 +167,7 @@ export default function DeleteAccountScreen() {
             styles.primaryBtn,
             {
               backgroundColor: canConfirm ? tokens.expense : tokens.surfaceElevated,
-              borderRadius: radii.sm,
+              borderRadius: radii.pill,
             },
           ]}
         >
@@ -181,24 +183,24 @@ export default function DeleteAccountScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { gap: spacing.md, paddingBottom: 40 },
-  title: { fontSize: 20, fontWeight: '700' },
-  card: { borderWidth: 1, gap: 10 },
+  card: { borderWidth: 1, gap: spacing.sm },
   body: { fontSize: 13, lineHeight: 19 },
   input: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    paddingHorizontal: 12,
+    paddingHorizontal: spacing.sm,
     fontSize: 14,
   },
   primaryBtn: {
-    minHeight: 48,
+    minHeight: TOUCH_TARGET_MIN_PX,
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: spacing.lg,
   },
   secondaryBtn: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    paddingHorizontal: 14,
+    paddingHorizontal: spacing.md,
     justifyContent: 'center',
     alignSelf: 'flex-start',
   },

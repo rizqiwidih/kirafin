@@ -28,3 +28,12 @@ export function getWebEnv(): WebEnv {
     NEXT_PUBLIC_APP_ENV: process.env.NEXT_PUBLIC_APP_ENV,
   });
 }
+
+// Local/offline web builds may run without Supabase. If any cloud variable is
+// present, validate the whole set so a partial config fails at startup.
+export function assertWebEnvIfConfigured(): void {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL && !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    return;
+  }
+  getWebEnv();
+}

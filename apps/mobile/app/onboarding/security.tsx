@@ -161,7 +161,7 @@ export default function OnboardingSecurityScreen() {
               {
                 backgroundColor: darkTheme.surface,
                 borderColor: isSignedIn ? darkTheme.accent : darkTheme.borderSubtle,
-                borderRadius: radii.md,
+                borderRadius: radii.card,
               },
             ]}
           >
@@ -201,7 +201,7 @@ export default function OnboardingSecurityScreen() {
               {
                 backgroundColor: darkTheme.surface,
                 borderColor: hasConfiguredPin ? darkTheme.accent : darkTheme.borderSubtle,
-                borderRadius: radii.md,
+                borderRadius: radii.card,
               },
             ]}
           >
@@ -268,11 +268,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   title: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 24,
   },
   subtitle: {
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 14,
     lineHeight: 21,
   },
@@ -298,11 +298,11 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   optionTitle: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 15,
   },
   optionDesc: {
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 13,
   },
   footer: {
@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   primaryBtnText: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 16,
   },
 });

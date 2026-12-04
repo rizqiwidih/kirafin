@@ -2,7 +2,6 @@ import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import {
   buildEmoneySyncPreview,
   classifyNfcError,
-  DEFAULT_BALANCE_MASK,
   type DecodedEmoneyScanResult,
   decodeIndonesianEmoneyScan,
   type EmoneyNfcErrorCode,
@@ -34,7 +33,7 @@ import {
   useTransactionsQuery,
   useWalletsQuery,
 } from '../../src/hooks/useLedgerData';
-import { usePreferencesStore, usePrivacyStore, useSessionStore } from '../../src/stores';
+import { usePreferencesStore, useSessionStore } from '../../src/stores';
 import { triggerHaptic } from '../../src/utils/haptics';
 import { canUseLedger } from '../../src/workspace/permissions';
 
@@ -45,7 +44,6 @@ export default function ScanEmoneyScreen() {
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const activeRole = useSessionStore((s) => s.activeRole);
   const userId = useSessionStore((s) => s.user.id);
-  const isBalanceVisible = usePrivacyStore((s) => s.isBalanceVisible);
   const locale = usePreferencesStore((s) => s.resolvedLocale);
   const invalidate = useInvalidateWorkspace();
   const copy = getUiCopy(locale);
@@ -516,9 +514,7 @@ export default function ScanEmoneyScreen() {
                 {decodedScan.cardLast4 ? ` · ••${decodedScan.cardLast4}` : ''}
               </Text>
               <Text style={[styles.resultBalance, { color: tokens.sheetTextPrimary }]}>
-                {isBalanceVisible
-                  ? formatMoney(decodedScan.balanceMinor, 'IDR')
-                  : DEFAULT_BALANCE_MASK}
+                {formatMoney(decodedScan.balanceMinor, 'IDR')}
               </Text>
             </View>
             <CheckCircle2 size={24} color="#16A34A" strokeWidth={2.2} />
@@ -562,7 +558,7 @@ export default function ScanEmoneyScreen() {
                         style={{ fontSize: 11, color: tokens.sheetTextSecondary, marginTop: 2 }}
                       >
                         {formatDateTimeLabel(row.occurredAtIso, locale)}
-                        {chipEntry?.balanceAfterMinor != null && isBalanceVisible
+                        {chipEntry?.balanceAfterMinor != null
                           ? ` · ${locale === 'id' ? 'Saldo' : 'Bal'} ${formatMoney(chipEntry.balanceAfterMinor, 'IDR')}`
                           : ''}
                       </Text>
@@ -573,9 +569,7 @@ export default function ScanEmoneyScreen() {
                         { color: row.type === 'income' ? '#15803D' : '#BE123C' },
                       ]}
                     >
-                      {isBalanceVisible
-                        ? `${row.type === 'income' ? '+' : '-'}${formatMoney(row.amountMinor, 'IDR')}`
-                        : DEFAULT_BALANCE_MASK}
+                      {`${row.type === 'income' ? '+' : '-'}${formatMoney(row.amountMinor, 'IDR')}`}
                     </Text>
                   </View>
                 );
@@ -632,7 +626,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   guideText: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 14,
     fontWeight: '600',
     textAlign: 'center',
@@ -644,7 +638,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   loadingCaption: {
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 12,
   },
   alertBox: {
@@ -656,7 +650,7 @@ const styles = StyleSheet.create({
   },
   alertCopy: { flex: 1 },
   alertText: {
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 13,
     lineHeight: 19,
   },
@@ -664,12 +658,12 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   cardTitle: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 15,
     fontWeight: '700',
   },
   cardBody: {
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 13,
     lineHeight: 19,
   },
@@ -677,7 +671,7 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
     paddingHorizontal: 14,
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 15,
   },
   buttonRow: {
@@ -694,7 +688,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
   },
   primaryBtnText: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 15,
     fontWeight: '700',
   },
@@ -708,7 +702,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   secondaryBtnText: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 14,
     fontWeight: '600',
   },
@@ -722,11 +716,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   issuerLabel: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 13,
   },
   resultBalance: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 28,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
@@ -739,7 +733,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   rowLabel: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 13,
     fontWeight: '600',
   },

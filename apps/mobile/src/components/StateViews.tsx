@@ -180,12 +180,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   title: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 16,
     fontWeight: '600',
   },
   bodyText: {
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 14,
     lineHeight: 20,
   },
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   buttonText: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 14,
     fontWeight: '700',
   },

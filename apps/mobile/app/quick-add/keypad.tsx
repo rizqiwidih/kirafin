@@ -420,14 +420,14 @@ export default function QuickAddScreen() {
               onChangeText={setFeeText}
               keyboardType="numeric"
               placeholder="0"
-              placeholderTextColor="#787E78"
+              placeholderTextColor={tokens.sheetTextSecondary}
               style={[
                 styles.input,
                 {
                   backgroundColor: tokens.sheetSurface,
                   borderColor: tokens.sheetBorder,
                   color: tokens.sheetTextPrimary,
-                  borderRadius: radii.sm,
+                  borderRadius: radii.control,
                 },
               ]}
             />
@@ -512,7 +512,7 @@ export default function QuickAddScreen() {
                       }
                       keyboardType="numeric"
                       placeholder="Nominal"
-                      placeholderTextColor="#787E78"
+                      placeholderTextColor={tokens.sheetTextSecondary}
                       style={[
                         styles.input,
                         {
@@ -520,7 +520,7 @@ export default function QuickAddScreen() {
                           backgroundColor: tokens.sheetSurface,
                           borderColor: tokens.sheetBorder,
                           color: tokens.sheetTextPrimary,
-                          borderRadius: radii.sm,
+                          borderRadius: radii.control,
                         },
                       ]}
                     />
@@ -540,14 +540,14 @@ export default function QuickAddScreen() {
               value={participantsText}
               onChangeText={setParticipantsText}
               placeholder="Contoh: Andi, Sinta"
-              placeholderTextColor="#787E78"
+              placeholderTextColor={tokens.sheetTextSecondary}
               style={[
                 styles.input,
                 {
                   backgroundColor: tokens.sheetSurface,
                   borderColor: tokens.sheetBorder,
                   color: tokens.sheetTextPrimary,
-                  borderRadius: radii.sm,
+                  borderRadius: radii.control,
                 },
               ]}
             />
@@ -586,14 +586,14 @@ export default function QuickAddScreen() {
                     onChangeText={(txt) => setCustomShares((prev) => ({ ...prev, [p.id]: txt }))}
                     keyboardType="numeric"
                     placeholder={`${p.name} (${splitBillMode === 'exact' ? currencyCode : '%'})`}
-                    placeholderTextColor="#787E78"
+                    placeholderTextColor={tokens.sheetTextSecondary}
                     style={[
                       styles.input,
                       {
                         backgroundColor: tokens.sheetSurface,
                         borderColor: tokens.sheetBorder,
                         color: tokens.sheetTextPrimary,
-                        borderRadius: radii.sm,
+                        borderRadius: radii.control,
                       },
                     ]}
                   />
@@ -661,14 +661,14 @@ export default function QuickAddScreen() {
             value={merchantName}
             onChangeText={setMerchantName}
             placeholder="Merchant atau nama transaksi"
-            placeholderTextColor="#787E78"
+            placeholderTextColor={tokens.sheetTextSecondary}
             style={[
               styles.input,
               {
                 backgroundColor: tokens.sheetSurface,
                 borderColor: tokens.sheetBorder,
                 color: tokens.sheetTextPrimary,
-                borderRadius: radii.sm,
+                borderRadius: radii.control,
               },
             ]}
           />
@@ -676,20 +676,22 @@ export default function QuickAddScreen() {
             value={note}
             onChangeText={setNote}
             placeholder="Catatan tambahan (opsional)"
-            placeholderTextColor="#787E78"
+            placeholderTextColor={tokens.sheetTextSecondary}
             style={[
               styles.input,
               {
                 backgroundColor: tokens.sheetSurface,
                 borderColor: tokens.sheetBorder,
                 color: tokens.sheetTextPrimary,
-                borderRadius: radii.sm,
+                borderRadius: radii.control,
               },
             ]}
           />
         </View>
 
-        {errorText ? <Text style={styles.errorText}>{errorText}</Text> : null}
+        {errorText ? (
+          <Text style={[styles.errorText, { color: tokens.expense }]}>{errorText}</Text>
+        ) : null}
 
         <Pressable
           accessibilityRole="button"
@@ -719,12 +721,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 12, fontWeight: '700' },
+  chipText: { fontFamily: 'Sora_700Bold', fontSize: 12, fontWeight: '700' },
   fieldGroup: { gap: 8 },
-  label: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 12, fontWeight: '600' },
+  label: { fontFamily: 'Sora_600SemiBold', fontSize: 12, fontWeight: '600' },
   hList: { flexDirection: 'row', gap: TOUCH_TARGET_GAP_MIN_PX },
   pillChip: {
-    minHeight: TOUCH_TARGET_MIN_PX - 2,
+    minHeight: TOUCH_TARGET_MIN_PX,
     paddingHorizontal: 14,
     justifyContent: 'center',
     alignItems: 'center',
@@ -733,19 +735,19 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
     paddingHorizontal: 14,
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 14,
   },
   splitToggleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   switchWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   categoryWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: TOUCH_TARGET_GAP_MIN_PX },
   splitInputRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  splitCatLabel: { flex: 1, fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 13 },
-  errorText: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 13, color: '#BE123C' },
+  splitCatLabel: { flex: 1, fontFamily: 'Sora_600SemiBold', fontSize: 13 },
+  errorText: { fontFamily: 'Sora_600SemiBold', fontSize: 13 },
   saveBtn: {
     minHeight: TOUCH_TARGET_MIN_PX + 6,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  saveBtnText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 15, fontWeight: '700' },
+  saveBtnText: { fontFamily: 'Sora_700Bold', fontSize: 15, fontWeight: '700' },
 });

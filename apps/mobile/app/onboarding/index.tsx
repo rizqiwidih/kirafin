@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   brandWordmark: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 20,
     letterSpacing: -0.4,
     flexShrink: 1,
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   skipText: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 14,
     lineHeight: 20,
     includeFontPadding: false,
@@ -228,13 +228,13 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   slideTitle: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 28,
     lineHeight: 35,
     letterSpacing: -0.6,
   },
   slideDesc: {
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 15,
     lineHeight: 23,
   },
@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
   },
   dot: {
     height: 8,
-    borderRadius: 9999,
+    borderRadius: radii.full,
   },
   ctaButton: {
     minHeight: TOUCH_TARGET_MIN_PX + 8,
@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   ctaText: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 16,
     lineHeight: 22,
   },
@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   existingCloudText: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 13,
     textAlign: 'center',
   },

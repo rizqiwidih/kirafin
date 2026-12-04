@@ -1,9 +1,9 @@
 import {
   calculateDailySafeToSpend,
   computeRecordedTotalBalanceMinor,
-  DEFAULT_BALANCE_MASK,
   formatMoney,
   formatTimeLabel,
+  getLocalDateParts,
   getPaydayCycleBounds,
   getUiCopy,
   getWalletCardHex,
@@ -25,10 +25,12 @@ import {
   EyeOff,
   Flame,
   Plus,
+  ScanLine,
   Wallet,
 } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Pressable,
@@ -39,10 +41,13 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { DockableWhiteSheet } from '../../src/components/DockableWhiteSheet';
 import { NestedCurrencyText } from '../../src/components/NestedCurrencyText';
 import { ReminderOptInModal } from '../../src/components/ReminderOptInModal';
 import { ErrorStateCard, LoadingStateCard } from '../../src/components/StateViews';
+import { ActionPill } from '../../src/components/v2/ActionPill';
+import { SectionHeader } from '../../src/components/v2/Headers';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import {
@@ -84,6 +89,19 @@ export default function HomeScreen() {
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const activeRole = useSessionStore((s) => s.activeRole);
   const user = useSessionStore((s) => s.user);
+  const workspaceMembers = activeWorkspaceId
+    ? mobileRepository.listWorkspaceMembers(activeWorkspaceId).filter((member) => !member.deletedAt)
+    : [];
+  const activeWorkspace = workspaces.find((workspace) => workspace.id === activeWorkspaceId);
+  const heroAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(heroAnim, {
+      toValue: 1,
+      duration: 320,
+      useNativeDriver: true,
+    }).start();
+  }, [heroAnim]);
   const isBalanceVisible = usePrivacyStore((s) => s.isBalanceVisible);
   const toggleBalanceVisibility = usePrivacyStore((s) => s.toggleBalanceVisibility);
   const nickname = usePreferencesStore((s) => s.nickname);
@@ -111,6 +129,7 @@ export default function HomeScreen() {
   const cycleBounds = getPaydayCycleBounds({
     referenceIsoUtc: new Date().toISOString(),
     paydayDay: activeWs?.paydayDay ?? 1,
+    weekendShift: activeWs?.paydayWeekendShift ?? 'none',
   });
 
   const walletsQuery = useWalletsQuery(activeWorkspaceId);
@@ -176,7 +195,7 @@ export default function HomeScreen() {
     : null;
   const streakDays = stats?.currentStreakDays ?? 0;
 
-  const totalLiquidMinor = computeRecordedTotalBalanceMinor(wallets);
+  const totalLiquidMinor = computeRecordedTotalBalanceMinor(wallets, currencyCode);
   const primaryWallet = wallets[0] ?? null;
   const peekColor = primaryWallet ? getWalletCardHex(primaryWallet.colorToken) : '#0056A6';
 
@@ -184,8 +203,8 @@ export default function HomeScreen() {
     .filter(
       (tx) =>
         tx.type === 'expense' &&
-        tx.occurredAt.slice(0, 10) >= cycleBounds.startDate &&
-        tx.occurredAt.slice(0, 10) <= cycleBounds.endDate,
+        getLocalDateParts(tx.occurredAt).isoDate >= cycleBounds.startDate &&
+        getLocalDateParts(tx.occurredAt).isoDate <= cycleBounds.endDate,
     )
     .reduce((sum, tx) => sum + tx.baseAmountMinor, 0);
 
@@ -484,64 +503,82 @@ export default function HomeScreen() {
             </ScrollView>
           ) : null}
 
-          <View style={styles.heroBand}>
+          <Animated.View
+            style={[
+              styles.heroBand,
+              {
+                opacity: heroAnim,
+                transform: [
+                  {
+                    translateY: heroAnim.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }),
+                  },
+                ],
+              },
+            ]}
+          >
+            <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
+              <Defs>
+                <LinearGradient id="heroFill" x1="0" y1="0" x2="1" y2="1">
+                  <Stop offset="0" stopColor={tokens.gradientStart} />
+                  <Stop offset="0.55" stopColor={tokens.accent} />
+                  <Stop offset="1" stopColor={tokens.gradientMid} />
+                </LinearGradient>
+              </Defs>
+              <Rect width="100%" height="100%" fill="url(#heroFill)" />
+            </Svg>
             <View style={styles.heroLeft}>
-              <Text style={[styles.heroLabel, { color: tokens.textSecondary }]}>
+              <Text style={[styles.heroLabel, { color: 'rgba(255,255,255,0.82)' }]}>
                 {copy.home.recordedBalance}
               </Text>
               <NestedCurrencyText
                 amountMinor={totalLiquidMinor}
                 currencyCode={currencyCode}
                 visible={isBalanceVisible}
-                primarySize={34}
-                prefixSize={17}
-                tailSize={19}
+                primarySize={44}
+                prefixSize={20}
+                tailSize={22}
+                primaryColor="#FFFFFF"
+                tailColor="rgba(255,255,255,0.72)"
               />
 
               {canUseLedger(activeRole) ? (
-                <View style={styles.heroCtaRow}>
-                  <Pressable
-                    accessibilityRole="button"
+                <View style={styles.heroActionRow}>
+                  <ActionPill
+                    icon={Plus}
+                    label={copy.home.quickLog}
+                    onDark
                     onPress={() => {
                       void triggerHaptic('medium');
                       router.push('/quick-add/keypad');
                     }}
-                    style={({ pressed }) => [
-                      styles.heroPrimaryPill,
-                      {
-                        backgroundColor: tokens.accent,
-                        borderRadius: radii.full,
-                        opacity: pressed ? 0.9 : 1,
-                      },
-                    ]}
-                  >
-                    <Plus size={15} color={tokens.onAccent} strokeWidth={2.5} />
-                    <Text style={[styles.heroPrimaryText, { color: tokens.onAccent }]}>
-                      {copy.home.quickLog}
-                    </Text>
-                  </Pressable>
-
-                  <Pressable
-                    accessibilityRole="button"
+                  />
+                  <ActionPill
+                    icon={ArrowLeftRight}
+                    label={copy.home.transferLabel}
+                    onDark
                     onPress={() => {
                       void triggerHaptic('light');
                       router.push({ pathname: '/quick-add/keypad', params: { mode: 'transfer' } });
                     }}
-                    style={({ pressed }) => [
-                      styles.heroSecondaryPill,
-                      {
-                        backgroundColor: tokens.surface,
-                        borderColor: tokens.borderSubtle,
-                        borderRadius: radii.full,
-                        opacity: pressed ? 0.85 : 1,
-                      },
-                    ]}
-                  >
-                    <ArrowLeftRight size={14} color={tokens.textPrimary} strokeWidth={2} />
-                    <Text style={[styles.heroSecondaryText, { color: tokens.textPrimary }]}>
-                      {copy.home.transferLabel}
-                    </Text>
-                  </Pressable>
+                  />
+                  <ActionPill
+                    icon={ScanLine}
+                    label={isId ? 'Pindai' : 'Scan'}
+                    onDark
+                    onPress={() => {
+                      void triggerHaptic('light');
+                      router.push('/quick-add/scan');
+                    }}
+                  />
+                  <ActionPill
+                    icon={Wallet}
+                    label={isId ? 'e-Money' : 'e-Money'}
+                    onDark
+                    onPress={() => {
+                      void triggerHaptic('light');
+                      router.push('/wallets/scan-emoney');
+                    }}
+                  />
                 </View>
               ) : null}
             </View>
@@ -567,8 +604,39 @@ export default function HomeScreen() {
                 <ChevronLeft size={14} color="#FFFFFF" strokeWidth={2.3} />
               </Pressable>
             ) : null}
-          </View>
+          </Animated.View>
         </View>
+
+        {activeWorkspace && activeWorkspace.type !== 'personal' && workspaceMembers.length > 1 ? (
+          <View style={styles.peopleBlock}>
+            <SectionHeader
+              title={isId ? 'Anggota' : 'People'}
+              actionLabel={isId ? 'Kelola' : 'Manage'}
+              onAction={() => router.push('/workspace/members')}
+            />
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.peopleRow}
+            >
+              {workspaceMembers.map((member) => (
+                <View key={member.id} style={styles.person}>
+                  <View style={[styles.personAvatar, { backgroundColor: tokens.avatarBg }]}>
+                    <Text style={[styles.personInitial, { color: tokens.avatarText }]}>
+                      {member.userId.slice(0, 2).toUpperCase()}
+                    </Text>
+                  </View>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.personName, { color: tokens.textSecondary }]}
+                  >
+                    {member.userId.slice(-6)}
+                  </Text>
+                </View>
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
 
         <View style={styles.carouselBlock}>
           <ScrollView
@@ -607,7 +675,7 @@ export default function HomeScreen() {
               <NestedCurrencyText
                 amountMinor={cycleSpentMinor}
                 currencyCode={currencyCode}
-                visible={isBalanceVisible}
+                visible
                 primarySize={24}
                 prefixSize={14}
                 tailSize={15}
@@ -658,7 +726,7 @@ export default function HomeScreen() {
               <NestedCurrencyText
                 amountMinor={safeToSpend.dailySafeMinor}
                 currencyCode={currencyCode}
-                visible={isBalanceVisible}
+                visible
                 primarySize={24}
                 prefixSize={14}
                 tailSize={15}
@@ -696,7 +764,7 @@ export default function HomeScreen() {
               <NestedCurrencyText
                 amountMinor={totalLiquidMinor}
                 currencyCode={currencyCode}
-                visible={isBalanceVisible}
+                visible
                 primarySize={24}
                 prefixSize={14}
                 tailSize={15}
@@ -1026,9 +1094,7 @@ export default function HomeScreen() {
                       </Text>
                     </View>
                     <Text style={[styles.txAmount, { color: amountColor }]}>
-                      {isBalanceVisible
-                        ? `${sign}${formatMoney(tx.amountMinor, tx.currencyCode)}`
-                        : DEFAULT_BALANCE_MASK}
+                      {`${sign}${formatMoney(tx.amountMinor, tx.currencyCode)}`}
                     </Text>
                   </Pressable>
                 );
@@ -1080,7 +1146,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarInitials: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 15,
   },
   workspacePill: {
@@ -1093,7 +1159,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   workspacePillText: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 13,
     flexShrink: 1,
   },
@@ -1111,7 +1177,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   streakText: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
@@ -1140,15 +1206,21 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   tickerItem: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
   heroBand: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: spacing.md,
+    paddingLeft: spacing.lg,
+    paddingVertical: spacing.lg,
     gap: spacing.sm,
+    borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
+    overflow: 'hidden',
+    marginHorizontal: spacing.md,
   },
   heroLeft: {
     flex: 1,
@@ -1156,14 +1228,30 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   heroLabel: {
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 13,
   },
-  heroCtaRow: {
+  peopleBlock: {
+    gap: spacing.xs,
+    marginTop: spacing.lg,
+    paddingHorizontal: spacing.md,
+  },
+  peopleRow: { gap: spacing.md, paddingVertical: spacing.xs },
+  person: { width: 64, alignItems: 'center', gap: 6 },
+  personAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: radii.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  personInitial: { fontSize: 14, fontWeight: '700' },
+  personName: { fontSize: 11 },
+  heroActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 6,
+    gap: 2,
+    marginTop: 10,
   },
   heroPrimaryPill: {
     minHeight: 44,
@@ -1173,7 +1261,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   heroPrimaryText: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 14,
   },
   heroSecondaryPill: {
@@ -1185,7 +1273,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   heroSecondaryText: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 13,
   },
   walletPeekTab: {
@@ -1200,7 +1288,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   walletPeekCount: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 14,
     color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
@@ -1224,19 +1312,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   cardEyebrow: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 13,
   },
   cardDateRange: {
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 11,
   },
   bigCountText: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 22,
   },
   cardCaption: {
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 12,
   },
   progressTrack: {
@@ -1265,11 +1353,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   bannerTitle: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 14,
   },
   bannerSubtitle: {
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 13,
   },
   bannerActions: {
@@ -1284,7 +1372,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   bannerBtnText: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 13,
   },
   whiteSheetContainer: {
@@ -1312,7 +1400,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   sheetTitle: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 17,
   },
   sheetViewAllBtn: {
@@ -1323,7 +1411,7 @@ const styles = StyleSheet.create({
     paddingLeft: 8,
   },
   sheetViewAllText: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 13,
   },
   sheetListCard: {
@@ -1335,12 +1423,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sheetEmptyTitle: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 15,
     textAlign: 'center',
   },
   sheetEmptyDesc: {
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 13,
     lineHeight: 19,
     textAlign: 'center',
@@ -1370,15 +1458,15 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   txTitle: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 14,
   },
   txMeta: {
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 12,
   },
   txAmount: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 14,
     fontVariant: ['tabular-nums'],
   },

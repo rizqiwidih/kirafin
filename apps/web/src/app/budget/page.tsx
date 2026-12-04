@@ -2,6 +2,7 @@
 
 import {
   type AutoCategoryRuleEntity,
+  aggregateExpenseSpend,
   type BudgetBucket,
   type BudgetEntity,
   type CategoryEntity,
@@ -9,6 +10,7 @@ import {
   DEFAULT_BALANCE_MASK,
   evaluateCategoryBudget,
   formatMoney,
+  getLocalDateParts,
   getPaydayCycleBounds,
   type TransactionEntity,
   type TxType,
@@ -25,6 +27,14 @@ export default function WebBudgetPage() {
   const [cycleOffsetMonths, setCycleOffsetMonths] = useState(0);
   const [categories, setCategories] = useState<CategoryEntity[]>([]);
   const [transactions, setTransactions] = useState<TransactionEntity[]>([]);
+  const [splits, setSplits] = useState<
+    Array<{
+      transactionId: string;
+      categoryId: string;
+      amountMinor: number;
+      deletedAt: string | null;
+    }>
+  >([]);
   const [budgets, setBudgets] = useState<BudgetEntity[]>([]);
   const [rules, setRules] = useState<AutoCategoryRuleEntity[]>([]);
   const [isVisible, setIsVisible] = useState(false);
@@ -41,6 +51,7 @@ export default function WebBudgetPage() {
   const cycleBounds = getPaydayCycleBounds({
     referenceIsoUtc: refDate.toISOString(),
     paydayDay: workspace?.paydayDay ?? 1,
+    weekendShift: workspace?.paydayWeekendShift ?? 'none',
   });
 
   const loadBudgetData = useCallback(async () => {
@@ -56,15 +67,18 @@ export default function WebBudgetPage() {
       const bounds = getPaydayCycleBounds({
         referenceIsoUtc: targetRef.toISOString(),
         paydayDay: ws.paydayDay,
+        weekendShift: ws.paydayWeekendShift ?? 'none',
       });
-      const [catRows, txRows, budgetRows, ruleRows] = await Promise.all([
+      const [catRows, txRows, splitRows, budgetRows, ruleRows] = await Promise.all([
         repo.listCategories(ws.id),
         repo.listTransactions({ workspaceId: ws.id, role: 'owner', userId: LOCAL_USER_ID }),
+        repo.listTransactionSplits(ws.id),
         repo.listBudgets(ws.id, bounds.cycleKey),
         repo.listAutoCategoryRules(ws.id),
       ]);
       setCategories(catRows);
       setTransactions(txRows);
+      setSplits(splitRows);
       setBudgets(budgetRows);
       setRules(ruleRows);
       const firstExpenseCat = catRows.find((c) => c.txKind === 'expense')?.id ?? '';
@@ -112,32 +126,42 @@ export default function WebBudgetPage() {
   const bucketMap = new Map(categories.map((c) => [c.id, c.budgetBucket as BudgetBucket]));
   const cycleTxs = transactions.filter(
     (t) =>
-      t.occurredAt.slice(0, 10) >= cycleBounds.startDate &&
-      t.occurredAt.slice(0, 10) <= cycleBounds.endDate,
+      getLocalDateParts(t.occurredAt).isoDate >= cycleBounds.startDate &&
+      getLocalDateParts(t.occurredAt).isoDate <= cycleBounds.endDate,
   );
-  const allocation = calculateAllocationBuckets(
-    cycleTxs.map((t) => ({
+  const cycleTxIds = new Set(cycleTxs.map((t) => t.id));
+  const spend = aggregateExpenseSpend({
+    transactions: cycleTxs.map((t) => ({
+      id: t.id,
       type: t.type as TxType,
+      categoryId: t.categoryId,
       baseAmountMinor: t.baseAmountMinor,
-      bucket: t.categoryId ? (bucketMap.get(t.categoryId) ?? 'wants') : 'none',
       deletedAt: t.deletedAt,
     })),
-  );
-
-  const spentByCat = new Map<string, number>();
-  for (const t of cycleTxs) {
-    if (t.type === 'expense' && t.categoryId) {
-      spentByCat.set(t.categoryId, (spentByCat.get(t.categoryId) ?? 0) + t.baseAmountMinor);
-    }
-  }
+    splits: splits.filter((split) => cycleTxIds.has(split.transactionId)),
+    bucketByCategory: bucketMap,
+  });
+  const incomeInputs = cycleTxs
+    .filter((t) => t.type === 'income')
+    .map((t) => ({
+      type: 'income' as TxType,
+      baseAmountMinor: t.baseAmountMinor,
+      bucket: 'none' as BudgetBucket,
+      deletedAt: t.deletedAt,
+    }));
+  const allocation = calculateAllocationBuckets([...incomeInputs, ...spend.expenseInputs]);
+  const spentByCat = spend.byCategory;
   const budgetByCat = new Map(budgets.map((b) => [b.categoryId, b]));
   const expenseCategories = categories.filter((c) => c.txKind === 'expense');
   const currency = workspace?.baseCurrency ?? 'IDR';
 
   return (
-    <div className="mx-auto flex max-w-[1160px] flex-col gap-6 px-4 py-6 sm:px-6">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-5 py-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
+          <p className="font-serif-accent text-lg text-[var(--accent-text)]">
+            Plan the cycle, gently.
+          </p>
           <h1 className="text-2xl font-bold text-[var(--text-primary)]">
             Budget, 50/30/20 &amp; Auto-Rules
           </h1>
@@ -150,14 +174,14 @@ export default function WebBudgetPage() {
           <button
             type="button"
             onClick={() => setCycleOffsetMonths((m) => m - 1)}
-            className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
+            className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
           >
             Prev Cycle
           </button>
           <button
             type="button"
             onClick={() => setCycleOffsetMonths((m) => m + 1)}
-            className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
+            className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
           >
             Next Cycle
           </button>
@@ -165,7 +189,7 @@ export default function WebBudgetPage() {
             type="button"
             onClick={() => setIsVisible((v) => !v)}
             aria-pressed={isVisible}
-            className="min-h-[44px] rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+            className="min-h-[44px] rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
           >
             {isVisible ? 'Hide Values' : 'Show Values'}
           </button>
@@ -173,18 +197,18 @@ export default function WebBudgetPage() {
       </div>
 
       {loading ? (
-        <section className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-6 text-sm text-[var(--text-secondary)]">
+        <section className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-6 text-sm text-[var(--text-secondary)]">
           Loading cycle budgets...
         </section>
       ) : null}
 
       {!loading && errorMessage ? (
-        <section className="rounded-[14px] border border-[var(--danger)] bg-[var(--surface)] p-6">
+        <section className="rounded-[24px] border border-[var(--danger)] bg-[var(--surface)] p-6">
           <p className="text-sm text-[var(--danger)]">{errorMessage}</p>
           <button
             type="button"
             onClick={() => void loadBudgetData()}
-            className="mt-3 min-h-[44px] rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+            className="mt-3 min-h-[44px] rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
           >
             Retry
           </button>
@@ -192,13 +216,13 @@ export default function WebBudgetPage() {
       ) : null}
 
       {!loading && !errorMessage && !workspace ? (
-        <section className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-6">
+        <section className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-6">
           <p className="text-sm text-[var(--text-secondary)]">
             Initialize a workspace first to configure cycle budgets.
           </p>
           <Link
             href="/workspaces"
-            className="mt-3 inline-flex min-h-[44px] items-center rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+            className="mt-3 inline-flex min-h-[44px] items-center rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
           >
             Open Workspaces
           </Link>
@@ -211,7 +235,7 @@ export default function WebBudgetPage() {
             {allocation.buckets.map((bucket) => (
               <div
                 key={bucket.bucket}
-                className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5"
+                className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5"
               >
                 <p className="text-xs font-bold uppercase text-[var(--text-muted)]">
                   {bucket.bucket} (Target {bucket.targetPct}% · Actual {bucket.actualPct}%)
@@ -225,13 +249,13 @@ export default function WebBudgetPage() {
 
           <form
             onSubmit={(e) => void handleSaveLimit(e)}
-            className="grid gap-3 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5 sm:grid-cols-3"
+            className="grid gap-3 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5 sm:grid-cols-3"
           >
             <select
               aria-label="Category to budget"
               value={selectedCategoryId}
               onChange={(e) => setSelectedCategoryId(e.target.value)}
-              className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
+              className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
             >
               {expenseCategories.map((cat) => (
                 <option key={cat.id} value={cat.id}>
@@ -243,11 +267,11 @@ export default function WebBudgetPage() {
               value={limitText}
               onChange={(e) => setLimitText(e.target.value)}
               placeholder="Monthly cap (IDR)"
-              className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
+              className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
             />
             <button
               type="submit"
-              className="min-h-[44px] rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+              className="min-h-[44px] rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
             >
               Save Category Limit
             </button>
@@ -267,7 +291,7 @@ export default function WebBudgetPage() {
               return (
                 <div
                   key={cat.id}
-                  className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--surface)] p-4"
+                  className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-4"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-[var(--text-primary)]">{cat.name}</span>
@@ -296,7 +320,7 @@ export default function WebBudgetPage() {
             })}
           </section>
 
-          <section className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
+          <section className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
             <h2 className="text-base font-bold text-[var(--text-primary)]">
               Auto-Categorization Rules ({rules.length})
             </h2>
@@ -308,13 +332,13 @@ export default function WebBudgetPage() {
                 value={rulePattern}
                 onChange={(e) => setRulePattern(e.target.value)}
                 placeholder="Merchant keyword (e.g. GRAB)"
-                className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
+                className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
               />
               <select
                 aria-label="Rule target category"
                 value={ruleCategoryId}
                 onChange={(e) => setRuleCategoryId(e.target.value)}
-                className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
+                className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
               >
                 {expenseCategories.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -324,7 +348,7 @@ export default function WebBudgetPage() {
               </select>
               <button
                 type="submit"
-                className="min-h-[44px] rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+                className="min-h-[44px] rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
               >
                 Add Auto-Rule
               </button>

@@ -159,8 +159,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sheetBackground: {
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
   },
   handleIndicator: {
     width: 40,
@@ -184,12 +184,12 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   title: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 20,
     lineHeight: 27,
   },
   subtitle: {
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 13,
     lineHeight: 19,
   },

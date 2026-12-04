@@ -18,6 +18,7 @@ import {
 } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScreenHeader, SectionHeader } from '../../src/components/v2/Headers';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { getNicknameInitials, usePreferencesStore, useSessionStore } from '../../src/stores';
 import { triggerHaptic } from '../../src/utils/haptics';
@@ -190,42 +191,44 @@ export default function MenuHubScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.headerRow}>
-          <Text style={[styles.title, { color: tokens.textPrimary }]}>{copy.home.menuTab}</Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              void triggerHaptic('light');
-              router.push('/settings');
-            }}
-            style={[
-              styles.profilePill,
-              {
-                backgroundColor: tokens.surface,
-                borderColor: tokens.borderSubtle,
-                borderRadius: radii.full,
-              },
-            ]}
-          >
-            <View
+        <ScreenHeader
+          title={copy.home.menuTab}
+          right={
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                void triggerHaptic('light');
+                router.push('/settings');
+              }}
               style={[
-                styles.avatarMini,
-                { backgroundColor: tokens.avatarBg, borderRadius: radii.full },
+                styles.profilePill,
+                {
+                  backgroundColor: tokens.surface,
+                  borderColor: tokens.borderSubtle,
+                  borderRadius: radii.full,
+                },
               ]}
             >
-              <Text style={[styles.avatarMiniText, { color: tokens.avatarText }]}>{initials}</Text>
-            </View>
-            <Text style={[styles.profileName, { color: tokens.textPrimary }]} numberOfLines={1}>
-              {nickname || user.displayName || (isId ? 'Profil' : 'Profile')}
-            </Text>
-          </Pressable>
-        </View>
+              <View
+                style={[
+                  styles.avatarMini,
+                  { backgroundColor: tokens.avatarBg, borderRadius: radii.full },
+                ]}
+              >
+                <Text style={[styles.avatarMiniText, { color: tokens.avatarText }]}>
+                  {initials}
+                </Text>
+              </View>
+              <Text style={[styles.profileName, { color: tokens.textPrimary }]} numberOfLines={1}>
+                {nickname || user.displayName || (isId ? 'Profil' : 'Profile')}
+              </Text>
+            </Pressable>
+          }
+        />
 
         {sections.map((section) => (
           <View key={section.title} style={styles.sectionBlock}>
-            <Text style={[styles.sectionTitle, { color: tokens.textSecondary }]}>
-              {section.title}
-            </Text>
+            <SectionHeader title={section.title} />
             <View style={styles.grid}>
               {section.items.map((item) => {
                 const Icon = item.icon;
@@ -292,17 +295,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     gap: spacing.lg,
   },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: TOUCH_TARGET_MIN_PX,
-  },
-  title: {
-    fontFamily: 'SpaceGrotesk_700Bold',
-    fontSize: 24,
-    letterSpacing: -0.5,
-  },
   profilePill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -320,29 +312,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarMiniText: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 12,
   },
   profileName: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 13,
     flexShrink: 1,
   },
   sectionBlock: {
-    gap: 10,
-  },
-  sectionTitle: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
-    fontSize: 12,
-    textTransform: 'uppercase',
-    letterSpacing: 0.7,
-    paddingHorizontal: 2,
+    gap: spacing.xs,
   },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    rowGap: 10,
+    rowGap: spacing.xs,
   },
   tile: {
     width: '48.3%',
@@ -359,11 +344,11 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   tileTitle: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 14,
   },
   tileDesc: {
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 12,
     lineHeight: 16,
   },

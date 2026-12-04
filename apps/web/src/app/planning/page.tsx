@@ -85,27 +85,32 @@ export default function WebPlanningPage() {
   return (
     <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)]">
       <header className="border-b border-[var(--border-subtle)] bg-[var(--surface)]">
-        <div className="mx-auto flex max-w-[1024px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <h1 className="text-lg font-bold">Planning: Goals, Emergency Fund & Pockets</h1>
+        <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <div>
+            <p className="font-serif-accent text-lg text-[var(--accent-text)]">
+              Small steps, long horizon.
+            </p>
+            <h1 className="text-lg font-bold">Planning: Goals, Emergency Fund & Pockets</h1>
+          </div>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => setIsVisible((v) => !v)}
-              className="min-h-[44px] cursor-pointer rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
+              className="min-h-[44px] cursor-pointer rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
             >
               {isVisible ? 'Hide Numbers' : 'Show Numbers'}
             </button>
             <Link
               href="/"
-              className="inline-flex min-h-[44px] items-center rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
+              className="inline-flex min-h-[44px] items-center rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
             >
               Dashboard
             </Link>
           </div>
         </div>
       </header>
-      <main className="mx-auto grid max-w-[1024px] gap-6 px-4 py-6 sm:grid-cols-2 sm:px-6">
-        <section className="flex flex-col gap-3 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
+      <main className="mx-auto grid w-full max-w-[1200px] gap-5 px-5 py-6 sm:grid-cols-2">
+        <section className="flex flex-col gap-3 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
           <h2 className="text-base font-bold">Dynamic Emergency Fund ({efMonths}x Needs)</h2>
           <p className="tabular-nums text-2xl font-bold">
             {isVisible ? formatMoney(efTargetMinor, 'IDR') : DEFAULT_BALANCE_MASK}
@@ -116,7 +121,7 @@ export default function WebPlanningPage() {
                 key={m}
                 type="button"
                 onClick={() => setEfMonths(m)}
-                className={`min-h-[44px] cursor-pointer rounded-[8px] border px-4 text-sm font-semibold ${
+                className={`min-h-[44px] cursor-pointer rounded-[16px] border px-4 text-sm font-semibold ${
                   efMonths === m
                     ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]'
                     : 'border-[var(--border-control)] bg-[var(--surface-elevated)]'
@@ -131,17 +136,17 @@ export default function WebPlanningPage() {
               value={goalName}
               onChange={(e) => setGoalName(e.target.value)}
               placeholder="Goal name (e.g. Emergency Fund)"
-              className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
+              className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
             />
             <input
               value={goalTarget}
               onChange={(e) => setGoalTarget(e.target.value)}
               placeholder="Target amount (IDR)"
-              className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
+              className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
             />
             <button
               type="submit"
-              className="min-h-[44px] cursor-pointer rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+              className="min-h-[44px] cursor-pointer rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
             >
               Add Goal
             </button>
@@ -153,24 +158,24 @@ export default function WebPlanningPage() {
           ))}
         </section>
 
-        <section className="flex flex-col gap-3 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
+        <section className="flex flex-col gap-3 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
           <h2 className="text-base font-bold">Zakat, Charity & Tax Pockets</h2>
           <form onSubmit={(e) => void handleAddPocket(e)} className="flex flex-col gap-2">
             <input
               value={pocketName}
               onChange={(e) => setPocketName(e.target.value)}
               placeholder="Pocket name"
-              className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
+              className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
             />
             <input
               value={pocketBps}
               onChange={(e) => setPocketBps(e.target.value)}
               placeholder="Rate in bps (250 = 2.5%)"
-              className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
+              className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
             />
             <button
               type="submit"
-              className="min-h-[44px] cursor-pointer rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+              className="min-h-[44px] cursor-pointer rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
             >
               Save Allocation Pocket
             </button>

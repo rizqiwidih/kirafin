@@ -82,13 +82,16 @@ export default function HomePage() {
     await loadDashboard();
   }
 
-  const totalMinor = computeRecordedTotalBalanceMinor(wallets);
   const currency = activeWorkspace?.baseCurrency ?? 'IDR';
+  const totalMinor = computeRecordedTotalBalanceMinor(wallets, currency);
 
   return (
-    <div className="mx-auto flex max-w-[1160px] flex-col gap-6 px-4 py-6 sm:px-6">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-5 py-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
+          <p className="font-serif-accent text-lg text-[var(--accent-text)]">
+            Your household, in balance.
+          </p>
           <h1 className="text-2xl font-bold text-[var(--text-primary)]">
             {activeWorkspace ? `${activeWorkspace.name} Overview` : 'Kirafin Workspace Overview'}
           </h1>
@@ -99,36 +102,36 @@ export default function HomePage() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/workspaces"
-            className="inline-flex min-h-[44px] items-center rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold hover:opacity-90"
+            className="inline-flex min-h-[44px] items-center rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold hover:opacity-90"
           >
             {activeWorkspace ? activeWorkspace.name : 'Workspaces'}
           </Link>
           <button
             type="button"
             onClick={() => void handleSyncNow()}
-            className="min-h-[44px] min-w-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold text-[var(--text-primary)] hover:opacity-90"
+            className="min-h-[44px] min-w-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold text-[var(--text-primary)] hover:opacity-90"
           >
             Sync {pendingOutboxCount > 0 ? `(${pendingOutboxCount})` : ''}
           </button>
           <Link
             href="/login"
-            className="inline-flex min-h-[44px] items-center rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold text-[var(--text-primary)] hover:opacity-90"
+            className="inline-flex min-h-[44px] items-center rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold text-[var(--text-primary)] hover:opacity-90"
           >
             Sign In
           </Link>
           <button
             type="button"
             onClick={() => void handleSignOut()}
-            className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold text-[var(--text-secondary)] hover:opacity-90"
+            className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold text-[var(--text-secondary)] hover:opacity-90"
           >
             Sign Out
           </button>
         </div>
       </div>
 
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-5">
         {fxRates.length > 0 ? (
-          <div className="flex flex-wrap gap-4 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface)] px-4 py-2 text-xs font-semibold text-[var(--text-secondary)]">
+          <div className="flex flex-wrap gap-4 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] px-4 py-2 text-xs font-semibold text-[var(--text-secondary)]">
             {fxRates.map((item) => (
               <span key={item.symbol} className="tabular-nums">
                 {item.symbol.replace('FX:', '').replace('_', '/')}{' '}
@@ -139,24 +142,24 @@ export default function HomePage() {
         ) : null}
 
         {syncMessage ? (
-          <div className="rounded-[10px] border border-[var(--border-control)] bg-[var(--surface)] p-3 text-sm text-[var(--text-secondary)]">
+          <div className="rounded-[24px] border border-[var(--border-control)] bg-[var(--surface)] p-3 text-sm text-[var(--text-secondary)]">
             {syncMessage}
           </div>
         ) : null}
 
         {loading ? (
-          <section className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-6 text-sm text-[var(--text-secondary)]">
+          <section className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-6 text-sm text-[var(--text-secondary)]">
             Loading local IndexedDB workspaces and balances...
           </section>
         ) : null}
 
         {!loading && errorMessage ? (
-          <section className="rounded-[14px] border border-[var(--danger)] bg-[var(--surface)] p-6">
+          <section className="rounded-[24px] border border-[var(--danger)] bg-[var(--surface)] p-6">
             <p className="text-sm text-[var(--danger)]">{errorMessage}</p>
             <button
               type="button"
               onClick={() => void loadDashboard()}
-              className="mt-3 min-h-[44px] cursor-pointer rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+              className="mt-3 min-h-[44px] cursor-pointer rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
             >
               Retry
             </button>
@@ -166,7 +169,7 @@ export default function HomePage() {
         {!loading && !errorMessage ? (
           <section
             aria-labelledby="balance-heading"
-            className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5 sm:p-6"
+            className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5 sm:p-6"
           >
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
@@ -184,20 +187,20 @@ export default function HomePage() {
                 type="button"
                 onClick={() => setIsBalanceVisible((prev) => !prev)}
                 aria-pressed={isBalanceVisible}
-                className="min-h-[44px] min-w-[44px] cursor-pointer rounded-[8px] bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--on-accent)] hover:opacity-90 active:opacity-80"
+                className="min-h-[44px] min-w-[44px] cursor-pointer rounded-[16px] bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--on-accent)] hover:opacity-90 active:opacity-80"
               >
                 {isBalanceVisible ? 'Hide Balance' : 'Show Balance'}
               </button>
             </div>
 
             {wallets.length === 0 ? (
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg)] p-4">
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--bg)] p-4">
                 <p className="text-sm text-[var(--text-secondary)]">
                   No local workspace initialized in this browser yet.
                 </p>
                 <Link
                   href="/workspaces"
-                  className="inline-flex min-h-[44px] items-center rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+                  className="inline-flex min-h-[44px] items-center rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
                 >
                   Set Up Workspace
                 </Link>
@@ -207,16 +210,14 @@ export default function HomePage() {
                 {wallets.map((wallet) => (
                   <div
                     key={wallet.id}
-                    className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg)] p-4"
+                    className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--bg)] p-4"
                   >
                     <p className="text-xs font-semibold uppercase text-[var(--text-muted)]">
                       {wallet.type}
                     </p>
                     <p className="mt-1 text-base font-semibold">{wallet.name}</p>
                     <p className="tabular-nums mt-2 text-lg font-bold">
-                      {isBalanceVisible
-                        ? formatMoney(wallet.cachedBalanceMinor, wallet.currencyCode)
-                        : DEFAULT_BALANCE_MASK}
+                      {formatMoney(wallet.cachedBalanceMinor, wallet.currencyCode)}
                     </p>
                   </div>
                 ))}

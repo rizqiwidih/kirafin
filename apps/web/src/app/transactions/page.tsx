@@ -2,7 +2,6 @@
 
 import {
   type CategoryEntity,
-  DEFAULT_BALANCE_MASK,
   findDuplicateSuggestions,
   formatMoney,
   type TransactionEntity,
@@ -24,7 +23,6 @@ export default function WebTransactionsPage() {
   const [search, setSearch] = useState('');
   const [filterKind, setFilterKind] = useState<FilterKind>('all');
   const [walletFilter, setWalletFilter] = useState<string>('all');
-  const [isBalanceVisible, setIsBalanceVisible] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState<string[]>([]);
@@ -115,40 +113,35 @@ export default function WebTransactionsPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[1160px] flex-col gap-6 px-4 py-6 sm:px-6">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-5 py-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
+          <p className="font-serif-accent text-lg text-[var(--accent-text)]">
+            Every entry, accounted for.
+          </p>
           <h1 className="text-2xl font-bold text-[var(--text-primary)]">Transactions Ledger</h1>
           <p className="text-sm text-[var(--text-secondary)]">
             Search, filter, duplicate, or remove entries stored in IndexedDB with outbox sync.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setIsBalanceVisible((p) => !p)}
-            aria-pressed={isBalanceVisible}
-            className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-4 text-sm font-semibold text-[var(--text-primary)]"
-          >
-            {isBalanceVisible ? 'Hide Amounts' : 'Show Amounts'}
-          </button>
           <Link
             href="/quick-add"
-            className="inline-flex min-h-[44px] items-center rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+            className="inline-flex min-h-[44px] items-center rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
           >
             + Add Transaction
           </Link>
         </div>
       </div>
 
-      <section className="grid gap-3 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-4 sm:grid-cols-3">
+      <section className="grid gap-3 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-4 sm:grid-cols-3">
         <label className="flex flex-col gap-1 text-xs font-semibold text-[var(--text-secondary)]">
           Search Merchant, Category, or Note
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="e.g. Kopi Kenangan"
-            className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
+            className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
           />
         </label>
         <label className="flex flex-col gap-1 text-xs font-semibold text-[var(--text-secondary)]">
@@ -156,7 +149,7 @@ export default function WebTransactionsPage() {
           <select
             value={filterKind}
             onChange={(e) => setFilterKind(e.target.value as FilterKind)}
-            className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
+            className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
           >
             <option value="all">All Types</option>
             <option value="expense">Expense</option>
@@ -170,7 +163,7 @@ export default function WebTransactionsPage() {
           <select
             value={walletFilter}
             onChange={(e) => setWalletFilter(e.target.value)}
-            className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
+            className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
           >
             <option value="all">All Wallets</option>
             {wallets.map((w) => (
@@ -188,7 +181,7 @@ export default function WebTransactionsPage() {
             .map((pair) => (
               <section
                 key={`${pair.signature}:${pair.second.id}`}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[var(--warning)] bg-[var(--surface)] p-4"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[24px] border border-[var(--warning)] bg-[var(--surface)] p-4"
               >
                 <div className="flex flex-col gap-1">
                   <span className="text-sm font-bold">Possible duplicate</span>
@@ -200,7 +193,7 @@ export default function WebTransactionsPage() {
                 <button
                   type="button"
                   onClick={() => void handleDismissDuplicate(pair.signature, pair.second.id)}
-                  className="min-h-[44px] rounded-[9px] border border-[var(--border-control)] px-3 text-xs font-semibold"
+                  className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] px-3 text-xs font-semibold"
                 >
                   Dismiss
                 </button>
@@ -209,18 +202,18 @@ export default function WebTransactionsPage() {
         : null}
 
       {loading ? (
-        <section className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-6 text-sm text-[var(--text-secondary)]">
+        <section className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-6 text-sm text-[var(--text-secondary)]">
           Loading local transactions...
         </section>
       ) : null}
 
       {!loading && errorMessage ? (
-        <section className="rounded-[14px] border border-[var(--danger)] bg-[var(--surface)] p-6">
+        <section className="rounded-[24px] border border-[var(--danger)] bg-[var(--surface)] p-6">
           <p className="text-sm text-[var(--danger)]">{errorMessage}</p>
           <button
             type="button"
             onClick={() => void loadLedger()}
-            className="mt-3 min-h-[44px] rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+            className="mt-3 min-h-[44px] rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
           >
             Retry
           </button>
@@ -228,7 +221,7 @@ export default function WebTransactionsPage() {
       ) : null}
 
       {!loading && !errorMessage && filtered.length === 0 ? (
-        <section className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-6">
+        <section className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-6">
           <p className="text-sm font-semibold text-[var(--text-primary)]">
             {transactions.length === 0
               ? 'No transactions recorded yet.'
@@ -243,14 +236,14 @@ export default function WebTransactionsPage() {
                   setFilterKind('all');
                   setWalletFilter('all');
                 }}
-                className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] px-4 text-sm font-semibold text-[var(--text-primary)]"
+                className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] px-4 text-sm font-semibold text-[var(--text-primary)]"
               >
                 Reset Filters
               </button>
             ) : (
               <Link
                 href="/quick-add"
-                className="inline-flex min-h-[44px] items-center rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+                className="inline-flex min-h-[44px] items-center rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
               >
                 Add Transaction
               </Link>
@@ -260,7 +253,7 @@ export default function WebTransactionsPage() {
       ) : null}
 
       {!loading && !errorMessage && filtered.length > 0 ? (
-        <section className="overflow-x-auto rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)]">
+        <section className="w-full overflow-x-auto rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)]">
           <table className="w-full min-w-[640px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-[var(--border-subtle)] text-xs font-bold uppercase text-[var(--text-muted)]">
@@ -292,7 +285,7 @@ export default function WebTransactionsPage() {
                     <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">
                       {tx.occurredAt.slice(0, 10)}
                     </td>
-                    <td className="px-4 py-3 font-medium text-[var(--text-primary)]">
+                    <td className="min-w-0 px-4 py-3 font-medium break-words text-[var(--text-primary)]">
                       {tx.merchantName || tx.note || tx.type}
                     </td>
                     <td className="px-4 py-3 text-[var(--text-secondary)]">
@@ -302,23 +295,21 @@ export default function WebTransactionsPage() {
                       {walletMap.get(tx.walletId) ?? 'Wallet'}
                     </td>
                     <td className={`tabular-nums px-4 py-3 text-right font-bold ${amountColor}`}>
-                      {isBalanceVisible
-                        ? `${sign}${formatMoney(tx.amountMinor, tx.currencyCode)}`
-                        : DEFAULT_BALANCE_MASK}
+                      {`${sign}${formatMoney(tx.amountMinor, tx.currencyCode)}`}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex gap-2">
                         <button
                           type="button"
                           onClick={() => void handleDuplicate(tx)}
-                          className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] px-3 text-xs font-semibold text-[var(--text-primary)]"
+                          className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] px-3 text-xs font-semibold text-[var(--text-primary)]"
                         >
                           Duplicate
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleDelete(tx.id)}
-                          className="min-h-[44px] rounded-[8px] border border-[var(--danger)] px-3 text-xs font-semibold text-[var(--danger)]"
+                          className="min-h-[44px] rounded-[16px] border border-[var(--danger)] px-3 text-xs font-semibold text-[var(--danger)]"
                         >
                           Delete
                         </button>

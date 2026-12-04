@@ -92,9 +92,9 @@ describe('@kirafin/mobile PIN PBKDF2 hashing and progressive lockout', () => {
     expect(mockGlobal.crypto?.randomUUID?.()).toBe('00000000-0000-4000-8000-000000000001');
   });
 
-  it('defaults themeMode to light, hasCompletedOnboarding to false, and derives avatar initials', () => {
+  it('defaults themeMode to dark, hasCompletedOnboarding to false, and derives avatar initials', () => {
     const prefs = usePreferencesStore.getState();
-    expect(prefs.themeMode).toBe('light');
+    expect(prefs.themeMode).toBe('dark');
     expect(prefs.hasCompletedOnboarding).toBe(false);
     expect(getNicknameInitials('Rizqi Widih')).toBe('RW');
     expect(getNicknameInitials('Andi')).toBe('AN');

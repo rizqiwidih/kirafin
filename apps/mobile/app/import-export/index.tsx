@@ -16,6 +16,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SectionHeader } from '../../src/components/v2/Headers';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import {
@@ -242,9 +243,7 @@ export default function ImportExportScreen() {
       <View
         style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.borderSubtle }]}
       >
-        <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-          Import Bank Statements (CSV / Excel / Bank PDF)
-        </Text>
+        <SectionHeader title="Import Bank Statements (CSV / Excel / Bank PDF)" />
         <Pressable
           accessibilityRole="button"
           onPress={() => void handlePickStatementFile()}
@@ -286,9 +285,7 @@ export default function ImportExportScreen() {
         <View
           style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.accent }]}
         >
-          <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-            Preview Rows ({selectedHashes.size} selected)
-          </Text>
+          <SectionHeader title={`Preview Rows (${selectedHashes.size} selected)`} />
           {previewRows.map((row) => {
             const checked = selectedHashes.has(row.dedupeHash);
             return (
@@ -331,9 +328,7 @@ export default function ImportExportScreen() {
       <View
         style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.borderSubtle }]}
       >
-        <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-          Export Workspace Ledger ({exportRows.length} rows)
-        </Text>
+        <SectionHeader title={`Export Workspace Ledger (${exportRows.length} rows)`} />
         <View style={styles.chipRow}>
           {(['csv', 'xlsx', 'pdf', 'json'] as const).map((fmt) => (
             <Pressable
@@ -365,13 +360,9 @@ const styles = StyleSheet.create({
   },
   card: {
     borderWidth: 1,
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
     padding: spacing.md,
     gap: spacing.sm,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
   },
   bodyText: {
     fontSize: 13,
@@ -393,7 +384,7 @@ const styles = StyleSheet.create({
   chip: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    borderRadius: radii.sm,
+    borderRadius: radii.full,
     paddingHorizontal: 14,
     justifyContent: 'center',
   },
@@ -407,7 +398,7 @@ const styles = StyleSheet.create({
   },
   primaryBtn: {
     minHeight: TOUCH_TARGET_MIN_PX,
-    borderRadius: radii.md,
+    borderRadius: radii.full,
     alignItems: 'center',
     justifyContent: 'center',
   },

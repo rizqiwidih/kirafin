@@ -29,6 +29,84 @@ export interface AllocationTxInput {
   readonly deletedAt?: string | null;
 }
 
+export interface SpendAggregationTx {
+  readonly id: string;
+  readonly type: TxType;
+  readonly categoryId: string | null;
+  readonly baseAmountMinor: number;
+  readonly deletedAt?: string | null;
+}
+
+export interface SpendAggregationSplit {
+  readonly transactionId: string;
+  readonly categoryId: string;
+  readonly amountMinor: number;
+  readonly deletedAt?: string | null;
+}
+
+export interface ExpenseSpendAggregation {
+  readonly totalExpenseMinor: number;
+  readonly byCategory: ReadonlyMap<string, number>;
+  readonly byBucket: Readonly<Record<BudgetBucket, number>>;
+  readonly expenseInputs: readonly AllocationTxInput[];
+}
+
+// Split parents carry no category and must not be counted twice: their total
+// stays in `totalExpenseMinor`, while category/bucket spend comes from children.
+export function aggregateExpenseSpend(params: {
+  readonly transactions: readonly SpendAggregationTx[];
+  readonly splits: readonly SpendAggregationSplit[];
+  readonly bucketByCategory: ReadonlyMap<string, BudgetBucket>;
+}): ExpenseSpendAggregation {
+  const splitsByTx = new Map<string, SpendAggregationSplit[]>();
+  for (const split of params.splits) {
+    if (split.deletedAt) continue;
+    const list = splitsByTx.get(split.transactionId) ?? [];
+    list.push(split);
+    splitsByTx.set(split.transactionId, list);
+  }
+
+  const byCategory = new Map<string, number>();
+  const byBucket: Record<BudgetBucket, number> = {
+    needs: 0,
+    wants: 0,
+    savings: 0,
+    none: 0,
+  };
+  const expenseInputs: AllocationTxInput[] = [];
+  let totalExpenseMinor = 0;
+
+  for (const tx of params.transactions) {
+    if (tx.type !== 'expense' || tx.deletedAt) continue;
+    totalExpenseMinor += tx.baseAmountMinor;
+
+    const children = splitsByTx.get(tx.id);
+    const lines =
+      children && children.length > 0
+        ? children.map((split) => ({
+            categoryId: split.categoryId,
+            amountMinor: split.amountMinor,
+          }))
+        : tx.categoryId
+          ? [{ categoryId: tx.categoryId, amountMinor: tx.baseAmountMinor }]
+          : [];
+
+    for (const line of lines) {
+      byCategory.set(line.categoryId, (byCategory.get(line.categoryId) ?? 0) + line.amountMinor);
+      const bucket = params.bucketByCategory.get(line.categoryId) ?? 'none';
+      byBucket[bucket] += line.amountMinor;
+      expenseInputs.push({
+        type: 'expense',
+        baseAmountMinor: line.amountMinor,
+        bucket,
+        deletedAt: null,
+      });
+    }
+  }
+
+  return { totalExpenseMinor, byCategory, byBucket, expenseInputs };
+}
+
 export function calculateAllocationBuckets(
   transactions: readonly AllocationTxInput[],
   target: AllocationTarget = { needsPct: 50, wantsPct: 30, savingsPct: 20 },

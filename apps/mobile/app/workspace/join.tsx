@@ -2,6 +2,7 @@ import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScreenHeader } from '../../src/components/v2/Headers';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { getMobileSupabase } from '../../src/services/supabase';
 import { syncAllWorkspacesOnAuthChange } from '../../src/services/syncEngine';
@@ -125,9 +126,7 @@ export default function JoinWorkspaceScreen() {
       style={[styles.container, { backgroundColor: tokens.bg }]}
       contentContainerStyle={[styles.content, { padding: spacing.md }]}
     >
-      <Text style={[styles.title, { color: tokens.textPrimary }]}>
-        {isId ? 'Gabung Workspace Bersama' : 'Join Shared Workspace'}
-      </Text>
+      <ScreenHeader title={isId ? 'Gabung Workspace Bersama' : 'Join Shared Workspace'} />
       <Text style={[styles.label, { color: tokens.textSecondary }]}>
         {isId
           ? 'Masukkan kode undangan (misal KRF-8X92P1) atau tempel tautan undangan.'
@@ -146,7 +145,7 @@ export default function JoinWorkspaceScreen() {
             backgroundColor: tokens.surface,
             borderColor: tokens.borderControl,
             color: tokens.textPrimary,
-            borderRadius: radii.sm,
+            borderRadius: radii.control,
           },
         ]}
       />
@@ -186,7 +185,7 @@ export default function JoinWorkspaceScreen() {
             {
               backgroundColor: tokens.surface,
               borderColor: tokens.accentText,
-              borderRadius: radii.md,
+              borderRadius: radii.card,
               padding: spacing.lg,
             },
           ]}
@@ -220,7 +219,6 @@ export default function JoinWorkspaceScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { gap: spacing.md, paddingBottom: 40 },
-  title: { fontSize: 20, fontWeight: '700' },
   label: { fontSize: 13 },
   input: { minHeight: TOUCH_TARGET_MIN_PX, borderWidth: 1, paddingHorizontal: 12, fontSize: 16 },
   secondaryBtn: {

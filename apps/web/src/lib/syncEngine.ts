@@ -21,19 +21,60 @@ export interface WebSyncTransport {
 
 const SYNC_TABLES = [
   'workspaces',
+  'workspace_members',
   'wallet_groups',
   'wallets',
   'categories',
   'transactions',
+  'transaction_splits',
   'budgets',
   'auto_category_rules',
   'debts_receivables',
+  'debt_payments',
+  'investment_holdings',
+  'goals',
+  'bills_subscriptions',
+  'allocation_pockets',
   'couple_loans',
   'couple_loan_payments',
   'credit_card_statements',
   'duplicate_dismissals',
   'emoney_terminals',
 ] as const;
+
+const SYNC_PAGE_SIZE = 500;
+
+const OUTBOX_PUSH_ORDER: Record<string, number> = {
+  workspaces: 0,
+  workspace_members: 1,
+  wallet_groups: 2,
+  wallets: 3,
+  categories: 4,
+  auto_category_rules: 5,
+  budgets: 6,
+  goals: 7,
+  bills_subscriptions: 8,
+  debts_receivables: 9,
+  investment_holdings: 10,
+  allocation_pockets: 11,
+  transactions: 12,
+  transaction_splits: 13,
+  debt_payments: 14,
+  couple_loans: 15,
+  couple_loan_payments: 16,
+  credit_card_statements: 17,
+};
+
+const LOCAL_OWNER_ID = 'local-owner';
+
+// Rows created before sign-in carry the local sentinel placeholder; replace it
+// with the authenticated Supabase user id at push time.
+async function resolveAuthenticatedUserId(): Promise<string | null> {
+  const client = createWebBrowserSupabaseClient();
+  if (!client) return null;
+  const { data } = await client.auth.getUser();
+  return data.user?.id ?? null;
+}
 
 const UPSERT_CONFLICT_TARGETS: Record<string, string> = {
   workspace_members: 'workspace_id,user_id',
@@ -57,15 +98,43 @@ export function createWebSupabaseTransport(): WebSyncTransport | null {
     },
     async fetchDelta(tableName, workspaceId, sinceIso) {
       const filterCol = tableName === 'workspaces' ? 'id' : 'workspace_id';
-      const { data, error } = await client
-        .from(tableName)
-        .select('*')
-        .eq(filterCol, workspaceId)
-        .gt('updated_at', sinceIso)
-        .order('updated_at', { ascending: true })
-        .limit(500);
-      if (error || !data) return [];
-      return data as Record<string, unknown>[];
+      const rows: Record<string, unknown>[] = [];
+      let pageCursor: { updatedAtIso: string; id: string } | null = null;
+
+      for (;;) {
+        let query = client
+          .from(tableName)
+          .select('*')
+          .eq(filterCol, workspaceId)
+          .order('updated_at', { ascending: true })
+          .order('id', { ascending: true })
+          .limit(SYNC_PAGE_SIZE);
+
+        // PostgREST requires double-quoted values for reserved characters (the
+        // timestamp's `:`), so the keyset predicate is safe as-is.
+        query = pageCursor
+          ? query.or(
+              `updated_at.gt."${pageCursor.updatedAtIso}",and(updated_at.eq."${pageCursor.updatedAtIso}",id.gt."${pageCursor.id}")`,
+            )
+          : query.gt('updated_at', sinceIso);
+
+        const { data, error } = await query;
+        if (error || !data) {
+          throw new Error(`Failed to fetch ${tableName}: ${error?.message ?? 'no data'}`);
+        }
+        rows.push(...data);
+        if (data.length < SYNC_PAGE_SIZE) break;
+
+        const last = data[data.length - 1] as Record<string, unknown>;
+        // Keep the exact server timestamp; Date#toISOString truncates
+        // microseconds and would make the keyset predicate re-fetch the row.
+        pageCursor = {
+          updatedAtIso: String(last.updated_at),
+          id: String(last.id),
+        };
+      }
+
+      return rows;
     },
   };
 }
@@ -82,10 +151,27 @@ export async function syncActiveWorkspaceWeb(
 
   let conflictCount = 0;
   const outbox = await db.syncOutbox.where('workspaceId').equals(workspaceId).toArray();
+  outbox.sort(
+    (a, b) => (OUTBOX_PUSH_ORDER[a.tableName] ?? 99) - (OUTBOX_PUSH_ORDER[b.tableName] ?? 99),
+  );
+  const authenticatedUserId = outbox.length > 0 ? await resolveAuthenticatedUserId() : null;
 
   for (const mutation of outbox) {
     const payload = JSON.parse(mutation.payloadJson) as Record<string, unknown>;
     const snakePayload = mapRecordToSnakeCase(payload);
+    if (authenticatedUserId) {
+      if (snakePayload.created_by === LOCAL_OWNER_ID) {
+        snakePayload.created_by = authenticatedUserId;
+      }
+      if (snakePayload.user_id === LOCAL_OWNER_ID) {
+        snakePayload.user_id = authenticatedUserId;
+      }
+    }
+    if (snakePayload.created_by === LOCAL_OWNER_ID || snakePayload.user_id === LOCAL_OWNER_ID) {
+      // Never push the local sentinel: keep the mutation queued until a session exists.
+      conflictCount += 1;
+      continue;
+    }
     const res = await transport.upsertRow(mutation.tableName, snakePayload);
 
     if (res.ok) {
@@ -106,7 +192,12 @@ export async function syncActiveWorkspaceWeb(
   let maxUpdatedAt = sinceIso;
 
   for (const tableName of SYNC_TABLES) {
-    const rows = await transport.fetchDelta(tableName, workspaceId, sinceIso);
+    let rows: Record<string, unknown>[];
+    try {
+      rows = await transport.fetchDelta(tableName, workspaceId, sinceIso);
+    } catch {
+      return { status: 'error', conflictCount };
+    }
     if (rows.length === 0) continue;
 
     for (const raw of rows) {
@@ -124,6 +215,14 @@ export async function syncActiveWorkspaceWeb(
         const existing = await db.workspaces.get(id);
         if (shouldAcceptIncomingRecord(existing, meta)) {
           await db.workspaces.put(camel as never);
+        }
+      } else if (tableName === 'workspace_members') {
+        const existing = await db.workspaceMembers.get(id);
+        const existingComparable = existing
+          ? { updatedAt: existing.updatedAt, updatedByDeviceId: 'local' }
+          : undefined;
+        if (shouldAcceptIncomingRecord(existingComparable, meta)) {
+          await db.workspaceMembers.put(camel as never);
         }
       } else if (tableName === 'wallet_groups') {
         const existing = await db.walletGroups.get(id);
@@ -145,6 +244,11 @@ export async function syncActiveWorkspaceWeb(
         if (shouldAcceptIncomingRecord(existing, meta)) {
           await db.transactions.put(camel as never);
         }
+      } else if (tableName === 'transaction_splits') {
+        const existing = await db.transactionSplits.get(id);
+        if (shouldAcceptIncomingRecord(existing, meta)) {
+          await db.transactionSplits.put(camel as never);
+        }
       } else if (tableName === 'budgets') {
         const existing = await db.budgets.get(id);
         if (shouldAcceptIncomingRecord(existing, meta)) {
@@ -159,6 +263,31 @@ export async function syncActiveWorkspaceWeb(
         const existing = await db.debtsReceivables.get(id);
         if (shouldAcceptIncomingRecord(existing, meta)) {
           await db.debtsReceivables.put(camel as never);
+        }
+      } else if (tableName === 'debt_payments') {
+        const existing = await db.debtPayments.get(id);
+        if (shouldAcceptIncomingRecord(existing, meta)) {
+          await db.debtPayments.put(camel as never);
+        }
+      } else if (tableName === 'investment_holdings') {
+        const existing = await db.investmentHoldings.get(id);
+        if (shouldAcceptIncomingRecord(existing, meta)) {
+          await db.investmentHoldings.put(camel as never);
+        }
+      } else if (tableName === 'goals') {
+        const existing = await db.goals.get(id);
+        if (shouldAcceptIncomingRecord(existing, meta)) {
+          await db.goals.put(camel as never);
+        }
+      } else if (tableName === 'bills_subscriptions') {
+        const existing = await db.billsSubscriptions.get(id);
+        if (shouldAcceptIncomingRecord(existing, meta)) {
+          await db.billsSubscriptions.put(camel as never);
+        }
+      } else if (tableName === 'allocation_pockets') {
+        const existing = await db.allocationPockets.get(id);
+        if (shouldAcceptIncomingRecord(existing, meta)) {
+          await db.allocationPockets.put(camel as never);
         }
       } else if (tableName === 'couple_loans') {
         const existing = await db.coupleLoans.get(id);

@@ -90,31 +90,36 @@ export default function WebAiSettingsPage() {
   return (
     <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)]">
       <header className="border-b border-[var(--border-subtle)] bg-[var(--surface)]">
-        <div className="mx-auto flex max-w-[960px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <h1 className="text-lg font-bold">Custom AI Provider Settings</h1>
+        <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <div>
+            <p className="font-serif-accent text-lg text-[var(--accent-text)]">
+              Your model, your rules.
+            </p>
+            <h1 className="text-lg font-bold">Custom AI Provider Settings</h1>
+          </div>
           <Link
             href="/"
-            className="inline-flex min-h-[44px] items-center rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
+            className="inline-flex min-h-[44px] items-center rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
           >
             Dashboard
           </Link>
         </div>
       </header>
-      <main className="mx-auto flex max-w-[960px] flex-col gap-5 px-4 py-6 sm:px-6">
+      <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-5 py-6">
         {errorMessage ? (
-          <div className="rounded-[10px] border border-[var(--danger)] bg-[var(--surface)] p-3 text-sm text-[var(--danger)]">
+          <div className="rounded-[24px] border border-[var(--danger)] bg-[var(--surface)] p-3 text-sm text-[var(--danger)]">
             {errorMessage}
           </div>
         ) : null}
         {statusMessage ? (
-          <div className="rounded-[10px] border border-[var(--positive)] bg-[var(--surface)] p-3 text-sm text-[var(--positive)]">
+          <div className="rounded-[24px] border border-[var(--positive)] bg-[var(--surface)] p-3 text-sm text-[var(--positive)]">
             {statusMessage}
           </div>
         ) : null}
 
         <form
           onSubmit={(e) => void handleSave(e)}
-          className="flex flex-col gap-4 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5"
+          className="flex flex-col gap-4 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5"
         >
           <div className="flex flex-wrap gap-2">
             {WORKSPACE_AI_PROVIDER_PRESETS.map((p) => (
@@ -125,7 +130,7 @@ export default function WebAiSettingsPage() {
                   setBaseUrl(p.baseUrl);
                   setModelId(p.suggestedModel);
                 }}
-                className="min-h-[44px] cursor-pointer rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold"
+                className="min-h-[44px] cursor-pointer rounded-full border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold"
               >
                 {p.label}
               </button>
@@ -137,7 +142,7 @@ export default function WebAiSettingsPage() {
             <input
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value)}
-              className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3"
+              className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3"
             />
           </label>
 
@@ -150,14 +155,14 @@ export default function WebAiSettingsPage() {
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               placeholder={config ? 'Leave blank to preserve saved key' : 'sk-...'}
-              className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3"
+              className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3"
             />
           </label>
 
           <button
             type="button"
             onClick={() => void handleFetchModels()}
-            className="min-h-[44px] self-start cursor-pointer rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-4 text-sm font-semibold"
+            className="min-h-[44px] self-start cursor-pointer rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-4 text-sm font-semibold"
           >
             Fetch Models
           </button>
@@ -167,7 +172,7 @@ export default function WebAiSettingsPage() {
               aria-label="Select fetched model"
               value={modelId}
               onChange={(e) => setModelId(e.target.value)}
-              className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
+              className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
             >
               {models.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -182,7 +187,7 @@ export default function WebAiSettingsPage() {
             <input
               value={modelId}
               onChange={(e) => setModelId(e.target.value)}
-              className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3"
+              className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3"
             />
           </label>
 
@@ -208,7 +213,7 @@ export default function WebAiSettingsPage() {
 
           <button
             type="submit"
-            className="min-h-[44px] cursor-pointer rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+            className="min-h-[44px] cursor-pointer rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
           >
             Save Configuration
           </button>

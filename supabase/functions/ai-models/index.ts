@@ -44,8 +44,8 @@ Deno.serve(async (req: Request) => {
     .is('deleted_at', null)
     .maybeSingle();
 
-  if (membership?.role !== 'admin') {
-    return jsonError(403, 'FORBIDDEN_ROLE', 'Only workspace admins can query AI models.');
+  if (membership?.role !== 'owner') {
+    return jsonError(403, 'FORBIDDEN_ROLE', 'Only workspace owners can query AI models.');
   }
 
   let baseUrlInput = body.base_url?.trim() ?? '';

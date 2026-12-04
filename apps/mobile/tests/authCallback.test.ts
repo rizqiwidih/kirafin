@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   formatFriendlyAuthError,
   hasAuthCallbackPayload,
+  isConfiguredAuthCallbackUrl,
   parseAuthCallbackParams,
 } from '../src/services/authCallbackParser';
 
@@ -25,6 +26,20 @@ describe('@kirafin/mobile Supabase auth callback parser and errors', () => {
     expect(hasAuthCallbackPayload(otp)).toBe(true);
     expect(otp.tokenHash).toBe('th_abc');
     expect(otp.type).toBe('signup');
+  });
+
+  it('accepts only the configured app redirect and rejects foreign or lookalike URLs', () => {
+    expect(isConfiguredAuthCallbackUrl('kirafin://auth/callback?code=pkce_12345')).toBe(true);
+    expect(isConfiguredAuthCallbackUrl('kirafin:///auth/callback?token_hash=th&type=signup')).toBe(
+      true,
+    );
+    expect(isConfiguredAuthCallbackUrl('kirafin://auth/callback/', 'kirafin')).toBe(true);
+
+    expect(isConfiguredAuthCallbackUrl('https://evil.example/auth/callback?code=x')).toBe(false);
+    expect(isConfiguredAuthCallbackUrl('kirafin://evil.example/callback?code=x')).toBe(false);
+    expect(isConfiguredAuthCallbackUrl('kirafin://auth/other?code=x')).toBe(false);
+    expect(isConfiguredAuthCallbackUrl('kirafin://auth/callback?code=x', 'other')).toBe(false);
+    expect(isConfiguredAuthCallbackUrl('not a url')).toBe(false);
   });
 
   it('maps unsupported Google provider error to actionable Indonesian and English messages', () => {

@@ -75,12 +75,17 @@ export default function CoupleLoansPage() {
   }
 
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-8 text-[var(--text-primary)]">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-bold tracking-tight">Couple loans</h1>
+    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-5 py-8 text-[var(--text-primary)]">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="font-serif-accent text-lg text-[var(--accent-text)]">
+            Lend clearly, repay calmly.
+          </p>
+          <h1 className="text-xl font-bold tracking-tight">Couple loans</h1>
+        </div>
         <Link
           href="/"
-          className="inline-flex min-h-[44px] items-center rounded-[8px] border border-[var(--border-control)] px-3 text-sm font-semibold"
+          className="inline-flex min-h-[44px] items-center rounded-[16px] border border-[var(--border-control)] px-3 text-sm font-semibold"
         >
           Dashboard
         </Link>
@@ -92,13 +97,13 @@ export default function CoupleLoansPage() {
       {error ? (
         <div
           role="alert"
-          className="rounded-[10px] border border-[var(--danger)] p-4 text-sm text-[var(--danger)]"
+          className="rounded-[24px] border border-[var(--danger)] p-4 text-sm text-[var(--danger)]"
         >
           {error}
         </div>
       ) : null}
 
-      <section className="flex flex-col gap-3 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
+      <section className="flex flex-col gap-3 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
         <h2 className="text-base font-bold">Lend to a member</h2>
         <div className="flex flex-wrap gap-2">
           {members
@@ -108,7 +113,7 @@ export default function CoupleLoansPage() {
                 key={member.id}
                 type="button"
                 onClick={() => setBorrowerId(member.userId)}
-                className={`min-h-[44px] rounded-[9px] border px-3 text-xs font-semibold ${
+                className={`min-h-[44px] rounded-full border px-3 text-xs font-semibold ${
                   borrowerId === member.userId
                     ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]'
                     : 'border-[var(--border-control)] bg-[var(--bg)]'
@@ -124,19 +129,19 @@ export default function CoupleLoansPage() {
           value={amountText}
           onChange={(e) => setAmountText(e.target.value)}
           placeholder="100000"
-          className="min-h-[44px] rounded-[14px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
+          className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
         />
         <input
           type="text"
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Note"
-          className="min-h-[44px] rounded-[14px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
+          className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
         />
         <button
           type="button"
           onClick={() => void handleCreate()}
-          className="min-h-[44px] self-start rounded-[14px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+          className="min-h-[44px] self-start rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
         >
           Save loan
         </button>
@@ -151,7 +156,7 @@ export default function CoupleLoansPage() {
           {loans.map((loan) => (
             <div
               key={loan.id}
-              className="flex flex-col gap-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-4"
+              className="flex flex-col gap-2 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-4"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-bold">
@@ -160,7 +165,7 @@ export default function CoupleLoansPage() {
                 </span>
                 <span className="text-xs uppercase text-[var(--text-muted)]">{loan.status}</span>
               </div>
-              <span className="font-mono text-xs text-[var(--text-secondary)]">
+              <span className="font-mono text-xs break-all text-[var(--text-secondary)]">
                 {loan.borrowerUserId}
               </span>
               <div className="flex gap-2">
@@ -172,12 +177,12 @@ export default function CoupleLoansPage() {
                     setPaymentText((prev) => ({ ...prev, [loan.id]: e.target.value }))
                   }
                   placeholder="Payment amount"
-                  className="min-h-[44px] flex-1 rounded-[14px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
+                  className="min-h-[44px] min-w-0 flex-1 rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
                 />
                 <button
                   type="button"
                   onClick={() => void handlePay(loan)}
-                  className="min-h-[44px] rounded-[14px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+                  className="min-h-[44px] rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
                 >
                   Pay
                 </button>

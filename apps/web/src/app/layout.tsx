@@ -1,12 +1,22 @@
 import type { Metadata } from 'next';
-import { Space_Grotesk } from 'next/font/google';
+import { Instrument_Serif, Sora } from 'next/font/google';
 import { WebAppShell } from '../components/WebAppShell';
+import { assertWebEnvIfConfigured } from '../lib/env';
 import './globals.css';
 
-const spaceGrotesk = Space_Grotesk({
+assertWebEnvIfConfigured();
+
+const sora = Sora({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-space-grotesk',
+  weight: ['300', '400', '500', '600', '700'],
+  variable: '--font-sora',
+});
+
+const instrumentSerif = Instrument_Serif({
+  subsets: ['latin'],
+  weight: '400',
+  style: ['normal', 'italic'],
+  variable: '--font-instrument-serif',
 });
 
 export const metadata: Metadata = {
@@ -21,7 +31,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-theme="light" className={spaceGrotesk.variable}>
+    <html lang="en" data-theme="dark" className={`${sora.variable} ${instrumentSerif.variable}`}>
       <body>
         <WebAppShell>{children}</WebAppShell>
       </body>

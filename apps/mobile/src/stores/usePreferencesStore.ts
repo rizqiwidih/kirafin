@@ -58,7 +58,7 @@ export const usePreferencesStore = create<PreferencesState>()(
       isHydrated: false,
       hasCompletedOnboarding: false,
       nickname: '',
-      themeMode: 'light',
+      themeMode: 'dark',
       localeMode: 'system',
       resolvedLocale: detectDeviceLocale(),
       tonePersona: 'casual_friendly',

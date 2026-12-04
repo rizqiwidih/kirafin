@@ -45,6 +45,21 @@ function dateToYmd(date: Date): string {
   return formatDateYmd(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
 }
 
+const localDateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function localDateFormatter(timeZone: string): Intl.DateTimeFormat {
+  const cached = localDateFormatters.get(timeZone);
+  if (cached) return cached;
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  localDateFormatters.set(timeZone, formatter);
+  return formatter;
+}
+
 // Converts an ISO-8601 UTC timestamp to the workspace's local YYYY-MM-DD calendar date.
 export function getLocalDateParts(
   isoUtc: string,
@@ -55,13 +70,7 @@ export function getLocalDateParts(
     throw new Error(`Invalid ISO timestamp: "${isoUtc}"`);
   }
 
-  const formatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
-  const formatted = formatter.format(parsed);
+  const formatted = localDateFormatter(timeZone).format(parsed);
   const [yStr, mStr, dStr] = formatted.split('-');
   const year = Number.parseInt(yStr ?? '0', 10);
   const month = Number.parseInt(mStr ?? '0', 10);

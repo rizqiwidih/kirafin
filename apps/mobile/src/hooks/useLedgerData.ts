@@ -1,3 +1,4 @@
+import type { PaydayWeekendShift } from '@kirafin/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
 import { mobileRepository } from '../db/repository';
@@ -11,6 +12,7 @@ export const mobileQueryKeys = {
   walletLocalMedia: ['local', 'walletLocalMedia'] as const,
   categories: (wsId: string) => ['ws', wsId, 'categories'] as const,
   transactions: (wsId: string) => ['ws', wsId, 'transactions'] as const,
+  transactionSplits: (wsId: string) => ['ws', wsId, 'transactionSplits'] as const,
   budgets: (wsId: string, cycleKey: string) => ['ws', wsId, 'budgets', cycleKey] as const,
   autoRules: (wsId: string) => ['ws', wsId, 'autoRules'] as const,
   notificationRules: (wsId: string) => ['ws', wsId, 'notificationRules'] as const,
@@ -49,6 +51,7 @@ export function useBootstrapLocalWorkspace() {
       role: 'owner' as const,
       baseCurrency: ws.baseCurrency,
       paydayDay: ws.paydayDay,
+      paydayWeekendShift: ws.paydayWeekendShift as PaydayWeekendShift,
     }));
 
     setWorkspaces(mapped, activeWorkspaceId ?? mapped[0]?.id);
@@ -127,6 +130,19 @@ export function useTransactionsQuery(workspaceId: string | null) {
     queryFn: () => {
       if (!workspaceId) return [];
       return mobileRepository.listTransactions({ workspaceId, role, userId });
+    },
+  });
+}
+
+export function useTransactionSplitsQuery(workspaceId: string | null) {
+  return useQuery({
+    queryKey: workspaceId
+      ? mobileQueryKeys.transactionSplits(workspaceId)
+      : ['ws', 'none', 'transactionSplits'],
+    enabled: Boolean(workspaceId),
+    queryFn: () => {
+      if (!workspaceId) return [];
+      return mobileRepository.listTransactionSplits(workspaceId);
     },
   });
 }

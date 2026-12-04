@@ -43,6 +43,23 @@ export function parseAuthCallbackParams(rawUrl: string): ParsedAuthCallbackParam
   };
 }
 
+// Only the app's own redirect target may carry an auth payload. Accept both
+// `kirafin://auth/callback` and `kirafin:///auth/callback` shapes.
+export function isConfiguredAuthCallbackUrl(rawUrl: string, scheme = 'kirafin'): boolean {
+  const expectedScheme = scheme.replace(/:$/, '').toLowerCase();
+  const match = /^([a-z][a-z0-9+.-]*):\/\/([^/?#]*)(\/[^?#]*)?/i.exec(rawUrl.trim());
+  if (!match) return false;
+  if ((match[1] ?? '').toLowerCase() !== expectedScheme) return false;
+
+  const authority = match[2] ?? '';
+  // Reject userinfo and explicit ports; the app redirect never carries them.
+  if (authority.includes('@') || authority.includes(':')) return false;
+
+  const host = authority.toLowerCase();
+  const path = (match[3] ?? '').replace(/\/+$/, '');
+  return (host === 'auth' && path === '/callback') || (host === '' && path === '/auth/callback');
+}
+
 export function hasAuthCallbackPayload(parsed: ParsedAuthCallbackParams): boolean {
   return Boolean(
     parsed.code ||

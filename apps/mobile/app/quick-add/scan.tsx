@@ -48,6 +48,7 @@ export default function QuickAddScanScreen() {
   const [rawText, setRawText] = useState('');
   const [sourceOrigin, setSourceOrigin] = useState<'local_ocr' | 'share_intent'>('local_ocr');
   const [selectedWalletId, setSelectedWalletId] = useState<string>('');
+  const [counterpartyWalletId, setCounterpartyWalletId] = useState<string>('');
   const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -88,6 +89,16 @@ export default function QuickAddScanScreen() {
     return parseLocalReceiptOrTransferText(rawText);
   }, [rawText]);
 
+  useEffect(() => {
+    const destination = wallets.find((wallet) => wallet.id !== selectedWalletId);
+    if (
+      parsedDraft?.txType === 'transfer' &&
+      (!counterpartyWalletId || counterpartyWalletId === selectedWalletId)
+    ) {
+      setCounterpartyWalletId(destination?.id ?? '');
+    }
+  }, [counterpartyWalletId, parsedDraft?.txType, selectedWalletId, wallets]);
+
   const existingDuplicate = useMemo(() => {
     if (!activeWorkspaceId || !parsedDraft?.dedupeHash) return null;
     return (
@@ -109,14 +120,23 @@ export default function QuickAddScanScreen() {
       return;
     }
 
+    if (parsedDraft.txType === 'transfer' && !counterpartyWalletId) {
+      setSaveError(
+        locale === 'id' ? 'Pilih dompet tujuan transfer.' : 'Choose a destination wallet.',
+      );
+      return;
+    }
+
     const catMatch = matchAutoCategoryRule(parsedDraft.merchantName ?? rawText, rules);
     mobileRepository.recordTransactionWithOutbox({
       workspaceId: activeWorkspaceId,
       walletId: targetWallet,
+      counterpartyWalletId: parsedDraft.txType === 'transfer' ? counterpartyWalletId : null,
       categoryId: catMatch?.categoryId ?? null,
       type: parsedDraft.txType,
+      // Parsed totals already include the admin fee; adding it again double counts.
       amountMinor: parsedDraft.totalMinor,
-      feeMinor: parsedDraft.adminFeeMinor,
+      feeMinor: 0,
       merchantName: parsedDraft.merchantName ?? 'Struk Belanja',
       note: parsedDraft.referenceCode ? `Ref ${parsedDraft.referenceCode}` : 'Scan struk',
       source: sourceOrigin === 'share_intent' ? 'share_intent' : 'receipt_ocr',
@@ -184,14 +204,16 @@ export default function QuickAddScanScreen() {
           </View>
         ) : null}
 
-        {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
+        {errorMessage ? (
+          <Text style={[styles.errorText, { color: tokens.expense }]}>{errorMessage}</Text>
+        ) : null}
 
         <BottomSheetTextInput
           value={rawText}
           onChangeText={setRawText}
           multiline
           placeholder="Teks hasil OCR atau tempel mutasi bukti transfer di sini..."
-          placeholderTextColor="#787E78"
+          placeholderTextColor={tokens.sheetTextSecondary}
           style={[
             styles.input,
             {
@@ -226,7 +248,7 @@ export default function QuickAddScanScreen() {
                 <Text
                   style={{
                     color: active ? tokens.onAccent : tokens.sheetTextPrimary,
-                    fontFamily: 'SpaceGrotesk_600SemiBold',
+                    fontFamily: 'Sora_600SemiBold',
                     fontSize: 12,
                   }}
                 >
@@ -237,11 +259,58 @@ export default function QuickAddScanScreen() {
           })}
         </ScrollView>
 
+        {parsedDraft?.txType === 'transfer' ? (
+          <>
+            <Text style={{ color: tokens.sheetTextSecondary, fontSize: 12, fontWeight: '600' }}>
+              {locale === 'id' ? 'Ke dompet tujuan' : 'To destination wallet'}
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 8 }}
+            >
+              {wallets
+                .filter((wallet) => wallet.id !== selectedWalletId)
+                .map((wallet) => {
+                  const active = counterpartyWalletId === wallet.id;
+                  return (
+                    <Pressable
+                      key={wallet.id}
+                      accessibilityRole="button"
+                      onPress={() => setCounterpartyWalletId(wallet.id)}
+                      style={[
+                        styles.walletChip,
+                        {
+                          backgroundColor: active ? tokens.accent : tokens.sheetSurface,
+                          borderRadius: radii.full,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: active ? tokens.onAccent : tokens.sheetTextPrimary,
+                          fontFamily: 'Sora_600SemiBold',
+                          fontSize: 12,
+                        }}
+                      >
+                        {wallet.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+            </ScrollView>
+          </>
+        ) : null}
+
         {parsedDraft ? (
           <View
             style={[
               styles.previewCard,
-              { backgroundColor: tokens.sheetSurface, borderRadius: radii.md, padding: spacing.md },
+              {
+                backgroundColor: tokens.sheetSurface,
+                borderRadius: radii.card,
+                padding: spacing.md,
+              },
             ]}
           >
             <Text style={[styles.previewTitle, { color: tokens.sheetTextPrimary }]}>
@@ -254,7 +323,7 @@ export default function QuickAddScanScreen() {
               </Text>
             ) : null}
             {existingDuplicate ? (
-              <Text style={{ color: '#92400E', fontSize: 12, fontWeight: '600' }}>
+              <Text style={{ color: tokens.warning, fontSize: 12, fontWeight: '600' }}>
                 Peringatan: transaksi serupa sudah tercatat pada{' '}
                 {existingDuplicate.occurredAt.slice(0, 10)}.
               </Text>
@@ -262,7 +331,9 @@ export default function QuickAddScanScreen() {
           </View>
         ) : null}
 
-        {saveError ? <Text style={styles.errorText}>{saveError}</Text> : null}
+        {saveError ? (
+          <Text style={[styles.errorText, { color: tokens.expense }]}>{saveError}</Text>
+        ) : null}
 
         <Pressable
           accessibilityRole="button"
@@ -287,28 +358,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  actionText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 14, fontWeight: '700' },
+  actionText: { fontFamily: 'Sora_700Bold', fontSize: 14, fontWeight: '700' },
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   input: {
     minHeight: 110,
     borderWidth: 1,
     padding: 14,
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 13,
     textAlignVertical: 'top',
   },
   walletChip: {
-    minHeight: TOUCH_TARGET_MIN_PX - 2,
+    minHeight: TOUCH_TARGET_MIN_PX,
     paddingHorizontal: 14,
     justifyContent: 'center',
   },
   previewCard: { gap: 4 },
-  previewTitle: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 15, fontWeight: '700' },
-  errorText: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 13, color: '#BE123C' },
+  previewTitle: { fontFamily: 'Sora_700Bold', fontSize: 15, fontWeight: '700' },
+  errorText: { fontFamily: 'Sora_600SemiBold', fontSize: 13 },
   saveBtn: {
     minHeight: TOUCH_TARGET_MIN_PX + 4,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  saveBtnText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 15, fontWeight: '700' },
+  saveBtnText: { fontFamily: 'Sora_700Bold', fontSize: 15, fontWeight: '700' },
 });

@@ -10,7 +10,31 @@
 #
 # staged_*.sql tests only run when DB_PRE_007_FIXTURE is set, because they
 # assert the result of migrating pre-existing rows.
+#
+#   --force      allow destructive migrations against a non-test database name.
+#                Temporary clusters started by this script never need it.
 set -euo pipefail
+
+FORCE=0
+for arg in "$@"; do
+  case "$arg" in
+    --force) FORCE=1 ;;
+    -h|--help)
+      cat <<'EOF'
+Usage: scripts/db-test.sh [--force]
+
+Applies migrations and runs the SQL assertions against PGDATABASE.
+When PGHOST points at an existing server, PGDATABASE must look like a test
+database (for example kirafin_test) or --force must be passed.
+EOF
+      exit 0
+      ;;
+    *)
+      printf 'FATAL: unknown argument: %s\n' "$arg" >&2
+      exit 2
+      ;;
+  esac
+done
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MIGRATIONS="$ROOT/supabase/migrations"
@@ -46,6 +70,7 @@ pg_bin() {
 
 ERR_FILE="$(mktemp "${TMPDIR:-/tmp}/kirafin-db-err.XXXXXX")"
 CLUSTER_DIR=""
+OWN_CLUSTER=0
 
 stop_cluster() {
   if [ -n "$CLUSTER_DIR" ] && [ -d "$CLUSTER_DIR" ]; then
@@ -62,6 +87,7 @@ if [ -z "${PGHOST:-}" ]; then
     exit 1
   fi
   export PGHOST=127.0.0.1
+  OWN_CLUSTER=1
   CLUSTER_DIR="$(mktemp -d "${TMPDIR:-/tmp}/kirafin-db.XXXXXX")"
   printf 'Starting temporary cluster on %s:%s\n' "$PGHOST" "$PGPORT"
   "$(pg_bin initdb)" -D "$CLUSTER_DIR" -U "$PGUSER" -A trust -E UTF8 >/dev/null
@@ -78,6 +104,21 @@ apply_migration() {
   printf 'MIGRATE  %s\n' "$(basename "$1")"
   psql_run -f "$1" >/dev/null
 }
+
+# Migrations are destructive and there is no dry run. Only touch a shared
+# server when the database name is clearly a test database, unless forced.
+if [ "$OWN_CLUSTER" -eq 0 ] && [ "$FORCE" -eq 0 ]; then
+  DB_NAME_LOWER="$(printf '%s' "$PGDATABASE" | tr '[:upper:]' '[:lower:]')"
+  case "$DB_NAME_LOWER" in
+    test|test_*|*_test|tests|ci|ci_*|*_ci) ;;
+    *)
+      printf 'FATAL: refusing destructive migrations against database "%s" on %s.\n' \
+        "$PGDATABASE" "$PGHOST" >&2
+      printf 'Use a test database name (for example kirafin_test) or pass --force.\n' >&2
+      exit 1
+      ;;
+  esac
+fi
 
 printf 'SHIM     %s\n' "$(basename "$SHIM")"
 psql_run -f "$SHIM" >/dev/null

@@ -7,6 +7,7 @@ import {
 } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SectionHeader } from '../../src/components/v2/Headers';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { detectDeviceLocale, usePreferencesStore } from '../../src/stores';
 
@@ -39,9 +40,7 @@ export default function LanguageAndToneScreen() {
       <View
         style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.borderSubtle }]}
       >
-        <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-          {STATIC_UI_LABELS[resolvedLocale].languageAndTone}
-        </Text>
+        <SectionHeader title={STATIC_UI_LABELS[resolvedLocale].languageAndTone} />
         <View style={styles.chipRow}>
           {(['system', 'id', 'en'] as const).map((modeOption) => {
             const active = localeMode === modeOption;
@@ -79,7 +78,7 @@ export default function LanguageAndToneScreen() {
       <View
         style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.borderSubtle }]}
       >
-        <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>Kira Tone Persona</Text>
+        <SectionHeader title="Kira Tone Persona" />
         <View style={styles.chipRow}>
           {TONE_OPTIONS.map((item) => {
             const active = tonePersona === item.id;
@@ -111,7 +110,7 @@ export default function LanguageAndToneScreen() {
       </View>
 
       <View style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.accent }]}>
-        <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>Live Preview</Text>
+        <SectionHeader title="Live Preview" />
         <Text style={[styles.previewText, { color: tokens.income }]}>
           {formatDynamicCopy('safe_to_spend_on_track', {
             locale: resolvedLocale,
@@ -148,13 +147,9 @@ const styles = StyleSheet.create({
   },
   card: {
     borderWidth: 1,
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
     padding: spacing.md,
     gap: spacing.sm,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
   },
   chipRow: {
     flexDirection: 'row',
@@ -164,7 +159,7 @@ const styles = StyleSheet.create({
   chip: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    borderRadius: radii.sm,
+    borderRadius: radii.pill,
     paddingHorizontal: 14,
     justifyContent: 'center',
   },

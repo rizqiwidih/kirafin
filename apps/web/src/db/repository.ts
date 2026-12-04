@@ -471,6 +471,14 @@ export function createWebRepository(db: KirafinDexieDb = getWebDb()) {
       return txs.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
     },
 
+    async listTransactionSplits(workspaceId: string) {
+      return db.transactionSplits
+        .where('workspaceId')
+        .equals(workspaceId)
+        .filter((split) => !split.deletedAt)
+        .toArray();
+    },
+
     async recordTransactionWithOutbox(params: {
       workspaceId: string;
       walletId: string;
@@ -925,7 +933,19 @@ export function createWebRepository(db: KirafinDexieDb = getWebDb()) {
         updatedAt: nowIso,
         deletedAt: null,
       };
-      await db.workspaceMembers.put(member);
+      await db.transaction('rw', [db.workspaceMembers, db.syncOutbox], async () => {
+        await db.workspaceMembers.put(member);
+        await db.syncOutbox.put(
+          createOutboxEntry(
+            params.workspaceId,
+            'workspace_members',
+            member.id,
+            'upsert',
+            member,
+            nowIso,
+          ),
+        );
+      });
       return member;
     },
 
@@ -980,7 +1000,19 @@ export function createWebRepository(db: KirafinDexieDb = getWebDb()) {
         revokedAt: null,
         createdAt: nowIso,
       };
-      await db.workspaceInvites.put(record);
+      await db.transaction('rw', [db.workspaceInvites, db.syncOutbox], async () => {
+        await db.workspaceInvites.put(record);
+        await db.syncOutbox.put(
+          createOutboxEntry(
+            params.workspaceId,
+            'workspace_invites',
+            record.id,
+            'upsert',
+            record,
+            nowIso,
+          ),
+        );
+      });
       return record;
     },
 
@@ -993,7 +1025,23 @@ export function createWebRepository(db: KirafinDexieDb = getWebDb()) {
     },
 
     async revokeLocalInvite(inviteId: string) {
-      await db.workspaceInvites.update(inviteId, { revokedAt: new Date().toISOString() });
+      const invite = await db.workspaceInvites.get(inviteId);
+      if (!invite) return;
+      const nowIso = new Date().toISOString();
+      const updated = { ...invite, revokedAt: nowIso };
+      await db.transaction('rw', [db.workspaceInvites, db.syncOutbox], async () => {
+        await db.workspaceInvites.put(updated);
+        await db.syncOutbox.put(
+          createOutboxEntry(
+            invite.workspaceId,
+            'workspace_invites',
+            invite.id,
+            'upsert',
+            updated,
+            nowIso,
+          ),
+        );
+      });
     },
 
     async countPendingOutbox(workspaceId: string) {

@@ -128,7 +128,7 @@ export default function OnboardingSetupScreen() {
                   backgroundColor: darkTheme.surface,
                   borderColor: darkTheme.borderControl,
                   color: darkTheme.textPrimary,
-                  borderRadius: radii.sm,
+                  borderRadius: radii.control,
                 },
               ]}
             />
@@ -155,7 +155,7 @@ export default function OnboardingSetupScreen() {
                       {
                         backgroundColor: selected ? darkTheme.surfaceElevated : darkTheme.surface,
                         borderColor: selected ? darkTheme.accent : darkTheme.borderSubtle,
-                        borderRadius: radii.md,
+                        borderRadius: radii.control,
                       },
                     ]}
                   >
@@ -201,7 +201,7 @@ export default function OnboardingSetupScreen() {
                     backgroundColor: darkTheme.surface,
                     borderColor: darkTheme.borderControl,
                     color: darkTheme.textPrimary,
-                    borderRadius: radii.sm,
+                    borderRadius: radii.control,
                     fontVariant: ['tabular-nums'],
                   },
                 ]}
@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarInitials: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 20,
   },
   titleBlock: {
@@ -274,11 +274,11 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   title: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 22,
   },
   subtitle: {
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 13,
     lineHeight: 19,
   },
@@ -286,14 +286,14 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   label: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 13,
   },
   input: {
     minHeight: TOUCH_TARGET_MIN_PX + 4,
     borderWidth: 1,
     paddingHorizontal: 14,
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 15,
   },
   presetGrid: {
@@ -314,16 +314,16 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   presetCode: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 12,
   },
   autoDot: {
     width: 6,
     height: 6,
-    borderRadius: 9999,
+    borderRadius: radii.full,
   },
   presetName: {
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 12,
   },
   footer: {
@@ -338,7 +338,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   primaryBtnText: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 16,
   },
   secondaryBtn: {
@@ -348,7 +348,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   secondaryBtnText: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 14,
     lineHeight: 20,
   },

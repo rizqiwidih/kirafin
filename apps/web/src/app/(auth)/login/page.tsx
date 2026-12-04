@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useState } from 'react';
+import { ensureWebUserDataOwner } from '../../../lib/authSession';
 import { sanitizeNextPath } from '../../../lib/sanitizeNextPath';
 import { createWebBrowserSupabaseClient } from '../../../lib/supabase/client';
 
@@ -30,13 +31,16 @@ function LoginForm() {
 
     setIsLoading(true);
     try {
-      const { error } = await client.auth.signInWithPassword({
+      const { data, error } = await client.auth.signInWithPassword({
         email: email.trim(),
         password,
       });
       if (error) {
         setErrorMessage(error.message);
         return;
+      }
+      if (data.user) {
+        await ensureWebUserDataOwner(data.user.id);
       }
       setStatusMessage('Signed in. Opening your workspace...');
       router.push(nextPath);

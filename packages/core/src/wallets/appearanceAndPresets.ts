@@ -302,15 +302,24 @@ export function getDefaultIncludeInTotalBalance(type: WalletType): boolean {
   return type !== 'credit_card' && type !== 'paylater';
 }
 
+// Invariant: every wallet passed here is denominated in the workspace base
+// currency. App wallet creation is restricted to that currency until explicit
+// FX entry exists, so cached balances can be summed without conversion.
 export function computeRecordedTotalBalanceMinor(
   wallets: readonly Pick<
     WalletEntity,
-    'cachedBalanceMinor' | 'includeInTotalBalance' | 'deletedAt' | 'isArchived'
+    'cachedBalanceMinor' | 'includeInTotalBalance' | 'deletedAt' | 'isArchived' | 'currencyCode'
   >[],
+  baseCurrency = 'IDR',
 ): number {
+  // Amounts are minor units of their own currency. Summing raw minor units from
+  // different currencies would be wrong, so wallets outside the workspace base
+  // currency are excluded from this base-currency total.
+  const normalizedBase = baseCurrency.toUpperCase();
   let total = 0;
   for (const w of wallets) {
     if (w.deletedAt || w.isArchived || !w.includeInTotalBalance) continue;
+    if (w.currencyCode.toUpperCase() !== normalizedBase) continue;
     total += w.cachedBalanceMinor;
   }
   return total;

@@ -1,10 +1,11 @@
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import {
+  aggregateExpenseSpend,
   type BudgetBucket,
   calculateAllocationBuckets,
-  DEFAULT_BALANCE_MASK,
   evaluateCategoryBudget,
   formatMoney,
+  getLocalDateParts,
   getPaydayCycleBounds,
   getUiCopy,
   type TxType,
@@ -16,6 +17,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyStateCard, ErrorStateCard, LoadingStateCard } from '../../src/components/StateViews';
+import { ScreenHeader } from '../../src/components/v2/Headers';
 import { WhiteBottomSheet } from '../../src/components/WhiteBottomSheet';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
@@ -24,9 +26,10 @@ import {
   useBudgetsQuery,
   useCategoriesQuery,
   useInvalidateWorkspace,
+  useTransactionSplitsQuery,
   useTransactionsQuery,
 } from '../../src/hooks/useLedgerData';
-import { usePreferencesStore, usePrivacyStore, useSessionStore } from '../../src/stores';
+import { usePreferencesStore, useSessionStore } from '../../src/stores';
 import { triggerHaptic } from '../../src/utils/haptics';
 import { canUseLedger } from '../../src/workspace/permissions';
 
@@ -43,7 +46,6 @@ export default function BudgetScreen() {
   const workspaces = useSessionStore((s) => s.workspaces);
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const activeRole = useSessionStore((s) => s.activeRole);
-  const isBalanceVisible = usePrivacyStore((s) => s.isBalanceVisible);
   const locale = usePreferencesStore((s) => s.resolvedLocale);
   const invalidate = useInvalidateWorkspace();
   const copy = getUiCopy(locale);
@@ -58,15 +60,18 @@ export default function BudgetScreen() {
   const cycleBounds = getPaydayCycleBounds({
     referenceIsoUtc: refDate.toISOString(),
     paydayDay: activeWs?.paydayDay ?? 1,
+    weekendShift: activeWs?.paydayWeekendShift ?? 'none',
   });
 
   const categoriesQuery = useCategoriesQuery(activeWorkspaceId);
   const transactionsQuery = useTransactionsQuery(activeWorkspaceId);
+  const splitsQuery = useTransactionSplitsQuery(activeWorkspaceId);
   const budgetsQuery = useBudgetsQuery(activeWorkspaceId, cycleBounds.cycleKey);
   const rulesQuery = useAutoRulesQuery(activeWorkspaceId);
 
   const categories = categoriesQuery.data ?? [];
   const transactions = transactionsQuery.data ?? [];
+  const splits = splitsQuery.data ?? [];
   const budgets = budgetsQuery.data ?? [];
   const rules = rulesQuery.data ?? [];
 
@@ -79,32 +84,34 @@ export default function BudgetScreen() {
   const categoryBucketMap = new Map(categories.map((c) => [c.id, c.budgetBucket as BudgetBucket]));
   const cycleTxs = transactions.filter(
     (tx) =>
-      tx.occurredAt.slice(0, 10) >= cycleBounds.startDate &&
-      tx.occurredAt.slice(0, 10) <= cycleBounds.endDate,
+      getLocalDateParts(tx.occurredAt).isoDate >= cycleBounds.startDate &&
+      getLocalDateParts(tx.occurredAt).isoDate <= cycleBounds.endDate,
   );
 
-  const allocationSummary = calculateAllocationBuckets(
-    cycleTxs.map((tx) => ({
+  const cycleTxIds = new Set(cycleTxs.map((tx) => tx.id));
+  const spend = aggregateExpenseSpend({
+    transactions: cycleTxs.map((tx) => ({
+      id: tx.id,
       type: tx.type as TxType,
+      categoryId: tx.categoryId,
       baseAmountMinor: tx.baseAmountMinor,
-      bucket: tx.categoryId ? (categoryBucketMap.get(tx.categoryId) ?? 'wants') : 'none',
       deletedAt: tx.deletedAt,
     })),
-  );
+    splits: splits.filter((split) => cycleTxIds.has(split.transactionId)),
+    bucketByCategory: categoryBucketMap,
+  });
+  const incomeInputs = cycleTxs
+    .filter((tx) => tx.type === 'income')
+    .map((tx) => ({
+      type: 'income' as TxType,
+      baseAmountMinor: tx.baseAmountMinor,
+      bucket: 'none' as BudgetBucket,
+      deletedAt: tx.deletedAt,
+    }));
+  const allocationSummary = calculateAllocationBuckets([...incomeInputs, ...spend.expenseInputs]);
 
-  const spentByCategory = new Map<string, number>();
-  let totalCycleExpenseMinor = 0;
-  for (const tx of cycleTxs) {
-    if (tx.type === 'expense') {
-      totalCycleExpenseMinor += tx.baseAmountMinor;
-      if (tx.categoryId) {
-        spentByCategory.set(
-          tx.categoryId,
-          (spentByCategory.get(tx.categoryId) ?? 0) + tx.baseAmountMinor,
-        );
-      }
-    }
-  }
+  const spentByCategory = spend.byCategory;
+  const totalCycleExpenseMinor = spend.totalExpenseMinor;
   const totalBudgetLimitMinor = budgets.reduce((sum, b) => sum + b.limitMinor, 0);
   const totalUsedPct =
     totalBudgetLimitMinor > 0
@@ -157,45 +164,47 @@ export default function BudgetScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.headerRow}>
-          <Text style={[styles.title, { color: tokens.textPrimary }]}>{copy.home.budgetTab}</Text>
-          <View
-            style={[
-              styles.cycleBadge,
-              {
-                backgroundColor: tokens.surface,
-                borderColor: tokens.borderSubtle,
-                borderRadius: radii.full,
-              },
-            ]}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={isId ? 'Siklus sebelumnya' : 'Previous cycle'}
-              onPress={() => {
-                void triggerHaptic('light');
-                setCycleOffsetMonths((c) => c - 1);
-              }}
-              style={styles.cycleStepBtn}
+        <ScreenHeader
+          title={copy.home.budgetTab}
+          right={
+            <View
+              style={[
+                styles.cycleBadge,
+                {
+                  backgroundColor: tokens.surface,
+                  borderColor: tokens.borderSubtle,
+                  borderRadius: radii.full,
+                },
+              ]}
             >
-              <ChevronLeft size={16} color={tokens.textPrimary} strokeWidth={2.2} />
-            </Pressable>
-            <Text style={[styles.cycleBadgeText, { color: tokens.textPrimary }]}>
-              {cycleBounds.cycleKey}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={isId ? 'Siklus berikutnya' : 'Next cycle'}
-              onPress={() => {
-                void triggerHaptic('light');
-                setCycleOffsetMonths((c) => c + 1);
-              }}
-              style={styles.cycleStepBtn}
-            >
-              <ChevronRight size={16} color={tokens.textPrimary} strokeWidth={2.2} />
-            </Pressable>
-          </View>
-        </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={isId ? 'Siklus sebelumnya' : 'Previous cycle'}
+                onPress={() => {
+                  void triggerHaptic('light');
+                  setCycleOffsetMonths((c) => c - 1);
+                }}
+                style={styles.cycleStepBtn}
+              >
+                <ChevronLeft size={16} color={tokens.textPrimary} strokeWidth={2.2} />
+              </Pressable>
+              <Text style={[styles.cycleBadgeText, { color: tokens.textPrimary }]}>
+                {cycleBounds.cycleKey}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={isId ? 'Siklus berikutnya' : 'Next cycle'}
+                onPress={() => {
+                  void triggerHaptic('light');
+                  setCycleOffsetMonths((c) => c + 1);
+                }}
+                style={styles.cycleStepBtn}
+              >
+                <ChevronRight size={16} color={tokens.textPrimary} strokeWidth={2.2} />
+              </Pressable>
+            </View>
+          }
+        />
 
         {budgetsQuery.isLoading || categoriesQuery.isLoading ? (
           <LoadingStateCard label={copy.common.loadingData} />
@@ -241,16 +250,14 @@ export default function BudgetScreen() {
               </View>
 
               <Text style={[styles.heroValue, { color: tokens.textPrimary }]}>
-                {isBalanceVisible
-                  ? formatMoney(totalCycleExpenseMinor, currencyCode)
-                  : DEFAULT_BALANCE_MASK}
+                {formatMoney(totalCycleExpenseMinor, currencyCode)}
               </Text>
 
               <Text style={[styles.cycleSub, { color: tokens.textSecondary }]}>
                 {totalBudgetLimitMinor > 0
                   ? isId
-                    ? `Sisa anggaran siklus: ${isBalanceVisible ? formatMoney(remainingCycleBudgetMinor, currencyCode) : DEFAULT_BALANCE_MASK} dari ${isBalanceVisible ? formatMoney(totalBudgetLimitMinor, currencyCode) : DEFAULT_BALANCE_MASK}`
-                    : `Remaining in cycle: ${isBalanceVisible ? formatMoney(remainingCycleBudgetMinor, currencyCode) : DEFAULT_BALANCE_MASK} of ${isBalanceVisible ? formatMoney(totalBudgetLimitMinor, currencyCode) : DEFAULT_BALANCE_MASK}`
+                    ? `Sisa anggaran siklus: ${formatMoney(remainingCycleBudgetMinor, currencyCode)} dari ${formatMoney(totalBudgetLimitMinor, currencyCode)}`
+                    : `Remaining in cycle: ${formatMoney(remainingCycleBudgetMinor, currencyCode)} of ${formatMoney(totalBudgetLimitMinor, currencyCode)}`
                   : isId
                     ? 'Ketuk Atur Batas pada kategori di bawah untuk mulai mengontrol anggaran.'
                     : 'Tap Set Limit on any category below to start tracking your cycle budget.'}
@@ -272,30 +279,32 @@ export default function BudgetScreen() {
               </View>
             </View>
 
-            <View
-              style={[
-                styles.card,
-                {
-                  backgroundColor: tokens.surface,
-                  borderColor: tokens.borderSubtle,
-                  borderRadius: radii.card,
-                  padding: spacing.md,
-                },
-              ]}
-            >
+            <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
                 {isId ? 'Pola Pengeluaran 50 / 30 / 20' : '50 / 30 / 20 Allocation'}
               </Text>
+            </View>
+
+            <View style={styles.bucketGrid}>
               {allocationSummary.buckets.map((row) => (
-                <View key={row.bucket} style={styles.bucketRow}>
+                <View
+                  key={row.bucket}
+                  style={[
+                    styles.bucketCard,
+                    {
+                      backgroundColor: tokens.surface,
+                      borderColor: tokens.borderSubtle,
+                      borderRadius: radii.card,
+                      padding: spacing.md,
+                    },
+                  ]}
+                >
                   <View style={styles.bucketHeader}>
                     <Text style={[styles.bucketLabel, { color: tokens.textPrimary }]}>
                       {BUCKET_LABELS[row.bucket][locale]} ({row.actualPct}% / {row.targetPct}%)
                     </Text>
                     <Text style={[styles.bucketAmount, { color: tokens.textSecondary }]}>
-                      {isBalanceVisible
-                        ? formatMoney(row.actualMinor, currencyCode)
-                        : DEFAULT_BALANCE_MASK}
+                      {formatMoney(row.actualMinor, currencyCode)}
                     </Text>
                   </View>
                   <View style={[styles.barTrack, { backgroundColor: tokens.surfaceElevated }]}>
@@ -357,7 +366,7 @@ export default function BudgetScreen() {
                     {
                       backgroundColor: tokens.surface,
                       borderColor: tokens.borderSubtle,
-                      borderRadius: radii.md,
+                      borderRadius: radii.card,
                       padding: spacing.md,
                     },
                   ]}
@@ -383,14 +392,8 @@ export default function BudgetScreen() {
                   ) : null}
                   <View style={styles.bucketHeader}>
                     <Text style={[styles.cycleSub, { color: tokens.textSecondary }]}>
-                      {isId ? 'Terpakai' : 'Spent'}:{' '}
-                      {isBalanceVisible
-                        ? formatMoney(spentMinor, currencyCode)
-                        : DEFAULT_BALANCE_MASK}{' '}
-                      / {isId ? 'Batas' : 'Limit'}:{' '}
-                      {isBalanceVisible
-                        ? formatMoney(limitMinor, currencyCode)
-                        : DEFAULT_BALANCE_MASK}
+                      {isId ? 'Terpakai' : 'Spent'}: {formatMoney(spentMinor, currencyCode)} /{' '}
+                      {isId ? 'Batas' : 'Limit'}: {formatMoney(limitMinor, currencyCode)}
                     </Text>
                     {canEdit ? (
                       <Pressable
@@ -469,7 +472,7 @@ export default function BudgetScreen() {
                       {
                         backgroundColor: tokens.surface,
                         borderColor: tokens.borderSubtle,
-                        borderRadius: radii.md,
+                        borderRadius: radii.card,
                         padding: spacing.md,
                       },
                     ]}
@@ -511,14 +514,14 @@ export default function BudgetScreen() {
               onChangeText={setLimitInput}
               keyboardType="numeric"
               placeholder="0"
-              placeholderTextColor="#787E78"
+              placeholderTextColor={tokens.sheetTextSecondary}
               style={[
                 styles.sheetInput,
                 {
                   backgroundColor: tokens.sheetSurface,
                   borderColor: tokens.sheetBorder,
                   color: tokens.sheetTextPrimary,
-                  borderRadius: radii.sm,
+                  borderRadius: radii.control,
                 },
               ]}
             />
@@ -552,14 +555,14 @@ export default function BudgetScreen() {
               placeholder={
                 isId ? 'Kata kunci (contoh: GRAB, PLN)' : 'Keyword (example: GRAB, UBER)'
               }
-              placeholderTextColor="#787E78"
+              placeholderTextColor={tokens.sheetTextSecondary}
               style={[
                 styles.sheetInput,
                 {
                   backgroundColor: tokens.sheetSurface,
                   borderColor: tokens.sheetBorder,
                   color: tokens.sheetTextPrimary,
-                  borderRadius: radii.sm,
+                  borderRadius: radii.control,
                 },
               ]}
             />
@@ -582,7 +585,7 @@ export default function BudgetScreen() {
                     <Text
                       style={{
                         color: selected ? tokens.onAccent : tokens.sheetTextPrimary,
-                        fontFamily: 'SpaceGrotesk_600SemiBold',
+                        fontFamily: 'Sora_600SemiBold',
                         fontSize: 12,
                       }}
                     >
@@ -611,17 +614,6 @@ export default function BudgetScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { gap: spacing.md, paddingBottom: 96 },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  title: {
-    fontFamily: 'SpaceGrotesk_700Bold',
-    fontSize: 24,
-    letterSpacing: -0.5,
-  },
   cycleBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -631,13 +623,13 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   cycleStepBtn: {
-    width: 36,
-    height: 36,
+    width: TOUCH_TARGET_MIN_PX,
+    height: TOUCH_TARGET_MIN_PX,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cycleBadgeText: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 13,
     fontVariant: ['tabular-nums'],
     paddingHorizontal: 4,
@@ -648,55 +640,55 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   heroEyebrow: {
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
   heroPctBadge: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 12,
   },
   heroValue: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 28,
     letterSpacing: -0.6,
     fontVariant: ['tabular-nums'],
   },
-  cycleSub: { fontFamily: 'SpaceGrotesk_400Regular', fontSize: 12, lineHeight: 17 },
-  card: { borderWidth: 1, gap: 12 },
+  cycleSub: { fontFamily: 'Sora_400Regular', fontSize: 12, lineHeight: 17 },
+  bucketGrid: { gap: spacing.sm },
+  bucketCard: { borderWidth: 1, gap: spacing.xs },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: 4,
   },
-  sectionTitle: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 16 },
-  bucketRow: { gap: 6 },
+  sectionTitle: { fontFamily: 'Sora_700Bold', fontSize: 16 },
   bucketHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 8,
   },
-  bucketLabel: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 14 },
+  bucketLabel: { fontFamily: 'Sora_600SemiBold', fontSize: 14 },
   bucketAmount: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 13,
     fontVariant: ['tabular-nums'],
   },
   barTrack: { height: 8, borderRadius: 9999, overflow: 'hidden' },
   barFill: { height: 8, borderRadius: 9999 },
   catCard: { borderWidth: 1, gap: 10 },
-  statusText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 12 },
+  statusText: { fontFamily: 'Sora_700Bold', fontSize: 12 },
   smallBtn: {
-    minHeight: TOUCH_TARGET_MIN_PX - 4,
+    minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
     paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  btnText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 12 },
+  btnText: { fontFamily: 'Sora_700Bold', fontSize: 12 },
   ruleRow: {
     borderWidth: 1,
     flexDirection: 'row',
@@ -707,15 +699,15 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
     paddingHorizontal: 14,
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 15,
   },
   catChipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  catChip: { minHeight: 38, paddingHorizontal: 14, justifyContent: 'center' },
+  catChip: { minHeight: TOUCH_TARGET_MIN_PX, paddingHorizontal: 14, justifyContent: 'center' },
   saveBtn: {
     minHeight: TOUCH_TARGET_MIN_PX + 4,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  saveBtnText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 15 },
+  saveBtnText: { fontFamily: 'Sora_700Bold', fontSize: 15 },
 });

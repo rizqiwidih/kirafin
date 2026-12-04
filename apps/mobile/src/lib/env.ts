@@ -40,3 +40,11 @@ export function getMobileEnv(): MobileEnv {
     EXPO_PUBLIC_GITHUB_REPO: process.env.EXPO_PUBLIC_GITHUB_REPO,
   });
 }
+
+// Offline-only builds may omit Supabase. A partial cloud config must fail fast.
+export function assertMobileEnvIfConfigured(): void {
+  if (!process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY) {
+    return;
+  }
+  getMobileEnv();
+}

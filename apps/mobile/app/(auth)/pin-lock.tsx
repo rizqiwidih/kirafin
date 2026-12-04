@@ -1,11 +1,10 @@
-import { getUiCopy, type WorkspaceType } from '@kirafin/core';
+import { getUiCopy } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_GAP_MIN_PX, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, Fingerprint, KeyRound, Trash2 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { PIN_LENGTH } from '../../src/services/pinCrypto';
 import {
@@ -16,6 +15,7 @@ import {
   setBiometricPreference,
   verifyStoredPin,
 } from '../../src/services/pinSecurity';
+import { getMobileSupabase } from '../../src/services/supabase';
 import {
   useLockStore,
   usePreferencesStore,
@@ -51,8 +51,6 @@ export default function PinLockScreen() {
   const hideBalance = usePrivacyStore((s) => s.hideBalance);
   const locale = usePreferencesStore((s) => s.resolvedLocale);
   const hasCompletedOnboarding = usePreferencesStore((s) => s.hasCompletedOnboarding);
-  const userId = useSessionStore((s) => s.user.id);
-  const setWorkspaces = useSessionStore((s) => s.setWorkspaces);
   const copy = getUiCopy(locale);
 
   const [pinEntry, setPinEntry] = useState('');
@@ -194,32 +192,23 @@ export default function PinLockScreen() {
     }
   }
 
+  // After too many failed attempts the PIN must be reset through a fresh
+  // Supabase sign-in. Local synced data is preserved; only the PIN hash and
+  // the session are cleared so the login screen appears.
   async function handleResetPin() {
     if (isProcessing) return;
     setIsProcessing(true);
     try {
+      const client = getMobileSupabase();
+      await client?.auth.signOut().catch(() => {});
       await clearStoredPin();
-      mobileRepository.clearAllLocalWorkspaceData();
-      mobileRepository.createWorkspaceWithDefaults({
-        name: locale === 'id' ? 'Pribadi' : 'Personal',
-        type: 'personal',
-        locale,
-        userId,
-      });
-      const freshList = mobileRepository.listWorkspaces().map((ws) => ({
-        id: ws.id,
-        name: ws.name,
-        type: ws.type as WorkspaceType,
-        role: 'owner' as const,
-        baseCurrency: ws.baseCurrency,
-        paydayDay: ws.paydayDay,
-      }));
-      setWorkspaces(freshList, freshList[0]?.id);
+      useSessionStore.getState().clearSession();
       resetLockState();
       hideBalance();
       setSetupFirstPin(null);
       setPinEntry('');
-      setErrorMsg(copy.pin.resetDone);
+      setErrorMsg(null);
+      router.replace('/(auth)/login');
     } finally {
       setIsProcessing(false);
     }
@@ -305,7 +294,7 @@ export default function PinLockScreen() {
               {
                 backgroundColor: tokens.surface,
                 borderColor: tokens.borderSubtle,
-                borderRadius: radii.md,
+                borderRadius: radii.card,
               },
             ]}
           >
@@ -565,7 +554,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   backText: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 13,
     lineHeight: 18,
   },
@@ -573,11 +562,11 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   manageTitle: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 24,
   },
   manageSubtitle: {
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 14,
     lineHeight: 20,
   },
@@ -597,11 +586,11 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   manageRowTitle: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 15,
   },
   manageRowSub: {
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 12,
   },
   header: {
@@ -609,16 +598,16 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   wordmark: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 16,
   },
   title: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 22,
     textAlign: 'center',
   },
   subtitle: {
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 14,
     textAlign: 'center',
     lineHeight: 20,
@@ -644,11 +633,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   processingText: {
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 13,
   },
   errorText: {
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 13,
     textAlign: 'center',
   },
@@ -662,7 +651,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   recoveryButtonText: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 14,
   },
   padContainer: {
@@ -684,7 +673,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   padText: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 20,
     fontVariant: ['tabular-nums'],
   },

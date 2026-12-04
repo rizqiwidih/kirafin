@@ -3,6 +3,7 @@ import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { EmptyStateCard } from '../../src/components/StateViews';
+import { ScreenHeader, SectionHeader } from '../../src/components/v2/Headers';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { getMobileSupabase } from '../../src/services/supabase';
@@ -53,14 +54,14 @@ export default function CategoryMergeScreen() {
       style={[styles.container, { backgroundColor: tokens.bg }]}
       contentContainerStyle={[styles.content, { padding: spacing.md }]}
     >
-      <Text style={[styles.title, { color: tokens.textPrimary }]}>
-        {isId ? 'Gabung kategori' : 'Merge categories'}
-      </Text>
-      <Text style={[styles.meta, { color: tokens.textSecondary }]}>
-        {isId
-          ? 'Semua transaksi, budget, aturan, dan tagihan dipindah ke kategori tujuan. Hanya owner.'
-          : 'Every transaction, budget, rule, and bill moves to the target category. Owner only.'}
-      </Text>
+      <ScreenHeader
+        title={isId ? 'Gabung kategori' : 'Merge categories'}
+        subtitle={
+          isId
+            ? 'Semua transaksi, budget, aturan, dan tagihan dipindah ke kategori tujuan. Hanya owner.'
+            : 'Every transaction, budget, rule, and bill moves to the target category. Owner only.'
+        }
+      />
 
       {!canManageWorkspace(activeRole) ? (
         <EmptyStateCard
@@ -75,65 +76,83 @@ export default function CategoryMergeScreen() {
           cause={isId ? 'Buat kategori dulu.' : 'Create categories first.'}
         />
       ) : (
-        <>
-          <Text style={[styles.label, { color: tokens.textSecondary }]}>
-            {isId ? 'Kategori sumber' : 'Source category'}
-          </Text>
-          <View style={styles.chipRow}>
-            {categories.map((category) => (
-              <Pressable
-                key={category.id}
-                accessibilityRole="button"
-                onPress={() => setSourceId(category.id)}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: sourceId === category.id ? tokens.accent : tokens.surface,
-                    borderColor: sourceId === category.id ? tokens.accent : tokens.borderControl,
-                    borderRadius: radii.chip,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.btnText,
-                    { color: sourceId === category.id ? tokens.onAccent : tokens.textPrimary },
-                  ]}
-                >
-                  {category.name}
-                </Text>
-              </Pressable>
-            ))}
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: tokens.surface,
+              borderColor: tokens.borderSubtle,
+              borderRadius: radii.card,
+              padding: spacing.md,
+            },
+          ]}
+        >
+          <View style={styles.fieldGroup}>
+            <SectionHeader title={isId ? 'Kategori sumber' : 'Source category'} />
+            <View style={styles.chipRow}>
+              {categories.map((category) => {
+                const active = sourceId === category.id;
+                return (
+                  <Pressable
+                    key={category.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => setSourceId(category.id)}
+                    style={[
+                      styles.chip,
+                      {
+                        backgroundColor: active ? tokens.accent : tokens.surfaceElevated,
+                        borderColor: active ? tokens.accent : tokens.borderControl,
+                        borderRadius: radii.pill,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.btnText,
+                        { color: active ? tokens.onAccent : tokens.textPrimary },
+                      ]}
+                    >
+                      {category.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
 
-          <Text style={[styles.label, { color: tokens.textSecondary }]}>
-            {isId ? 'Kategori tujuan' : 'Target category'}
-          </Text>
-          <View style={styles.chipRow}>
-            {categories.map((category) => (
-              <Pressable
-                key={category.id}
-                accessibilityRole="button"
-                onPress={() => setTargetId(category.id)}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: targetId === category.id ? tokens.accent : tokens.surface,
-                    borderColor: targetId === category.id ? tokens.accent : tokens.borderControl,
-                    borderRadius: radii.chip,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.btnText,
-                    { color: targetId === category.id ? tokens.onAccent : tokens.textPrimary },
-                  ]}
-                >
-                  {category.name}
-                </Text>
-              </Pressable>
-            ))}
+          <View style={styles.fieldGroup}>
+            <SectionHeader title={isId ? 'Kategori tujuan' : 'Target category'} />
+            <View style={styles.chipRow}>
+              {categories.map((category) => {
+                const active = targetId === category.id;
+                return (
+                  <Pressable
+                    key={category.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => setTargetId(category.id)}
+                    style={[
+                      styles.chip,
+                      {
+                        backgroundColor: active ? tokens.accent : tokens.surfaceElevated,
+                        borderColor: active ? tokens.accent : tokens.borderControl,
+                        borderRadius: radii.pill,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.btnText,
+                        { color: active ? tokens.onAccent : tokens.textPrimary },
+                      ]}
+                    >
+                      {category.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
 
           <Pressable
@@ -141,18 +160,18 @@ export default function CategoryMergeScreen() {
             onPress={() => void handleMerge()}
             style={[
               styles.primaryBtn,
-              { backgroundColor: tokens.accent, borderRadius: radii.control },
+              { backgroundColor: tokens.accent, borderRadius: radii.pill },
             ]}
           >
-            <Text style={[styles.btnText, { color: tokens.onAccent }]}>
+            <Text style={[styles.primaryBtnText, { color: tokens.onAccent }]}>
               {isId ? 'Gabung kategori' : 'Merge categories'}
             </Text>
           </Pressable>
 
           {status ? (
-            <Text style={[styles.meta, { color: tokens.accentText }]}>{status}</Text>
+            <Text style={[styles.status, { color: tokens.accentText }]}>{status}</Text>
           ) : null}
-        </>
+        </View>
       )}
     </ScrollView>
   );
@@ -161,20 +180,22 @@ export default function CategoryMergeScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { gap: spacing.md, paddingBottom: 40 },
-  title: { fontSize: 20, fontWeight: '700' },
-  meta: { fontSize: 12 },
-  label: { fontSize: 13, fontWeight: '600' },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  card: { borderWidth: 1, gap: spacing.md },
+  fieldGroup: { gap: spacing.xs },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   chip: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    paddingHorizontal: 12,
+    paddingHorizontal: spacing.md,
     justifyContent: 'center',
   },
   primaryBtn: {
-    minHeight: 44,
+    minHeight: TOUCH_TARGET_MIN_PX,
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: spacing.lg,
   },
   btnText: { fontSize: 13, fontWeight: '600' },
+  primaryBtnText: { fontSize: 14, fontWeight: '700' },
+  status: { fontSize: 12, textAlign: 'center' },
 });

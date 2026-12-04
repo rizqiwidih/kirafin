@@ -14,7 +14,8 @@
     "clean": "rm -rf .expo dist android ios .turbo"
   },
   "dependencies": {
-    "@expo-google-fonts/space-grotesk": "^0.4.1",
+    "@expo-google-fonts/instrument-serif": "^0.4.1",
+    "@expo-google-fonts/sora": "^0.4.1",
     "@gorhom/bottom-sheet": "^5.2.14",
     "@kirafin/core": "workspace:*",
     "@kirafin/ui": "workspace:*",

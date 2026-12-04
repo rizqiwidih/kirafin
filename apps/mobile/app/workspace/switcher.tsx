@@ -1,10 +1,11 @@
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
-import type { WorkspaceType } from '@kirafin/core';
+import type { PaydayWeekendShift, WorkspaceType } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_GAP_MIN_PX, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScreenHeader } from '../../src/components/v2/Headers';
 import { WhiteBottomSheet } from '../../src/components/WhiteBottomSheet';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
@@ -55,6 +56,7 @@ export default function WorkspaceSwitcherScreen() {
       role: 'owner' as const,
       baseCurrency: ws.baseCurrency,
       paydayDay: ws.paydayDay,
+      paydayWeekendShift: ws.paydayWeekendShift as PaydayWeekendShift,
     }));
     setWorkspaces(updated, created.workspace.id);
     setShowCreateModal(false);
@@ -77,6 +79,7 @@ export default function WorkspaceSwitcherScreen() {
       role: 'owner' as const,
       baseCurrency: ws.baseCurrency,
       paydayDay: ws.paydayDay,
+      paydayWeekendShift: ws.paydayWeekendShift as PaydayWeekendShift,
     }));
     setWorkspaces(freshList, freshList[0]?.id);
     router.replace('/(auth)/login');
@@ -87,16 +90,21 @@ export default function WorkspaceSwitcherScreen() {
       style={[styles.container, { backgroundColor: tokens.bg }]}
       contentContainerStyle={[styles.content, { padding: spacing.md }]}
     >
-      <View style={styles.headerRow}>
-        <Text style={[styles.title, { color: tokens.textPrimary }]}>Workspace</Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setShowCreateModal(true)}
-          style={[styles.primaryBtn, { backgroundColor: tokens.accent, borderRadius: radii.full }]}
-        >
-          <Text style={[styles.btnText, { color: tokens.onAccent }]}>+ Buat Workspace</Text>
-        </Pressable>
-      </View>
+      <ScreenHeader
+        title="Workspace"
+        right={
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setShowCreateModal(true)}
+            style={[
+              styles.primaryBtn,
+              { backgroundColor: tokens.accent, borderRadius: radii.full },
+            ]}
+          >
+            <Text style={[styles.btnText, { color: tokens.onAccent }]}>+ Buat Workspace</Text>
+          </Pressable>
+        }
+      />
 
       {workspaces.map((ws) => {
         const isCurrent = ws.id === activeWorkspaceId;
@@ -110,7 +118,7 @@ export default function WorkspaceSwitcherScreen() {
               {
                 backgroundColor: tokens.surface,
                 borderColor: isCurrent ? tokens.accentText : tokens.borderSubtle,
-                borderRadius: radii.md,
+                borderRadius: radii.card,
                 padding: spacing.md,
               },
             ]}
@@ -139,7 +147,7 @@ export default function WorkspaceSwitcherScreen() {
                 {
                   backgroundColor: tokens.surface,
                   borderColor: tokens.borderControl,
-                  borderRadius: radii.sm,
+                  borderRadius: radii.control,
                 },
               ]}
             >
@@ -155,7 +163,7 @@ export default function WorkspaceSwitcherScreen() {
                 {
                   backgroundColor: tokens.surface,
                   borderColor: tokens.borderControl,
-                  borderRadius: radii.sm,
+                  borderRadius: radii.control,
                 },
               ]}
             >
@@ -174,7 +182,7 @@ export default function WorkspaceSwitcherScreen() {
             {
               backgroundColor: tokens.surface,
               borderColor: tokens.borderControl,
-              borderRadius: radii.sm,
+              borderRadius: radii.control,
             },
           ]}
         >
@@ -189,7 +197,7 @@ export default function WorkspaceSwitcherScreen() {
             {
               backgroundColor: tokens.surface,
               borderColor: tokens.borderControl,
-              borderRadius: radii.sm,
+              borderRadius: radii.control,
             },
           ]}
         >
@@ -206,7 +214,7 @@ export default function WorkspaceSwitcherScreen() {
             {
               backgroundColor: tokens.surface,
               borderColor: tokens.expense,
-              borderRadius: radii.sm,
+              borderRadius: radii.control,
             },
           ]}
         >
@@ -229,14 +237,14 @@ export default function WorkspaceSwitcherScreen() {
             value={wsName}
             onChangeText={setWsName}
             placeholder="Contoh: Keuangan Keluarga"
-            placeholderTextColor="#787E78"
+            placeholderTextColor={tokens.sheetTextSecondary}
             style={[
               styles.input,
               {
                 backgroundColor: tokens.sheetSurface,
                 borderColor: tokens.sheetBorder,
                 color: tokens.sheetTextPrimary,
-                borderRadius: radii.sm,
+                borderRadius: radii.control,
               },
             ]}
           />
@@ -282,8 +290,6 @@ export default function WorkspaceSwitcherScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { gap: spacing.md, paddingBottom: 40 },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { fontSize: 20, fontWeight: '700' },
   primaryBtn: { minHeight: TOUCH_TARGET_MIN_PX, paddingHorizontal: 14, justifyContent: 'center' },
   btnText: { fontSize: 13, fontWeight: '600' },
   wsCard: {
@@ -296,20 +302,13 @@ const styles = StyleSheet.create({
   wsName: { fontSize: 16, fontWeight: '600' },
   wsMeta: { fontSize: 12 },
   activeBadge: { fontSize: 12, fontWeight: '700' },
-  actionsSection: { gap: 10, marginTop: 8 },
+  actionsSection: { gap: spacing.xs, marginTop: 8 },
   secondaryBtn: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
     paddingHorizontal: 14,
     justifyContent: 'center',
   },
-  modalBackdrop: {
-    flex: 1,
-    justifyContent: 'center',
-    padding: spacing.lg,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-  },
-  modalCard: { borderWidth: 1, gap: 12 },
   input: { minHeight: TOUCH_TARGET_MIN_PX, borderWidth: 1, paddingHorizontal: 12, fontSize: 15 },
   typeRow: { flexDirection: 'row', gap: TOUCH_TARGET_GAP_MIN_PX },
   typeChip: {

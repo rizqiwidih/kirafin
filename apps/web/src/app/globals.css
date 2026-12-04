@@ -1,42 +1,70 @@
 @import "tailwindcss";
 
 :root,
+[data-theme="dark"] {
+  --bg: #000000;
+  --surface: #0e0e0e;
+  --surface-elevated: #161616;
+  --text-primary: #ffffff;
+  --text-secondary: #a8a8a8;
+  --text-muted: #8a8a8a;
+  --accent: #8538fd;
+  --accent-text: #c9a7ff;
+  --on-accent: #ffffff;
+  --primary: #8538fd;
+  --primary-pressed: #6e2be0;
+  --gradient-start: #5e18ec;
+  --gradient-mid: #a083f5;
+  --gradient-end: #e3edff;
+  --glow: rgba(133, 56, 253, 0.35);
+  --income: #3ddc84;
+  --positive: #3ddc84;
+  --expense: #ff5c6c;
+  --danger: #ff5c6c;
+  --warning: #f5b84a;
+  --border-control: #666666;
+  --border-subtle: #1e1e1e;
+  --avatar-bg-1: #7a9a1e;
+  --avatar-bg-2: #3f6212;
+  --avatar-bg-3: #1c4b3b;
+  --avatar-bg-4: #4a2e6b;
+  --avatar-bg-5: #7a2e2e;
+  --avatar-bg-6: #1f4e79;
+  --avatar-bg-7: #5a3e1b;
+  --avatar-bg-8: #333333;
+}
+
 [data-theme="light"] {
-  --bg: #f5f5f5;
+  --bg: #f7f5fb;
   --surface: #ffffff;
-  --surface-elevated: #f2f2f2;
+  --surface-elevated: #f1edf9;
   --text-primary: #121212;
-  --text-secondary: #525852;
-  --text-muted: #6b6b6b;
-  --accent: #d4ff00;
-  --accent-text: #3f6212;
-  --on-accent: #121212;
+  --text-secondary: #55505f;
+  --text-muted: #6b6578;
+  --accent: #7a2fe8;
+  --accent-text: #4a1d96;
+  --on-accent: #ffffff;
+  --primary: #7a2fe8;
+  --primary-pressed: #5b21b6;
+  --gradient-start: #5e18ec;
+  --gradient-mid: #a083f5;
+  --gradient-end: #e3edff;
+  --glow: rgba(122, 47, 232, 0.18);
   --income: #157a41;
   --positive: #157a41;
   --expense: #c42f36;
   --danger: #c42f36;
-  --warning: #b45309;
-  --border-control: #d4d4d8;
-  --border-subtle: #ececec;
-}
-
-[data-theme="dark"] {
-  --bg: #0d0d0d;
-  --surface: #1c1c1c;
-  --surface-elevated: #262626;
-  --text-primary: #ffffff;
-  --text-secondary: #a0a0a0;
-  --text-muted: #9a9a9a;
-  --accent: #d4ff00;
-  --accent-text: #d4ff00;
-  --on-accent: #121212;
-  --income: #3cc77a;
-  --positive: #3cc77a;
-  --expense: #ff6b70;
-  --danger: #ff6b70;
-  --warning: #fbbf24;
-  --border-control: #4a4a4a;
-  --border-subtle: #333333;
+  --warning: #8a5a00;
+  --border-control: #8e83a3;
+  --border-subtle: #e6e0f0;
+  --avatar-bg-1: #7a9a1e;
+  --avatar-bg-2: #3f6212;
+  --avatar-bg-3: #1c4b3b;
+  --avatar-bg-4: #4a2e6b;
+  --avatar-bg-5: #7a2e2e;
+  --avatar-bg-6: #1f4e79;
+  --avatar-bg-7: #5a3e1b;
+  --avatar-bg-8: #333333;
 }
 
 @layer base {
@@ -50,8 +78,13 @@
     background-color: var(--bg);
     color: var(--text-primary);
     font-family:
-      var(--font-space-grotesk), "Space Grotesk", system-ui, -apple-system, BlinkMacSystemFont,
-      "Segoe UI", sans-serif;
+      var(--font-sora), "Sora", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .font-serif-accent {
+    font-family: var(--font-instrument-serif), "Instrument Serif", Georgia, serif;
+    font-style: italic;
   }
 
   button:not(:disabled),

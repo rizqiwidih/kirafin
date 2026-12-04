@@ -1,20 +1,25 @@
 import {
+  aggregateExpenseSpend,
+  type BudgetBucket,
   buildCashflowForecast,
   calculateFinancialHealthScore,
-  DEFAULT_BALANCE_MASK,
   detectLatteFactorAndAnomalies,
   formatMoney,
+  getLocalDateParts,
   getPaydayCycleBounds,
+  type TxType,
   translateCategoryLabel,
   updateStreakAndNetWorthTier,
 } from '@kirafin/core';
-import { radii, spacing } from '@kirafin/ui';
+import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useRouter } from 'expo-router';
 import { Flame, TrendingDown, TrendingUp } from 'lucide-react-native';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle } from 'react-native-svg';
 import { EmptyStateCard, ErrorStateCard, LoadingStateCard } from '../../src/components/StateViews';
+import { ArcGauge, AreaChart, BarChart, ScoreRing } from '../../src/components/v2/Charts';
+import { SegmentedControl } from '../../src/components/v2/SegmentedControl';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import {
@@ -23,33 +28,93 @@ import {
   useCategoriesQuery,
   useDebtsQuery,
   useGoalsQuery,
+  useTransactionSplitsQuery,
   useTransactionsQuery,
   useWalletsQuery,
 } from '../../src/hooks/useLedgerData';
-import { usePreferencesStore, usePrivacyStore, useSessionStore } from '../../src/stores';
+import { usePreferencesStore, useSessionStore } from '../../src/stores';
+
+type ReportRange = '1W' | '1M' | '3M' | '1Y' | 'ALL';
+
+const RANGE_OPTIONS: ReadonlyArray<{ readonly value: ReportRange; readonly label: string }> = [
+  { value: '1W', label: '1W' },
+  { value: '1M', label: '1M' },
+  { value: '3M', label: '3M' },
+  { value: '1Y', label: '1Y' },
+  { value: 'ALL', label: 'ALL' },
+];
+
+interface ChartTransaction {
+  readonly occurredAt: string;
+  readonly type: string;
+  readonly baseAmountMinor: number;
+  readonly deletedAt?: string | null;
+}
+
+function getRangeStartDate(range: ReportRange): string | null {
+  if (range === 'ALL') return null;
+  const days = range === '1W' ? 7 : range === '1M' ? 30 : range === '3M' ? 90 : 365;
+  const start = new Date();
+  start.setUTCDate(start.getUTCDate() - days + 1);
+  return start.toISOString().slice(0, 10);
+}
+
+function buildExpenseSeries(
+  transactions: readonly ChartTransaction[],
+  range: ReportRange,
+  rangeStartDate: string | null,
+): number[] {
+  const expenses = transactions.filter((tx) => tx.type === 'expense' && !tx.deletedAt);
+  if (expenses.length === 0) return [];
+
+  const points = range === '1W' ? 7 : range === '1M' ? 30 : 12;
+  const times = expenses.map((tx) => new Date(tx.occurredAt).getTime());
+  const start = rangeStartDate ? Date.parse(`${rangeStartDate}T00:00:00Z`) : Math.min(...times);
+  const end = rangeStartDate
+    ? Date.parse(`${new Date().toISOString().slice(0, 10)}T23:59:59Z`)
+    : Math.max(...times);
+  const span = Math.max(1, end - start);
+  const series = new Array<number>(points).fill(0);
+
+  for (const tx of expenses) {
+    const index = Math.max(
+      0,
+      Math.min(
+        points - 1,
+        Math.floor(((new Date(tx.occurredAt).getTime() - start) / span) * points),
+      ),
+    );
+    series[index] = (series[index] ?? 0) + tx.baseAmountMinor;
+  }
+
+  return series;
+}
 
 export default function ReportsScreen() {
   const { tokens } = useAppTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const workspaces = useSessionStore((s) => s.workspaces);
   const userId = useSessionStore((s) => s.user.id);
-  const isBalanceVisible = usePrivacyStore((s) => s.isBalanceVisible);
   const gamificationEnabled = usePreferencesStore((s) => s.gamificationEnabled);
   const locale = usePreferencesStore((s) => s.resolvedLocale);
   const isId = locale === 'id';
+  const [range, setRange] = useState<ReportRange>('1M');
 
   const activeWs = workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0];
-  const todayDate = new Date().toISOString().slice(0, 10);
+  const todayDate = getLocalDateParts(new Date().toISOString()).isoDate;
   const currentMonthKey = todayDate.slice(0, 7);
   const cycleBounds = getPaydayCycleBounds({
     referenceIsoUtc: new Date().toISOString(),
     paydayDay: activeWs?.paydayDay ?? 1,
+    weekendShift: activeWs?.paydayWeekendShift ?? 'none',
   });
 
   const walletsQuery = useWalletsQuery(activeWorkspaceId);
   const txQuery = useTransactionsQuery(activeWorkspaceId);
+  const splitsQuery = useTransactionSplitsQuery(activeWorkspaceId);
   const catQuery = useCategoriesQuery(activeWorkspaceId);
   const budgetsQuery = useBudgetsQuery(activeWorkspaceId, cycleBounds.cycleKey);
   const billsQuery = useBillsQuery(activeWorkspaceId);
@@ -61,11 +126,26 @@ export default function ReportsScreen() {
 
   const wallets = walletsQuery.data ?? [];
   const transactions = txQuery.data ?? [];
+  const splits = splitsQuery.data ?? [];
   const categories = catQuery.data ?? [];
   const budgets = budgetsQuery.data ?? [];
   const bills = billsQuery.data ?? [];
   const goals = goalsQuery.data ?? [];
   const debts = debtsQuery.data ?? [];
+
+  const rangeStartDate = getRangeStartDate(range);
+  const chartTransactions =
+    rangeStartDate === null
+      ? transactions
+      : transactions.filter((tx) => getLocalDateParts(tx.occurredAt).isoDate >= rangeStartDate);
+  const chartExpenseSeries = buildExpenseSeries(chartTransactions, range, rangeStartDate);
+  const chartIncomeMinor = chartTransactions
+    .filter((tx) => tx.type === 'income' && !tx.deletedAt)
+    .reduce((sum, tx) => sum + tx.baseAmountMinor, 0);
+  const chartExpenseMinor = chartTransactions
+    .filter((tx) => tx.type === 'expense' && !tx.deletedAt)
+    .reduce((sum, tx) => sum + tx.baseAmountMinor, 0);
+  const chartWidth = Math.max(220, Math.min(520, windowWidth - spacing.md * 4));
 
   const liquidMinor = wallets
     .filter((w) => w.type !== 'credit_card')
@@ -93,24 +173,42 @@ export default function ReportsScreen() {
   });
 
   const monthIncomeMinor = transactions
-    .filter((t) => t.type === 'income' && t.occurredAt.slice(0, 7) === currentMonthKey)
+    .filter(
+      (t) =>
+        t.type === 'income' &&
+        getLocalDateParts(t.occurredAt).isoDate.slice(0, 7) === currentMonthKey,
+    )
     .reduce((s, t) => s + t.baseAmountMinor, 0);
   const monthExpenseMinor = transactions
-    .filter((t) => t.type === 'expense' && t.occurredAt.slice(0, 7) === currentMonthKey)
-    .reduce((s, t) => s + t.baseAmountMinor, 0);
-
-  const needsCatIds = new Set(
-    categories.filter((c) => c.budgetBucket === 'needs').map((c) => c.id),
-  );
-  const monthlyNeedsMinor = transactions
     .filter(
       (t) =>
         t.type === 'expense' &&
-        t.occurredAt.slice(0, 7) === currentMonthKey &&
-        t.categoryId &&
-        needsCatIds.has(t.categoryId),
+        getLocalDateParts(t.occurredAt).isoDate.slice(0, 7) === currentMonthKey,
     )
     .reduce((s, t) => s + t.baseAmountMinor, 0);
+
+  const categoryBucketMap = new Map(
+    categories.map((category) => [category.id, category.budgetBucket as BudgetBucket]),
+  );
+  const monthTxIds = new Set(
+    transactions
+      .filter((tx) => getLocalDateParts(tx.occurredAt).isoDate.slice(0, 7) === currentMonthKey)
+      .map((tx) => tx.id),
+  );
+  const monthSpend = aggregateExpenseSpend({
+    transactions: transactions
+      .filter((tx) => getLocalDateParts(tx.occurredAt).isoDate.slice(0, 7) === currentMonthKey)
+      .map((tx) => ({
+        id: tx.id,
+        type: tx.type as TxType,
+        categoryId: tx.categoryId,
+        baseAmountMinor: tx.baseAmountMinor,
+        deletedAt: tx.deletedAt,
+      })),
+    splits: splits.filter((split) => monthTxIds.has(split.transactionId)),
+    bucketByCategory: categoryBucketMap,
+  });
+  const monthlyNeedsMinor = monthSpend.byBucket.needs;
 
   const emergencySavedMinor = goals
     .filter((g) => g.isEmergencyFund)
@@ -124,14 +222,8 @@ export default function ReportsScreen() {
     monthlyExpenseMinor: monthExpenseMinor,
     budgetsWithSpend: budgets.map((b) => ({
       limitMinor: b.limitMinor,
-      spentMinor: transactions
-        .filter(
-          (t) =>
-            t.type === 'expense' &&
-            t.occurredAt.slice(0, 10) >= cycleBounds.startDate &&
-            (b.categoryId === null || t.categoryId === b.categoryId),
-        )
-        .reduce((s, t) => s + t.baseAmountMinor, 0),
+      // Split parents have no category; their children carry the category spend.
+      spentMinor: b.categoryId ? (monthSpend.byCategory.get(b.categoryId) ?? 0) : monthExpenseMinor,
     })),
     emergencySavedMinor,
     monthlyNeedsMinor,
@@ -212,16 +304,6 @@ export default function ReportsScreen() {
   const weekdayPct = Math.round((weekdayExpenseMinor / dayMixTotal) * 100);
   const weekendPct = Math.round((weekendExpenseMinor / dayMixTotal) * 100);
 
-  const gaugeRadius = 42;
-  const gaugeCirc = 2 * Math.PI * gaugeRadius;
-  const gaugeStrokeOffset = gaugeCirc * (1 - Math.max(0, Math.min(100, health.totalScore)) / 100);
-  const scoreColor =
-    health.totalScore >= 75
-      ? tokens.income
-      : health.totalScore >= 45
-        ? tokens.warning
-        : tokens.expense;
-
   const pillars = [
     {
       key: 'savings',
@@ -258,6 +340,45 @@ export default function ReportsScreen() {
       ]}
       showsVerticalScrollIndicator={false}
     >
+      <SegmentedControl options={RANGE_OPTIONS} value={range} onChange={setRange} />
+
+      <View
+        style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.borderSubtle }]}
+      >
+        <View style={styles.splitHeader}>
+          <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
+            {isId ? 'Tren Pengeluaran' : 'Spending Trend'}
+          </Text>
+          <Text style={[styles.badgeText, { color: tokens.textSecondary }]}>{range}</Text>
+        </View>
+
+        {chartExpenseSeries.length > 0 ? (
+          <AreaChart values={chartExpenseSeries} width={chartWidth} height={96} />
+        ) : (
+          <Text style={[styles.helper, { color: tokens.textSecondary }]}>
+            {isId ? 'Belum ada pengeluaran pada rentang ini.' : 'No expenses in this range.'}
+          </Text>
+        )}
+
+        {chartTransactions.length > 0 ? (
+          <>
+            <View style={styles.splitHeader}>
+              <Text style={[styles.helper, { color: tokens.textSecondary }]}>
+                {isId ? 'Pemasukan' : 'Inflow'}: {formatMoney(chartIncomeMinor, 'IDR')}
+              </Text>
+              <Text style={[styles.helper, { color: tokens.textSecondary }]}>
+                {isId ? 'Pengeluaran' : 'Outflow'}: {formatMoney(chartExpenseMinor, 'IDR')}
+              </Text>
+            </View>
+            <BarChart
+              values={[chartIncomeMinor, chartExpenseMinor]}
+              width={chartWidth}
+              height={72}
+            />
+          </>
+        ) : null}
+      </View>
+
       <View
         style={[
           styles.heroCard,
@@ -266,29 +387,7 @@ export default function ReportsScreen() {
       >
         <View style={styles.gaugeRow}>
           <View style={styles.gaugeWrap}>
-            <Svg width={104} height={104} viewBox="0 0 104 104">
-              <Circle
-                cx={52}
-                cy={52}
-                r={gaugeRadius}
-                stroke={tokens.surfaceElevated}
-                strokeWidth={10}
-                fill="none"
-              />
-              <Circle
-                cx={52}
-                cy={52}
-                r={gaugeRadius}
-                stroke={scoreColor}
-                strokeWidth={10}
-                strokeDasharray={`${gaugeCirc} ${gaugeCirc}`}
-                strokeDashoffset={gaugeStrokeOffset}
-                strokeLinecap="round"
-                rotation={-90}
-                origin="52, 52"
-                fill="none"
-              />
-            </Svg>
+            <ScoreRing score={health.totalScore} size={104} />
             <View style={styles.gaugeCenter}>
               <Text style={[styles.gaugeValue, { color: tokens.textPrimary }]}>
                 {health.totalScore}
@@ -321,8 +420,8 @@ export default function ReportsScreen() {
           {pillars.map((pillar) => {
             const pct = Math.round((pillar.score / pillar.max) * 100);
             return (
-              <View key={pillar.key} style={styles.pillarRow}>
-                <View style={styles.splitHeader}>
+              <View key={pillar.key} style={styles.pillarGaugeRow}>
+                <View style={styles.pillarMeta}>
                   <Text style={[styles.pillarLabel, { color: tokens.textPrimary }]}>
                     {pillar.label}
                   </Text>
@@ -330,14 +429,7 @@ export default function ReportsScreen() {
                     {pillar.score}/{pillar.max}
                   </Text>
                 </View>
-                <View style={[styles.track, { backgroundColor: tokens.surfaceElevated }]}>
-                  <View
-                    style={[
-                      styles.fill,
-                      { width: `${Math.min(100, pct)}%`, backgroundColor: scoreColor },
-                    ]}
-                  />
-                </View>
+                <ArcGauge value={pct} size={52} />
               </View>
             );
           })}
@@ -371,7 +463,7 @@ export default function ReportsScreen() {
               </Text>
             </View>
             <Text style={[styles.cashNum, { color: tokens.income }]}>
-              {isBalanceVisible ? formatMoney(monthIncomeMinor, 'IDR') : DEFAULT_BALANCE_MASK}
+              {formatMoney(monthIncomeMinor, 'IDR')}
             </Text>
           </View>
           <View style={[styles.cashBox, { backgroundColor: tokens.surfaceElevated }]}>
@@ -382,7 +474,7 @@ export default function ReportsScreen() {
               </Text>
             </View>
             <Text style={[styles.cashNum, { color: tokens.expense }]}>
-              {isBalanceVisible ? formatMoney(monthExpenseMinor, 'IDR') : DEFAULT_BALANCE_MASK}
+              {formatMoney(monthExpenseMinor, 'IDR')}
             </Text>
           </View>
         </View>
@@ -407,19 +499,17 @@ export default function ReportsScreen() {
             {isId ? 'Proyeksi saldo akhir siklus' : 'Projected cycle end balance'}
           </Text>
           <Text style={[styles.heroAmount, { color: tokens.textPrimary }]}>
-            {isBalanceVisible ? formatMoney(forecast.endBalanceMinor, 'IDR') : DEFAULT_BALANCE_MASK}
+            {formatMoney(forecast.endBalanceMinor, 'IDR')}
           </Text>
           <Text style={[styles.helper, { color: tokens.textSecondary }]}>
             {isId ? 'Rata-rata harian' : 'Daily variable avg'}:{' '}
-            {isBalanceVisible
-              ? formatMoney(forecast.dailyVariableSpendAvgMinor, 'IDR')
-              : DEFAULT_BALANCE_MASK}
+            {formatMoney(forecast.dailyVariableSpendAvgMinor, 'IDR')}
           </Text>
           {forecast.firstDeficitDate ? (
             <Text style={[styles.helper, { color: tokens.expense }]}>
               {isId
-                ? `Peringatan: potensi defisit mulai ${forecast.firstDeficitDate} (terendah ${isBalanceVisible ? formatMoney(forecast.lowestBalanceMinor, 'IDR') : DEFAULT_BALANCE_MASK}).`
-                : `Warning: projected deficit starts ${forecast.firstDeficitDate} (low ${isBalanceVisible ? formatMoney(forecast.lowestBalanceMinor, 'IDR') : DEFAULT_BALANCE_MASK}).`}
+                ? `Peringatan: potensi defisit mulai ${forecast.firstDeficitDate} (terendah ${formatMoney(forecast.lowestBalanceMinor, 'IDR')}).`
+                : `Warning: projected deficit starts ${forecast.firstDeficitDate} (low ${formatMoney(forecast.lowestBalanceMinor, 'IDR')}).`}
             </Text>
           ) : (
             <Text style={[styles.helper, { color: tokens.income }]}>
@@ -441,12 +531,10 @@ export default function ReportsScreen() {
         <View style={styles.pillarRow}>
           <View style={styles.splitHeader}>
             <Text style={[styles.helper, { color: tokens.textSecondary }]}>
-              {isId ? 'Hari Kerja' : 'Weekday'}:{' '}
-              {isBalanceVisible ? formatMoney(weekdayExpenseMinor, 'IDR') : DEFAULT_BALANCE_MASK}
+              {isId ? 'Hari Kerja' : 'Weekday'}: {formatMoney(weekdayExpenseMinor, 'IDR')}
             </Text>
             <Text style={[styles.helper, { color: tokens.textSecondary }]}>
-              {isId ? 'Akhir Pekan' : 'Weekend'}:{' '}
-              {isBalanceVisible ? formatMoney(weekendExpenseMinor, 'IDR') : DEFAULT_BALANCE_MASK}
+              {isId ? 'Akhir Pekan' : 'Weekend'}: {formatMoney(weekendExpenseMinor, 'IDR')}
             </Text>
           </View>
           <View style={[styles.splitBarWrap, { backgroundColor: tokens.surfaceElevated }]}>
@@ -467,8 +555,8 @@ export default function ReportsScreen() {
 
         <Text style={[styles.helper, { color: tokens.textSecondary }]}>
           {isId
-            ? `Latte factor (${leaks.smallFrequentCount} jajan kecil + biaya): ${isBalanceVisible ? formatMoney(leaks.totalLeakMinor, 'IDR') : DEFAULT_BALANCE_MASK}`
-            : `Latte factor (${leaks.smallFrequentCount} small spends + fees): ${isBalanceVisible ? formatMoney(leaks.totalLeakMinor, 'IDR') : DEFAULT_BALANCE_MASK}`}
+            ? `Latte factor (${leaks.smallFrequentCount} jajan kecil + biaya): ${formatMoney(leaks.totalLeakMinor, 'IDR')}`
+            : `Latte factor (${leaks.smallFrequentCount} small spends + fees): ${formatMoney(leaks.totalLeakMinor, 'IDR')}`}
         </Text>
 
         {leaks.anomalies.map((anom) => (
@@ -501,13 +589,15 @@ export default function ReportsScreen() {
               ? `Streak aktif: ${streakInfo.currentStreakDays} hari (rekor terpanjang: ${streakInfo.longestStreakDays} hari)`
               : `Active streak: ${streakInfo.currentStreakDays} days (best: ${streakInfo.longestStreakDays} days)`}
           </Text>
-          <Text
+          <Pressable
             accessibilityRole="button"
             onPress={() => router.push('/reports/streak')}
-            style={[styles.helper, { color: tokens.accentText, fontWeight: '600' }]}
+            style={styles.streakLink}
           >
-            {isId ? 'Lihat streak' : 'View streak'}
-          </Text>
+            <Text style={[styles.helper, { color: tokens.accentText, fontWeight: '600' }]}>
+              {isId ? 'Lihat streak' : 'View streak'}
+            </Text>
+          </Pressable>
         </View>
       ) : null}
 
@@ -556,12 +646,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   gaugeValue: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 24,
     fontVariant: ['tabular-nums'],
   },
   gaugeMax: {
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 11,
   },
   heroMeta: {
@@ -574,6 +664,16 @@ const styles = StyleSheet.create({
   pillarRow: {
     gap: 6,
   },
+  pillarGaugeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
+  pillarMeta: {
+    flex: 1,
+    gap: 4,
+  },
   splitHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -581,22 +681,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   pillarLabel: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 13,
   },
   pillarScore: {
-    fontFamily: 'SpaceGrotesk_600SemiBold',
+    fontFamily: 'Sora_600SemiBold',
     fontSize: 12,
     fontVariant: ['tabular-nums'],
-  },
-  track: {
-    height: 7,
-    borderRadius: 9999,
-    overflow: 'hidden',
-  },
-  fill: {
-    height: 7,
-    borderRadius: 9999,
   },
   card: {
     borderWidth: 1,
@@ -605,11 +696,11 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   sectionTitle: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 15,
   },
   badgeText: {
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
@@ -629,11 +720,11 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   cashLabel: {
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 12,
   },
   cashNum: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 15,
     fontVariant: ['tabular-nums'],
   },
@@ -652,14 +743,18 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   heroAmount: {
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 26,
     fontVariant: ['tabular-nums'],
   },
   helper: {
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 13,
     lineHeight: 19,
+  },
+  streakLink: {
+    minHeight: TOUCH_TARGET_MIN_PX,
+    justifyContent: 'center',
   },
   anomalyPill: {
     borderRadius: radii.md,

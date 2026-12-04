@@ -2,6 +2,7 @@ import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { EmptyStateCard } from '../../src/components/StateViews';
+import { ScreenHeader } from '../../src/components/v2/Headers';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { useInvalidateWorkspace } from '../../src/hooks/useLedgerData';
@@ -37,11 +38,10 @@ export default function WorkspaceMembersScreen() {
       style={[styles.container, { backgroundColor: tokens.bg }]}
       contentContainerStyle={[styles.content, { padding: spacing.md }]}
     >
-      <Text style={[styles.title, { color: tokens.textPrimary }]}>Workspace members</Text>
-      <Text style={[styles.metaText, { color: tokens.textSecondary }]}>
-        One owner keeps membership, invites, and workspace settings. Members read and write the
-        shared ledger.
-      </Text>
+      <ScreenHeader
+        title="Workspace members"
+        subtitle="One owner keeps membership, invites, and workspace settings. Members read and write the shared ledger."
+      />
 
       {members.length === 0 ? (
         <EmptyStateCard
@@ -57,7 +57,7 @@ export default function WorkspaceMembersScreen() {
               {
                 backgroundColor: tokens.surface,
                 borderColor: tokens.borderSubtle,
-                borderRadius: radii.md,
+                borderRadius: radii.card,
                 padding: spacing.md,
               },
             ]}
@@ -74,7 +74,10 @@ export default function WorkspaceMembersScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`Remove ${member.userId}`}
                 onPress={() => void handleRemove(member.id)}
-                style={[styles.removeBtn, { borderColor: tokens.expense, borderRadius: radii.sm }]}
+                style={[
+                  styles.removeBtn,
+                  { borderColor: tokens.expense, borderRadius: radii.full },
+                ]}
               >
                 <Text style={[styles.btnText, { color: tokens.expense }]}>Remove member</Text>
               </Pressable>
@@ -89,7 +92,6 @@ export default function WorkspaceMembersScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { gap: spacing.md, paddingBottom: 40 },
-  title: { fontSize: 20, fontWeight: '700' },
   card: { borderWidth: 1, gap: 10 },
   memberTitle: { fontSize: 15, fontWeight: '600' },
   metaText: { fontSize: 12 },

@@ -3,6 +3,7 @@ import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { QrMatrixView } from '../../src/components/QrMatrixView';
+import { ScreenHeader, SectionHeader } from '../../src/components/v2/Headers';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { getMobileSupabase } from '../../src/services/supabase';
@@ -79,15 +80,15 @@ export default function InviteMemberScreen() {
       style={[styles.container, { backgroundColor: tokens.bg }]}
       contentContainerStyle={[styles.content, { padding: spacing.md }]}
     >
-      <Text style={[styles.title, { color: tokens.textPrimary }]}>Invite workspace member</Text>
-      <Text style={[styles.label, { color: tokens.textSecondary }]}>
-        Every invite joins as a member. The owner keeps membership and workspace settings.
-      </Text>
+      <ScreenHeader
+        title="Invite workspace member"
+        subtitle="Every invite joins as a member. The owner keeps membership and workspace settings."
+      />
 
       <Pressable
         accessibilityRole="button"
         onPress={() => void handleGenerateInvite()}
-        style={[styles.primaryBtn, { backgroundColor: tokens.accent, borderRadius: radii.sm }]}
+        style={[styles.primaryBtn, { backgroundColor: tokens.accent, borderRadius: radii.full }]}
       >
         <Text style={[styles.btnText, { color: tokens.onAccent }]}>
           Generate invite code and QR
@@ -105,7 +106,7 @@ export default function InviteMemberScreen() {
             {
               backgroundColor: tokens.surface,
               borderColor: tokens.borderSubtle,
-              borderRadius: radii.md,
+              borderRadius: radii.card,
               padding: spacing.lg,
             },
           ]}
@@ -121,7 +122,7 @@ export default function InviteMemberScreen() {
               {
                 backgroundColor: tokens.surfaceElevated,
                 borderColor: tokens.borderControl,
-                borderRadius: radii.sm,
+                borderRadius: radii.control,
               },
             ]}
           >
@@ -130,7 +131,7 @@ export default function InviteMemberScreen() {
         </View>
       ) : null}
 
-      <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>Active invites</Text>
+      <SectionHeader title="Active invites" />
       {invites.map((inv) => (
         <View
           key={inv.id}
@@ -139,7 +140,7 @@ export default function InviteMemberScreen() {
             {
               backgroundColor: tokens.surface,
               borderColor: tokens.borderSubtle,
-              borderRadius: radii.sm,
+              borderRadius: radii.card,
               padding: spacing.md,
             },
           ]}
@@ -156,7 +157,7 @@ export default function InviteMemberScreen() {
             <Pressable
               accessibilityRole="button"
               onPress={() => handleRevoke(inv.id)}
-              style={[styles.revokeBtn, { borderColor: tokens.expense, borderRadius: radii.sm }]}
+              style={[styles.revokeBtn, { borderColor: tokens.expense, borderRadius: radii.full }]}
             >
               <Text style={[styles.btnText, { color: tokens.expense }]}>Revoke</Text>
             </Pressable>
@@ -170,8 +171,6 @@ export default function InviteMemberScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { gap: spacing.md, paddingBottom: 40 },
-  title: { fontSize: 20, fontWeight: '700' },
-  sectionTitle: { fontSize: 16, fontWeight: '600', marginTop: 8 },
   label: { fontSize: 13, fontWeight: '500' },
   primaryBtn: {
     minHeight: 48,

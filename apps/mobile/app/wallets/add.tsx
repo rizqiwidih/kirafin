@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import { ChevronLeft, CreditCard, FolderPlus, Plus, TrendingUp } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { SectionHeader } from '../../src/components/v2/Headers';
 import { WhiteBottomSheet } from '../../src/components/WhiteBottomSheet';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
@@ -21,12 +22,11 @@ import { usePreferencesStore, useSessionStore } from '../../src/stores';
 import { triggerHaptic } from '../../src/utils/haptics';
 import { canUseLedger } from '../../src/workspace/permissions';
 
-const CURRENCIES = ['IDR', 'USD', 'SGD', 'EUR', 'JPY', 'MYR', 'AUD'] as const;
-
 export default function AddWalletWizardScreen() {
   const { tokens } = useAppTheme();
   const router = useRouter();
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
+  const workspaces = useSessionStore((s) => s.workspaces);
   const activeRole = useSessionStore((s) => s.activeRole);
   const locale = usePreferencesStore((s) => s.resolvedLocale);
   const invalidate = useInvalidateWorkspace();
@@ -40,7 +40,10 @@ export default function AddWalletWizardScreen() {
   const [institutionCode, setInstitutionCode] = useState<string | null>(null);
   const [colorToken, setColorToken] = useState('cobalt');
   const [iconKey, setIconKey] = useState('bank');
-  const [currencyCode, setCurrencyCode] = useState('IDR');
+  // New wallets stay in the workspace base currency until transaction entry
+  // collects an explicit FX rate; mixing currencies would break cached totals.
+  const baseCurrency =
+    workspaces.find((workspace) => workspace.id === activeWorkspaceId)?.baseCurrency ?? 'IDR';
   const [openingBalanceText, setOpeningBalanceText] = useState('0');
   const [creditLimitText, setCreditLimitText] = useState('');
   const [dueDayText, setDueDayText] = useState('');
@@ -113,7 +116,7 @@ export default function AddWalletWizardScreen() {
       walletGroupId: selectedGroupId,
       name: name.trim(),
       type: walletType,
-      currencyCode,
+      currencyCode: baseCurrency,
       openingBalanceMinor: openingMinor,
       includeInTotalBalance: includeInTotal,
       creditLimitMinor,
@@ -148,9 +151,7 @@ export default function AddWalletWizardScreen() {
         </View>
       ) : step === 1 ? (
         <View style={styles.sectionStack}>
-          <Text style={[styles.sectionTitle, { color: tokens.sheetTextPrimary }]}>
-            Bank &amp; E-Wallet Indonesia
-          </Text>
+          <SectionHeader title={'Bank & E-Wallet Indonesia'} />
           <View style={styles.grid}>
             {INDONESIAN_WALLET_PRESETS.map((preset) => (
               <Pressable
@@ -171,11 +172,13 @@ export default function AddWalletWizardScreen() {
                     styles.presetIconBox,
                     {
                       backgroundColor: getWalletCardHex(preset.colorToken),
-                      borderRadius: radii.sm,
+                      borderRadius: radii.control,
                     },
                   ]}
                 >
-                  <Text style={styles.presetCode}>{preset.shortCode}</Text>
+                  <Text style={[styles.presetCode, { color: tokens.onAccent }]}>
+                    {preset.shortCode}
+                  </Text>
                 </View>
                 <Text
                   numberOfLines={1}
@@ -195,7 +198,7 @@ export default function AddWalletWizardScreen() {
                 styles.presetTile,
                 {
                   backgroundColor: tokens.sheetSurface,
-                  borderColor: '#A1A6A1',
+                  borderColor: tokens.borderControl,
                   borderStyle: 'dashed',
                   borderRadius: radii.md,
                 },
@@ -213,13 +216,11 @@ export default function AddWalletWizardScreen() {
             </Text>
           </View>
 
-          <Text style={[styles.sectionTitle, { color: tokens.sheetTextPrimary }]}>
-            Tipe Lainnya
-          </Text>
+          <SectionHeader title="Tipe Lainnya" />
           <View
             style={[
               styles.listGroup,
-              { backgroundColor: tokens.sheetSurface, borderRadius: radii.md },
+              { backgroundColor: tokens.sheetSurface, borderRadius: radii.card },
             ]}
           >
             <Pressable
@@ -318,14 +319,14 @@ export default function AddWalletWizardScreen() {
                 value={newGroupName}
                 onChangeText={setNewGroupName}
                 placeholder="Nama grup (misal: Bank Harian)"
-                placeholderTextColor="#787E78"
+                placeholderTextColor={tokens.sheetTextSecondary}
                 style={[
                   styles.input,
                   {
                     backgroundColor: tokens.sheetBg,
                     borderColor: tokens.sheetBorder,
                     color: tokens.sheetTextPrimary,
-                    borderRadius: radii.sm,
+                    borderRadius: radii.control,
                   },
                 ]}
               />
@@ -375,14 +376,14 @@ export default function AddWalletWizardScreen() {
             value={name}
             onChangeText={setName}
             placeholder="Contoh: BCA Utama"
-            placeholderTextColor="#787E78"
+            placeholderTextColor={tokens.sheetTextSecondary}
             style={[
               styles.input,
               {
                 backgroundColor: tokens.sheetSurface,
                 borderColor: tokens.sheetBorder,
                 color: tokens.sheetTextPrimary,
-                borderRadius: radii.sm,
+                borderRadius: radii.control,
               },
             ]}
           />
@@ -409,7 +410,7 @@ export default function AddWalletWizardScreen() {
                   <Text
                     style={{
                       color: walletType === t ? tokens.onAccent : tokens.sheetTextPrimary,
-                      fontFamily: 'SpaceGrotesk_600SemiBold',
+                      fontFamily: 'Sora_600SemiBold',
                       fontSize: 12,
                     }}
                   >
@@ -422,31 +423,23 @@ export default function AddWalletWizardScreen() {
 
           <Text style={[styles.fieldLabel, { color: tokens.sheetTextSecondary }]}>Mata Uang</Text>
           <View style={styles.chipRow}>
-            {CURRENCIES.map((c) => (
-              <Pressable
-                key={c}
-                accessibilityRole="button"
-                onPress={() => setCurrencyCode(c)}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: currencyCode === c ? tokens.accent : tokens.sheetSurface,
-                    borderRadius: radii.full,
-                  },
-                ]}
+            <View
+              style={[styles.chip, { backgroundColor: tokens.accent, borderRadius: radii.full }]}
+            >
+              <Text
+                style={{
+                  color: tokens.onAccent,
+                  fontFamily: 'Sora_600SemiBold',
+                  fontSize: 12,
+                }}
               >
-                <Text
-                  style={{
-                    color: currencyCode === c ? tokens.onAccent : tokens.sheetTextPrimary,
-                    fontFamily: 'SpaceGrotesk_600SemiBold',
-                    fontSize: 12,
-                  }}
-                >
-                  {c}
-                </Text>
-              </Pressable>
-            ))}
+                {baseCurrency}
+              </Text>
+            </View>
           </View>
+          <Text style={[styles.helper, { color: tokens.sheetTextSecondary }]}>
+            Dompet mengikuti mata uang dasar workspace sampai input kurs tersedia.
+          </Text>
 
           <Text style={[styles.fieldLabel, { color: tokens.sheetTextSecondary }]}>Saldo Awal</Text>
           <BottomSheetTextInput
@@ -454,14 +447,14 @@ export default function AddWalletWizardScreen() {
             onChangeText={setOpeningBalanceText}
             keyboardType="numeric"
             placeholder="0"
-            placeholderTextColor="#787E78"
+            placeholderTextColor={tokens.sheetTextSecondary}
             style={[
               styles.input,
               {
                 backgroundColor: tokens.sheetSurface,
                 borderColor: tokens.sheetBorder,
                 color: tokens.sheetTextPrimary,
-                borderRadius: radii.sm,
+                borderRadius: radii.control,
                 fontVariant: ['tabular-nums'],
               },
             ]}
@@ -476,14 +469,14 @@ export default function AddWalletWizardScreen() {
                   onChangeText={setCreditLimitText}
                   keyboardType="numeric"
                   placeholder="5000000"
-                  placeholderTextColor="#787E78"
+                  placeholderTextColor={tokens.sheetTextSecondary}
                   style={[
                     styles.input,
                     {
                       backgroundColor: tokens.sheetSurface,
                       borderColor: tokens.sheetBorder,
                       color: tokens.sheetTextPrimary,
-                      borderRadius: radii.sm,
+                      borderRadius: radii.control,
                     },
                   ]}
                 />
@@ -497,14 +490,14 @@ export default function AddWalletWizardScreen() {
                   onChangeText={setDueDayText}
                   keyboardType="numeric"
                   placeholder="25"
-                  placeholderTextColor="#787E78"
+                  placeholderTextColor={tokens.sheetTextSecondary}
                   style={[
                     styles.input,
                     {
                       backgroundColor: tokens.sheetSurface,
                       borderColor: tokens.sheetBorder,
                       color: tokens.sheetTextPrimary,
-                      borderRadius: radii.sm,
+                      borderRadius: radii.control,
                     },
                   ]}
                 />
@@ -583,7 +576,9 @@ export default function AddWalletWizardScreen() {
             <Switch value={includeInTotal} onValueChange={setIncludeInTotal} />
           </View>
 
-          {statusError ? <Text style={[styles.errorText]}>{statusError}</Text> : null}
+          {statusError ? (
+            <Text style={[styles.errorText, { color: tokens.expense }]}>{statusError}</Text>
+          ) : null}
 
           <Pressable
             accessibilityRole="button"
@@ -609,7 +604,6 @@ export default function AddWalletWizardScreen() {
 
 const styles = StyleSheet.create({
   sectionStack: { gap: spacing.md },
-  sectionTitle: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 15, fontWeight: '700' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: TOUCH_TARGET_GAP_MIN_PX },
   presetTile: {
     width: '31.5%',
@@ -623,12 +617,11 @@ const styles = StyleSheet.create({
   },
   presetIconBox: { width: 38, height: 28, alignItems: 'center', justifyContent: 'center' },
   presetCode: {
-    color: '#FFFFFF',
-    fontFamily: 'SpaceGrotesk_700Bold',
+    fontFamily: 'Sora_700Bold',
     fontSize: 10,
     fontWeight: '700',
   },
-  presetLabel: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 12, fontWeight: '600' },
+  presetLabel: { fontFamily: 'Sora_600SemiBold', fontSize: 12, fontWeight: '600' },
   autoDot: { width: 8, height: 8, borderRadius: 9999, position: 'absolute', top: 8, right: 8 },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   legendDot: { width: 8, height: 8, borderRadius: 9999 },
@@ -641,34 +634,39 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   rowTextCol: { flex: 1, gap: 2 },
-  rowTitle: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 14, fontWeight: '600' },
-  helper: { fontFamily: 'SpaceGrotesk_400Regular', fontSize: 12, lineHeight: 17 },
+  rowTitle: { fontFamily: 'Sora_600SemiBold', fontSize: 14, fontWeight: '600' },
+  helper: { fontFamily: 'Sora_400Regular', fontSize: 12, lineHeight: 17 },
   groupBox: { padding: 14, gap: 10 },
-  fieldLabel: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 12, fontWeight: '600' },
+  fieldLabel: { fontFamily: 'Sora_600SemiBold', fontSize: 12, fontWeight: '600' },
   input: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
     paddingHorizontal: 14,
-    fontFamily: 'SpaceGrotesk_500Medium',
+    fontFamily: 'Sora_500Medium',
     fontSize: 15,
   },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 38, paddingHorizontal: 14, justifyContent: 'center' },
-  rowTwoCol: { flexDirection: 'row', gap: 10 },
+  chip: { minHeight: TOUCH_TARGET_MIN_PX, paddingHorizontal: 14, justifyContent: 'center' },
+  rowTwoCol: { flexDirection: 'row', gap: spacing.xs },
   switchRow: {
     padding: 14,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  backRow: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36 },
-  backText: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 13, fontWeight: '600' },
-  errorText: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 13, color: '#BE123C' },
+  backRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: TOUCH_TARGET_MIN_PX,
+  },
+  backText: { fontFamily: 'Sora_600SemiBold', fontSize: 13, fontWeight: '600' },
+  errorText: { fontFamily: 'Sora_600SemiBold', fontSize: 13 },
   primaryBtn: {
     minHeight: TOUCH_TARGET_MIN_PX + 4,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 20,
   },
-  primaryBtnText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 15, fontWeight: '700' },
+  primaryBtnText: { fontFamily: 'Sora_700Bold', fontSize: 15, fontWeight: '700' },
 });

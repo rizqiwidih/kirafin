@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyStateCard, LoadingStateCard } from '../../src/components/StateViews';
+import { ScreenHeader } from '../../src/components/v2/Headers';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import {
@@ -53,6 +54,7 @@ export default function KiraChatScreen() {
   const cycleBounds = getPaydayCycleBounds({
     referenceIsoUtc: new Date().toISOString(),
     paydayDay: activeWs?.paydayDay ?? 1,
+    weekendShift: activeWs?.paydayWeekendShift ?? 'none',
   });
 
   const walletsQuery = useWalletsQuery(activeWorkspaceId);
@@ -216,34 +218,29 @@ export default function KiraChatScreen() {
         { paddingBottom: Math.max(spacing.xxl, insets.bottom + 28) },
       ]}
     >
-      <View
-        style={[
-          styles.badgeRow,
-          { backgroundColor: tokens.surface, borderColor: tokens.borderSubtle },
-        ]}
-      >
-        <Text style={[styles.badgeText, { color: tokens.textPrimary }]}>
-          {locale.toUpperCase()} | {tone}
-        </Text>
-        <Text style={[styles.badgeText, { color: tokens.accentText }]}>
-          {(config?.privacy_mode ?? true)
+      <ScreenHeader
+        title={isId ? 'Tanya Kira AI' : 'Ask Kira AI'}
+        subtitle={`${locale.toUpperCase()} | ${tone} | ${
+          (config?.privacy_mode ?? true)
             ? isId
               ? 'Mode Privasi AKTIF'
               : 'Privacy Mode ON'
             : isId
               ? 'Mode Privasi NONAKTIF'
-              : 'Privacy Mode OFF'}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push('/settings/language-tone')}
-          style={[styles.smallBtn, { borderColor: tokens.borderControl }]}
-        >
-          <Text style={[styles.badgeText, { color: tokens.textSecondary }]}>
-            {isId ? 'Gaya' : 'Tone'}
-          </Text>
-        </Pressable>
-      </View>
+              : 'Privacy Mode OFF'
+        }`}
+        right={
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/settings/language-tone')}
+            style={[styles.smallBtn, { borderColor: tokens.borderControl }]}
+          >
+            <Text style={[styles.badgeText, { color: tokens.textSecondary }]}>
+              {isId ? 'Gaya' : 'Tone'}
+            </Text>
+          </Pressable>
+        }
+      />
 
       {!config?.is_enabled ? (
         <EmptyStateCard
@@ -389,23 +386,14 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.md,
   },
-  badgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-  },
   badgeText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: 'Sora_600SemiBold',
   },
   smallBtn: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    borderRadius: radii.sm,
+    borderRadius: radii.control,
     paddingHorizontal: 12,
     justifyContent: 'center',
   },
@@ -417,40 +405,41 @@ const styles = StyleSheet.create({
   starterChip: {
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    borderRadius: radii.md,
+    borderRadius: radii.full,
     paddingHorizontal: 12,
     justifyContent: 'center',
   },
   card: {
     borderWidth: 1,
-    borderRadius: radii.md,
+    borderRadius: radii.card,
     padding: spacing.md,
   },
   bubble: {
     maxWidth: '88%',
     borderWidth: 1,
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
     padding: spacing.md,
     gap: spacing.sm,
   },
   bodyText: {
+    fontFamily: 'Sora_400Regular',
     fontSize: 14,
     lineHeight: 20,
   },
   draftCard: {
     borderWidth: 1,
-    borderRadius: radii.md,
+    borderRadius: radii.card,
     padding: spacing.sm,
-    gap: 6,
+    gap: spacing.xs,
   },
   draftAmount: {
+    fontFamily: 'Sora_700Bold',
     fontSize: 18,
-    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   confirmBtn: {
     minHeight: TOUCH_TARGET_MIN_PX,
-    borderRadius: radii.sm,
+    borderRadius: radii.control,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
@@ -464,8 +453,9 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: TOUCH_TARGET_MIN_PX,
     borderWidth: 1,
-    borderRadius: radii.md,
+    borderRadius: radii.control,
     paddingHorizontal: 12,
+    fontFamily: 'Sora_400Regular',
     fontSize: 14,
   },
   sendBtn: {

@@ -1,10 +1,11 @@
 import { getUiCopy } from '@kirafin/core';
-import { radii, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
+import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { Tabs, useRouter } from 'expo-router';
 import { Home, LayoutGrid, PieChart, Plus, Wallet } from 'lucide-react-native';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WhiteBottomSheet } from '../../src/components/WhiteBottomSheet';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { tabBarStyle } from '../../src/navigation/style';
 import { usePreferencesStore, useSessionStore } from '../../src/stores';
@@ -36,6 +37,8 @@ function KirafinBottomBar({ state, descriptors, navigation }: TabBarProps) {
   const activeRole = useSessionStore((s) => s.activeRole);
   const locale = usePreferencesStore((s) => s.resolvedLocale);
   const bar = tabBarStyle(tokens);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const isId = locale === 'id';
 
   const leftRoutes = state.routes.filter((r) => LEFT_TAB_NAMES.has(r.name));
   const rightRoutes = state.routes.filter((r) => RIGHT_TAB_NAMES.has(r.name));
@@ -79,7 +82,7 @@ function KirafinBottomBar({ state, descriptors, navigation }: TabBarProps) {
             styles.tabLabel,
             {
               color: iconColor,
-              fontFamily: isFocused ? 'SpaceGrotesk_700Bold' : 'SpaceGrotesk_500Medium',
+              fontFamily: isFocused ? 'Sora_700Bold' : 'Sora_500Medium',
             },
           ]}
         >
@@ -119,7 +122,7 @@ function KirafinBottomBar({ state, descriptors, navigation }: TabBarProps) {
               accessibilityLabel={locale === 'id' ? 'Catat Transaksi' : 'Add Transaction'}
               onPress={() => {
                 void triggerHaptic('medium');
-                router.push('/quick-add/keypad');
+                setQuickOpen(true);
               }}
               style={({ pressed }) => [
                 styles.fabButton,
@@ -127,6 +130,9 @@ function KirafinBottomBar({ state, descriptors, navigation }: TabBarProps) {
                   backgroundColor: tokens.accent,
                   borderRadius: radii.full,
                   opacity: pressed ? 0.88 : 1,
+                  shadowColor: tokens.accent,
+                  shadowOpacity: 0.45,
+                  shadowRadius: 14,
                 },
               ]}
             >
@@ -137,6 +143,51 @@ function KirafinBottomBar({ state, descriptors, navigation }: TabBarProps) {
 
         {rightRoutes.map(renderTabButton)}
       </View>
+
+      <WhiteBottomSheet
+        visible={quickOpen}
+        onClose={() => setQuickOpen(false)}
+        title={isId ? 'Catat cepat' : 'Quick capture'}
+        subtitle={isId ? 'Pilih cara mencatat' : 'Choose how to log'}
+      >
+        {[
+          {
+            key: 'keypad',
+            label: isId ? 'Keypad transaksi' : 'Transaction keypad',
+            route: '/quick-add/keypad' as const,
+          },
+          {
+            key: 'voice',
+            label: isId ? 'Catat dengan suara' : 'Log by voice',
+            route: '/quick-add/voice' as const,
+          },
+          {
+            key: 'scan',
+            label: isId ? 'Pindai struk' : 'Scan a receipt',
+            route: '/quick-add/scan' as const,
+          },
+          {
+            key: 'emoney',
+            label: isId ? 'Baca kartu e-money' : 'Read an e-money card',
+            route: '/wallets/scan-emoney' as const,
+          },
+        ].map((action) => (
+          <Pressable
+            key={action.key}
+            accessibilityRole="button"
+            onPress={() => {
+              setQuickOpen(false);
+              router.push(action.route);
+            }}
+            style={[
+              styles.quickRow,
+              { borderColor: tokens.borderSubtle, borderRadius: radii.control },
+            ]}
+          >
+            <Text style={[styles.quickText, { color: tokens.textPrimary }]}>{action.label}</Text>
+          </Pressable>
+        ))}
+      </WhiteBottomSheet>
     </View>
   );
 }
@@ -208,6 +259,13 @@ const styles = StyleSheet.create({
     height: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 4,
+    elevation: 8,
   },
+  quickRow: {
+    minHeight: 56,
+    borderWidth: 1,
+    paddingHorizontal: spacing.md,
+    justifyContent: 'center',
+  },
+  quickText: { fontSize: 14, fontWeight: '600' },
 });

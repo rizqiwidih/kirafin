@@ -120,17 +120,17 @@ export default function QuickAddVoiceScreen() {
           style={[
             styles.micButton,
             {
-              backgroundColor: isListening ? '#BE123C' : tokens.accent,
+              backgroundColor: isListening ? tokens.expense : tokens.accent,
               borderRadius: radii.full,
             },
           ]}
         >
           {isListening ? (
-            <MicOff size={20} color="#FFFFFF" strokeWidth={2.2} />
+            <MicOff size={20} color={tokens.onAccent} strokeWidth={2.2} />
           ) : (
             <Mic size={20} color={tokens.onAccent} strokeWidth={2.2} />
           )}
-          <Text style={[styles.micText, { color: isListening ? '#FFFFFF' : tokens.onAccent }]}>
+          <Text style={[styles.micText, { color: tokens.onAccent }]}>
             {isListening ? 'Hentikan Rekaman' : 'Ketuk untuk Bicara'}
           </Text>
         </Pressable>
@@ -140,7 +140,7 @@ export default function QuickAddVoiceScreen() {
           onChangeText={updateManualTranscript}
           multiline
           placeholder="Hasil ucapan atau ketik manual..."
-          placeholderTextColor="#787E78"
+          placeholderTextColor={tokens.sheetTextSecondary}
           style={[
             styles.input,
             {
@@ -152,7 +152,9 @@ export default function QuickAddVoiceScreen() {
           ]}
         />
 
-        {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
+        {errorMessage ? (
+          <Text style={[styles.errorText, { color: tokens.expense }]}>{errorMessage}</Text>
+        ) : null}
 
         <ScrollView
           horizontal
@@ -177,7 +179,7 @@ export default function QuickAddVoiceScreen() {
                 <Text
                   style={{
                     color: active ? tokens.onAccent : tokens.sheetTextPrimary,
-                    fontFamily: 'SpaceGrotesk_600SemiBold',
+                    fontFamily: 'Sora_600SemiBold',
                     fontSize: 12,
                   }}
                 >
@@ -192,7 +194,11 @@ export default function QuickAddVoiceScreen() {
           <View
             style={[
               styles.previewCard,
-              { backgroundColor: tokens.sheetSurface, borderRadius: radii.md, padding: spacing.md },
+              {
+                backgroundColor: tokens.sheetSurface,
+                borderRadius: radii.card,
+                padding: spacing.md,
+              },
             ]}
           >
             <Text style={[styles.previewTitle, { color: tokens.sheetTextPrimary }]}>
@@ -205,7 +211,9 @@ export default function QuickAddVoiceScreen() {
           </View>
         ) : null}
 
-        {saveError ? <Text style={styles.errorText}>{saveError}</Text> : null}
+        {saveError ? (
+          <Text style={[styles.errorText, { color: tokens.expense }]}>{saveError}</Text>
+        ) : null}
 
         <Pressable
           accessibilityRole="button"
@@ -228,27 +236,27 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  micText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 15, fontWeight: '700' },
+  micText: { fontFamily: 'Sora_700Bold', fontSize: 15, fontWeight: '700' },
   input: {
     minHeight: 84,
     borderWidth: 1,
     padding: 14,
-    fontFamily: 'SpaceGrotesk_400Regular',
+    fontFamily: 'Sora_400Regular',
     fontSize: 14,
     textAlignVertical: 'top',
   },
   walletChip: {
-    minHeight: TOUCH_TARGET_MIN_PX - 2,
+    minHeight: TOUCH_TARGET_MIN_PX,
     paddingHorizontal: 14,
     justifyContent: 'center',
   },
   previewCard: { gap: 4 },
-  previewTitle: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 16, fontWeight: '700' },
-  errorText: { fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 13, color: '#BE123C' },
+  previewTitle: { fontFamily: 'Sora_700Bold', fontSize: 16, fontWeight: '700' },
+  errorText: { fontFamily: 'Sora_600SemiBold', fontSize: 13 },
   saveBtn: {
     minHeight: TOUCH_TARGET_MIN_PX + 4,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  saveBtnText: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 15, fontWeight: '700' },
+  saveBtnText: { fontFamily: 'Sora_700Bold', fontSize: 15, fontWeight: '700' },
 });

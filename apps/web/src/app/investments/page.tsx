@@ -62,27 +62,32 @@ export default function WebInvestmentsPage() {
   return (
     <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)]">
       <header className="border-b border-[var(--border-subtle)] bg-[var(--surface)]">
-        <div className="mx-auto flex max-w-[1024px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <h1 className="text-lg font-bold">Investments & Multi-Currency</h1>
+        <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <div>
+            <p className="font-serif-accent text-lg text-[var(--accent-text)]">
+              Steady growth, in view.
+            </p>
+            <h1 className="text-lg font-bold">Investments & Multi-Currency</h1>
+          </div>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => setIsVisible((v) => !v)}
-              className="min-h-[44px] cursor-pointer rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
+              className="min-h-[44px] cursor-pointer rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
             >
               {isVisible ? 'Hide Values' : 'Show Values'}
             </button>
             <Link
               href="/"
-              className="inline-flex min-h-[44px] items-center rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
+              className="inline-flex min-h-[44px] items-center rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
             >
               Dashboard
             </Link>
           </div>
         </div>
       </header>
-      <main className="mx-auto flex max-w-[1024px] flex-col gap-6 px-4 py-6 sm:px-6">
-        <section className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
+      <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-5 py-6">
+        <section className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
           <h2 className="text-sm font-semibold text-[var(--text-secondary)]">
             Portfolio Market Value
           </h2>
@@ -93,13 +98,13 @@ export default function WebInvestmentsPage() {
 
         <form
           onSubmit={(e) => void handleAddHolding(e)}
-          className="grid gap-3 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5 sm:grid-cols-2"
+          className="grid gap-3 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5 sm:grid-cols-2"
         >
           <select
             aria-label="Asset class"
             value={assetClass}
             onChange={(e) => setAssetClass(e.target.value as AssetClass)}
-            className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
+            className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
           >
             <option value="gold">Gold</option>
             <option value="silver">Silver</option>
@@ -114,29 +119,29 @@ export default function WebInvestmentsPage() {
             value={symbol}
             onChange={(e) => setSymbol(e.target.value)}
             placeholder="Symbol"
-            className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
+            className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
           />
           <input
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
             placeholder="Display Name"
-            className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
+            className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
           />
           <input
             value={qtyText}
             onChange={(e) => setQtyText(e.target.value)}
             placeholder="Quantity"
-            className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
+            className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
           />
           <input
             value={avgBuyText}
             onChange={(e) => setAvgBuyText(e.target.value)}
             placeholder="Avg Buy Price (IDR)"
-            className="min-h-[44px] rounded-[8px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
+            className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--bg)] px-3 text-sm"
           />
           <button
             type="submit"
-            className="min-h-[44px] cursor-pointer rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+            className="min-h-[44px] cursor-pointer rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
           >
             Add Holding
           </button>

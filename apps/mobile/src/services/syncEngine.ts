@@ -4,6 +4,7 @@ import {
   type LocaleMode,
   type MemberRole,
   mapRecordToCamelCase,
+  type PaydayWeekendShift,
   type SyncOutboxMutation,
   shouldAcceptIncomingRecord,
   type ThemeMode,
@@ -69,6 +70,8 @@ const SYNC_TABLES = [
   'emoney_terminals',
 ] as const;
 
+const SYNC_PAGE_SIZE = 500;
+
 let activeSyncPromise: Promise<{ restoredCloudCount: number }> | null = null;
 
 function prepareOutgoingPayload(
@@ -120,17 +123,43 @@ export function createSupabaseRestTransport(): SyncTransport | null {
     },
     async fetchDelta(tableName, workspaceId, sinceIso) {
       const col = tableName === 'workspaces' ? 'id' : 'workspace_id';
-      const { data, error } = await client
-        .from(tableName)
-        .select('*')
-        .eq(col, workspaceId)
-        .gt('updated_at', sinceIso)
-        .order('updated_at', { ascending: true })
-        .limit(500);
-      if (error || !data) {
-        return [];
+      const rows: Record<string, unknown>[] = [];
+      let pageCursor: { updatedAtIso: string; id: string } | null = null;
+
+      for (;;) {
+        let query = client
+          .from(tableName)
+          .select('*')
+          .eq(col, workspaceId)
+          .order('updated_at', { ascending: true })
+          .order('id', { ascending: true })
+          .limit(SYNC_PAGE_SIZE);
+
+        // PostgREST requires double-quoted values for reserved characters (the
+        // timestamp's `:`), so the keyset predicate is safe as-is.
+        query = pageCursor
+          ? query.or(
+              `updated_at.gt."${pageCursor.updatedAtIso}",and(updated_at.eq."${pageCursor.updatedAtIso}",id.gt."${pageCursor.id}")`,
+            )
+          : query.gt('updated_at', sinceIso);
+
+        const { data, error } = await query;
+        if (error || !data) {
+          throw new Error(`Failed to fetch ${tableName}: ${error?.message ?? 'no data'}`);
+        }
+        rows.push(...data);
+        if (data.length < SYNC_PAGE_SIZE) break;
+
+        const last = data[data.length - 1] as Record<string, unknown>;
+        // Keep the exact server timestamp; Date#toISOString truncates
+        // microseconds and would make the keyset predicate re-fetch the row.
+        pageCursor = {
+          updatedAtIso: String(last.updated_at),
+          id: String(last.id),
+        };
       }
-      return data as Record<string, unknown>[];
+
+      return rows;
     },
   };
 }
@@ -325,6 +354,12 @@ const OUTBOX_PUSH_ORDER: Record<string, number> = {
   transactions: 11,
   transaction_splits: 12,
   debt_payments: 13,
+  couple_loans: 14,
+  couple_loan_payments: 15,
+  credit_card_statements: 16,
+  duplicate_dismissals: 17,
+  emoney_terminals: 18,
+  workspace_invites: 19,
 };
 
 const UPSERT_CONFLICT_TARGETS: Record<string, string> = {
@@ -795,6 +830,7 @@ export async function syncAllWorkspacesOnAuthChange(): Promise<{ restoredCloudCo
       role: roleMap.get(ws.id) ?? 'owner',
       baseCurrency: ws.baseCurrency,
       paydayDay: ws.paydayDay,
+      paydayWeekendShift: ws.paydayWeekendShift as PaydayWeekendShift,
     }));
 
     const currentActiveId = useSessionStore.getState().activeWorkspaceId;

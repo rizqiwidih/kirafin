@@ -226,6 +226,7 @@ export const SyncOutboxTableSchema = z.enum([
   'credit_card_statements',
   'duplicate_dismissals',
   'emoney_terminals',
+  'workspace_invites',
 ]);
 export type SyncOutboxTable = z.infer<typeof SyncOutboxTableSchema>;
 

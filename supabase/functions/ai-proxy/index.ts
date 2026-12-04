@@ -12,17 +12,18 @@ const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_CALLS = 30;
 const workspaceCallTimestamps = new Map<string, number[]>();
 
-function isRateLimited(workspaceId: string): boolean {
+function isRateLimited(workspaceId: string, userId: string): boolean {
+  const key = `${workspaceId}:${userId}`;
   const now = Date.now();
-  const recent = (workspaceCallTimestamps.get(workspaceId) ?? []).filter(
+  const recent = (workspaceCallTimestamps.get(key) ?? []).filter(
     (ts) => now - ts < RATE_LIMIT_WINDOW_MS,
   );
   if (recent.length >= RATE_LIMIT_MAX_CALLS) {
-    workspaceCallTimestamps.set(workspaceId, recent);
+    workspaceCallTimestamps.set(key, recent);
     return true;
   }
   recent.push(now);
-  workspaceCallTimestamps.set(workspaceId, recent);
+  workspaceCallTimestamps.set(key, recent);
   return false;
 }
 
@@ -151,8 +152,8 @@ Deno.serve(async (req: Request) => {
       .is('deleted_at', null)
       .maybeSingle();
 
-    if (member?.role !== 'admin') {
-      return jsonError(403, 'FORBIDDEN_ROLE', 'Only workspace admins can delete AI config.');
+    if (member?.role !== 'owner') {
+      return jsonError(403, 'FORBIDDEN_ROLE', 'Only workspace owners can delete AI config.');
     }
 
     await service.from('workspace_ai_configs').delete().eq('workspace_id', workspaceId);
@@ -193,8 +194,8 @@ Deno.serve(async (req: Request) => {
       .is('deleted_at', null)
       .maybeSingle();
 
-    if (member?.role !== 'admin') {
-      return jsonError(403, 'FORBIDDEN_ROLE', 'Only workspace admins can save AI configuration.');
+    if (member?.role !== 'owner') {
+      return jsonError(403, 'FORBIDDEN_ROLE', 'Only workspace owners can save AI configuration.');
     }
 
     let normalizedBaseUrl: string;
@@ -286,10 +287,6 @@ Deno.serve(async (req: Request) => {
     return jsonError(400, 'VALIDATION_ERROR', 'workspace_id and task are required.');
   }
 
-  if (isRateLimited(workspaceId)) {
-    return jsonError(429, 'RATE_LIMITED', 'AI rate limit exceeded (30 requests/min).', true);
-  }
-
   const { data: member } = await service
     .from('workspace_members')
     .select('role')
@@ -300,6 +297,10 @@ Deno.serve(async (req: Request) => {
 
   if (!member) {
     return jsonError(403, 'FORBIDDEN_ROLE', 'Not an active member of this workspace.');
+  }
+
+  if (isRateLimited(workspaceId, userId)) {
+    return jsonError(429, 'RATE_LIMITED', 'AI rate limit exceeded (30 requests/min).', true);
   }
 
   const { data: config } = await service

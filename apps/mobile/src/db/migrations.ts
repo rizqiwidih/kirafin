@@ -547,6 +547,63 @@ const MIGRATIONS: readonly { readonly version: number; readonly sql: string }[] 
   { version: 10, sql: MIGRATION_010_SQL },
 ];
 
+// Splits a migration script on statement boundaries while ignoring `;` inside
+// string literals and comments.
+function splitSqlStatements(sql: string): string[] {
+  const statements: string[] = [];
+  let current = '';
+  let inString = false;
+  for (let i = 0; i < sql.length; i += 1) {
+    const ch = sql[i];
+    if (ch === "'") {
+      if (inString && sql[i + 1] === "'") {
+        current += "''";
+        i += 1;
+        continue;
+      }
+      inString = !inString;
+      current += ch;
+      continue;
+    }
+    if (ch === ';' && !inString) {
+      if (current.trim()) statements.push(current.trim());
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  if (current.trim()) statements.push(current.trim());
+  return statements;
+}
+
+function columnExists(sqlite: SqliteExecutor, table: string, column: string): boolean {
+  return Boolean(
+    sqlite.getFirstSync<{ name: string }>(
+      `SELECT name FROM pragma_table_info('${table}') WHERE name = '${column}'`,
+    ),
+  );
+}
+
+// SQLite lacks `ADD COLUMN IF NOT EXISTS`; skip columns that already exist so a
+// migration interrupted by the old runner can be replayed safely.
+function execMigrationSql(sqlite: SqliteExecutor, sql: string): void {
+  for (const statement of splitSqlStatements(sql)) {
+    const addColumn = /^ALTER\s+TABLE\s+([A-Za-z_]\w*)\s+ADD\s+COLUMN\s+([A-Za-z_]\w*)/i.exec(
+      statement,
+    );
+    if (addColumn?.[1] && addColumn[2] && columnExists(sqlite, addColumn[1], addColumn[2])) {
+      continue;
+    }
+    const dropColumn = /^ALTER\s+TABLE\s+([A-Za-z_]\w*)\s+DROP\s+COLUMN\s+([A-Za-z_]\w*)/i.exec(
+      statement,
+    );
+    if (dropColumn?.[1] && dropColumn[2] && !columnExists(sqlite, dropColumn[1], dropColumn[2])) {
+      continue;
+    }
+    sqlite.execSync(statement);
+  }
+}
+
 export function runSqliteMigrations(sqlite: SqliteExecutor): void {
   sqlite.execSync('PRAGMA journal_mode = WAL;');
   sqlite.execSync('PRAGMA foreign_keys = ON;');
@@ -555,10 +612,20 @@ export function runSqliteMigrations(sqlite: SqliteExecutor): void {
   let currentVersion = row?.user_version ?? 0;
 
   for (const migration of MIGRATIONS) {
-    if (migration.version > currentVersion) {
-      sqlite.execSync(migration.sql);
+    if (migration.version <= currentVersion) continue;
+    sqlite.execSync('BEGIN;');
+    try {
+      execMigrationSql(sqlite, migration.sql);
       sqlite.execSync(`PRAGMA user_version = ${migration.version};`);
+      sqlite.execSync('COMMIT;');
       currentVersion = migration.version;
+    } catch (err) {
+      try {
+        sqlite.execSync('ROLLBACK;');
+      } catch {
+        // The transaction may already be gone; surface the original error.
+      }
+      throw err;
     }
   }
 }

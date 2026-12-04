@@ -20,9 +20,11 @@ import { getWebDb } from '../../db/schema';
 export default function WebImportExportPage() {
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [walletId, setWalletId] = useState<string | null>(null);
+  const [wallets, setWallets] = useState<Array<{ id: string; name: string }>>([]);
   const [exportRows, setExportRows] = useState<ExportableLedgerRow[]>([]);
   const [previewRows, setPreviewRows] = useState<ImportedStatementRow[]>([]);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const loadLedger = useCallback(async () => {
     const repo = createWebRepository();
@@ -35,7 +37,10 @@ export default function WebImportExportPage() {
       repo.listTransactions({ workspaceId: ws.id, role: 'owner', userId: 'local-owner' }),
       db.categories.where('workspaceId').equals(ws.id).toArray(),
     ]);
-    setWalletId(wallets[0]?.id ?? null);
+    setWallets(wallets.map((w) => ({ id: w.id, name: w.name })));
+    setWalletId((current) =>
+      current && wallets.some((w) => w.id === current) ? current : (wallets[0]?.id ?? null),
+    );
     const wMap = new Map(wallets.map((w) => [w.id, w.name]));
     const cMap = new Map(cats.map((c) => [c.id, c.name]));
 
@@ -78,30 +83,61 @@ export default function WebImportExportPage() {
   }
 
   async function handleCommitPreview() {
-    if (!workspaceId || !walletId) return;
-    const repo = createWebRepository();
-    for (const row of previewRows) {
-      await repo.recordTransactionWithOutbox({
-        workspaceId,
-        walletId,
-        type: row.type,
-        amountMinor: row.amountMinor,
-        occurredAt: row.occurredAt,
-        merchantName: row.description,
-        note: `Imported (${row.bankTag})`,
-        source:
-          row.bankTag === 'XLSX'
-            ? 'import_xlsx'
-            : row.bankTag === 'CSV'
-              ? 'import_csv'
-              : 'import_pdf',
-        dedupeHash: row.dedupeHash,
-        createdBy: 'local-owner',
-      });
+    if (!workspaceId || !walletId) {
+      setErrorMessage('Choose a wallet before importing.');
+      return;
     }
-    setStatusMessage(`Imported ${previewRows.length} rows.`);
-    setPreviewRows([]);
-    await loadLedger();
+    setErrorMessage(null);
+    setStatusMessage(null);
+    const repo = createWebRepository();
+    try {
+      const existing = await getWebDb()
+        .transactions.where('workspaceId')
+        .equals(workspaceId)
+        .toArray();
+      const seenHashes = new Set(
+        existing.map((tx) => tx.dedupeHash).filter((hash): hash is string => Boolean(hash)),
+      );
+
+      let imported = 0;
+      let skipped = 0;
+      for (const row of previewRows) {
+        if (row.dedupeHash) {
+          if (seenHashes.has(row.dedupeHash)) {
+            skipped += 1;
+            continue;
+          }
+          seenHashes.add(row.dedupeHash);
+        }
+        await repo.recordTransactionWithOutbox({
+          workspaceId,
+          walletId,
+          type: row.type,
+          amountMinor: row.amountMinor,
+          occurredAt: row.occurredAt,
+          merchantName: row.description,
+          note: `Imported (${row.bankTag})`,
+          source:
+            row.bankTag === 'XLSX'
+              ? 'import_xlsx'
+              : row.bankTag === 'CSV'
+                ? 'import_csv'
+                : 'import_pdf',
+          dedupeHash: row.dedupeHash,
+          createdBy: 'local-owner',
+        });
+        imported += 1;
+      }
+      setStatusMessage(
+        skipped > 0
+          ? `Imported ${imported} rows, skipped ${skipped} duplicates.`
+          : `Imported ${imported} rows.`,
+      );
+      setPreviewRows([]);
+      await loadLedger();
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Import failed.');
+    }
   }
 
   function downloadBlob(blobPart: BlobPart, fileName: string, mime: string) {
@@ -159,24 +195,34 @@ export default function WebImportExportPage() {
   return (
     <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)]">
       <header className="border-b border-[var(--border-subtle)] bg-[var(--surface)]">
-        <div className="mx-auto flex max-w-[960px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <h1 className="text-lg font-bold">Import & Export</h1>
+        <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <div>
+            <p className="font-serif-accent text-lg text-[var(--accent-text)]">
+              Bring it in, take it out.
+            </p>
+            <h1 className="text-lg font-bold">Import & Export</h1>
+          </div>
           <Link
             href="/"
-            className="inline-flex min-h-[44px] items-center rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
+            className="inline-flex min-h-[44px] items-center rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm font-semibold"
           >
             Dashboard
           </Link>
         </div>
       </header>
-      <main className="mx-auto flex max-w-[960px] flex-col gap-6 px-4 py-6 sm:px-6">
+      <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-5 py-6">
         {statusMessage ? (
-          <div className="rounded-[10px] border border-[var(--positive)] bg-[var(--surface)] p-3 text-sm text-[var(--positive)]">
+          <div className="rounded-[24px] border border-[var(--positive)] bg-[var(--surface)] p-3 text-sm text-[var(--positive)]">
             {statusMessage}
           </div>
         ) : null}
+        {errorMessage ? (
+          <div className="rounded-[24px] border border-[var(--danger)] bg-[var(--surface)] p-3 text-sm text-[var(--danger)]">
+            {errorMessage}
+          </div>
+        ) : null}
 
-        <section className="flex flex-col gap-3 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
+        <section className="flex flex-col gap-3 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
           <h2 className="text-base font-bold">Import Statements (CSV, XLSX, Bank PDF)</h2>
           <input
             aria-label="Upload statement file"
@@ -185,6 +231,22 @@ export default function WebImportExportPage() {
             onChange={(e) => void handleFileUpload(e)}
             className="min-h-[44px] text-sm"
           />
+          <label className="flex flex-col gap-1 text-sm">
+            Import into wallet
+            <select
+              aria-label="Import wallet"
+              value={walletId ?? ''}
+              onChange={(e) => setWalletId(e.target.value || null)}
+              className="min-h-[44px] rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3"
+            >
+              {wallets.length === 0 ? <option value="">No wallets</option> : null}
+              {wallets.map((wallet) => (
+                <option key={wallet.id} value={wallet.id}>
+                  {wallet.name}
+                </option>
+              ))}
+            </select>
+          </label>
           {previewRows.length > 0 ? (
             <div className="flex flex-col gap-2">
               {previewRows.map((row) => (
@@ -201,7 +263,7 @@ export default function WebImportExportPage() {
               <button
                 type="button"
                 onClick={() => void handleCommitPreview()}
-                className="min-h-[44px] cursor-pointer rounded-[8px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+                className="min-h-[44px] cursor-pointer rounded-[16px] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
               >
                 Import Selected Rows
               </button>
@@ -209,7 +271,7 @@ export default function WebImportExportPage() {
           ) : null}
         </section>
 
-        <section className="flex flex-col gap-3 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
+        <section className="flex flex-col gap-3 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface)] p-5">
           <h2 className="text-base font-bold">Export Ledger ({exportRows.length} rows)</h2>
           <div className="flex flex-wrap gap-2">
             {(['csv', 'xlsx', 'pdf', 'json'] as const).map((fmt) => (
@@ -217,7 +279,7 @@ export default function WebImportExportPage() {
                 key={fmt}
                 type="button"
                 onClick={() => handleExport(fmt)}
-                className="min-h-[44px] cursor-pointer rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-4 text-sm font-semibold"
+                className="min-h-[44px] cursor-pointer rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-elevated)] px-4 text-sm font-semibold"
               >
                 Export {fmt.toUpperCase()}
               </button>
