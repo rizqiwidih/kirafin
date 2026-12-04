@@ -2,7 +2,7 @@ import { getUiCopy, type WorkspaceType } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { CheckCircle2, LogOut } from 'lucide-react-native';
+import { CheckCircle2, LogOut, RefreshCw } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -21,7 +21,8 @@ import {
   signInWithGoogleOAuth,
   signOutAndWipeLocalData,
 } from '../../src/services/authSession';
-import { usePreferencesStore, useSessionStore } from '../../src/stores';
+import { syncAllWorkspacesOnAuthChange } from '../../src/services/syncEngine';
+import { usePreferencesStore, useSessionStore, useSyncStore } from '../../src/stores';
 import { triggerHaptic } from '../../src/utils/haptics';
 
 export default function MobileLoginScreen() {
@@ -29,7 +30,15 @@ export default function MobileLoginScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const user = useSessionStore((s) => s.user);
+  const workspaces = useSessionStore((s) => s.workspaces);
+  const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const setWorkspaces = useSessionStore((s) => s.setWorkspaces);
+  const syncStatus = useSyncStore((s) => s.status);
+  const lastSyncedAt = useSyncStore((s) =>
+    activeWorkspaceId ? (s.lastSyncedAtByWorkspace[activeWorkspaceId] ?? null) : null,
+  );
+  const pendingOutboxCount = useSyncStore((s) => s.pendingOutboxCount);
+  const syncError = useSyncStore((s) => s.lastError);
   const hasCompletedOnboarding = usePreferencesStore((s) => s.hasCompletedOnboarding);
   const locale = usePreferencesStore((s) => s.resolvedLocale);
   const copy = getUiCopy(locale);
@@ -40,6 +49,21 @@ export default function MobileLoginScreen() {
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  async function finalizeCloudSignIn() {
+    const syncRes = await syncAllWorkspacesOnAuthChange();
+    await queryClient.invalidateQueries();
+    void triggerHaptic('success');
+    if (!hasCompletedOnboarding && syncRes.restoredCloudCount > 0) {
+      router.replace('/onboarding/security');
+      return;
+    }
+    if (!hasCompletedOnboarding && router.canGoBack()) {
+      router.back();
+      return;
+    }
+    router.replace(nextRoute);
+  }
 
   async function handleEmailSignIn() {
     if (!email.trim() || !password) {
@@ -54,12 +78,7 @@ export default function MobileLoginScreen() {
     setErrorMsg(null);
     try {
       await signInWithEmailPassword(email, password);
-      void triggerHaptic('success');
-      if (!hasCompletedOnboarding && router.canGoBack()) {
-        router.back();
-      } else {
-        router.replace(nextRoute);
-      }
+      await finalizeCloudSignIn();
     } catch (err) {
       void triggerHaptic('error');
       setErrorMsg(err instanceof Error ? err.message : 'Gagal masuk akun.');
@@ -73,15 +92,25 @@ export default function MobileLoginScreen() {
     setErrorMsg(null);
     try {
       await signInWithGoogleOAuth();
-      void triggerHaptic('success');
-      if (!hasCompletedOnboarding && router.canGoBack()) {
-        router.back();
-      } else {
-        router.replace(nextRoute);
-      }
+      await finalizeCloudSignIn();
     } catch (err) {
       void triggerHaptic('error');
       setErrorMsg(err instanceof Error ? err.message : copy.auth.googleNotEnabled);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleManualSyncNow() {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      await syncAllWorkspacesOnAuthChange();
+      await queryClient.invalidateQueries();
+      void triggerHaptic('success');
+    } catch (err) {
+      void triggerHaptic('error');
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal menyinkronkan data cloud.');
     } finally {
       setLoading(false);
     }
@@ -140,7 +169,39 @@ export default function MobileLoginScreen() {
           <Text style={[styles.subtitle, { color: tokens.textMuted }]}>
             {copy.auth.signedInSubtitle}
           </Text>
+          <Text style={[styles.subtitle, { color: tokens.textSecondary }]}>
+            {locale === 'id'
+              ? `Workspace aktif: ${workspaces.length} | Antrean cloud: ${pendingOutboxCount} | Status: ${syncStatus === 'syncing' ? 'Menyinkronkan...' : syncStatus === 'error' ? (syncError ?? 'Perlu coba ulang') : lastSyncedAt ? 'Tersinkron' : 'Siap'}`
+              : `Workspaces: ${workspaces.length} | Pending upload: ${pendingOutboxCount} | Status: ${syncStatus}`}
+          </Text>
         </View>
+
+        <Pressable
+          accessibilityRole="button"
+          disabled={loading}
+          onPress={() => void handleManualSyncNow()}
+          style={[
+            styles.secondaryBtn,
+            {
+              backgroundColor: tokens.surface,
+              borderColor: tokens.borderControl,
+              borderRadius: radii.full,
+            },
+          ]}
+        >
+          <View style={styles.rowCenter}>
+            <RefreshCw size={16} color={tokens.textPrimary} strokeWidth={2} />
+            <Text style={[styles.btnText, { color: tokens.textPrimary }]}>
+              {loading || syncStatus === 'syncing'
+                ? locale === 'id'
+                  ? 'Menyinkronkan...'
+                  : 'Syncing...'
+                : locale === 'id'
+                  ? 'Sinkronkan Sekarang'
+                  : 'Sync Now'}
+            </Text>
+          </View>
+        </Pressable>
 
         <Pressable
           accessibilityRole="button"

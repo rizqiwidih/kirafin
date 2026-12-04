@@ -17,21 +17,23 @@ import {
   useWalletsQuery,
 } from '../../src/hooks/useLedgerData';
 import { getMobileSupabase } from '../../src/services/supabase';
-import { usePrivacyStore, useSessionStore } from '../../src/stores';
+import { usePreferencesStore, usePrivacyStore, useSessionStore } from '../../src/stores';
 
-const ASSET_CLASSES: ReadonlyArray<{ id: AssetClass; label: string }> = [
-  { id: 'gold', label: 'Gold' },
-  { id: 'silver', label: 'Silver' },
-  { id: 'stock', label: 'Stocks' },
-  { id: 'etf', label: 'ETFs' },
-  { id: 'mutual_fund', label: 'Mutual Funds' },
-  { id: 'bond', label: 'Bonds' },
-  { id: 'crypto', label: 'Crypto' },
-  { id: 'forex', label: 'Forex' },
+const ASSET_CLASSES: ReadonlyArray<{ id: AssetClass; labelId: string; labelEn: string }> = [
+  { id: 'gold', labelId: 'Emas', labelEn: 'Gold' },
+  { id: 'silver', labelId: 'Perak', labelEn: 'Silver' },
+  { id: 'stock', labelId: 'Saham', labelEn: 'Stocks' },
+  { id: 'etf', labelId: 'ETF', labelEn: 'ETFs' },
+  { id: 'mutual_fund', labelId: 'Reksa Dana', labelEn: 'Mutual Funds' },
+  { id: 'bond', labelId: 'Obligasi', labelEn: 'Bonds' },
+  { id: 'crypto', labelId: 'Kripto', labelEn: 'Crypto' },
+  { id: 'forex', labelId: 'Valas', labelEn: 'Forex' },
 ];
 
 export default function InvestmentsScreen() {
   const { tokens } = useAppTheme();
+  const locale = usePreferencesStore((s) => s.resolvedLocale);
+  const isId = locale === 'id';
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const isBalanceVisible = usePrivacyStore((s) => s.isBalanceVisible);
   const invalidate = useInvalidateWorkspace();
@@ -46,7 +48,7 @@ export default function InvestmentsScreen() {
 
   const [assetClass, setAssetClass] = useState<AssetClass>('gold');
   const [symbol, setSymbol] = useState('GOLD:XAU_IDR_GRAM');
-  const [displayName, setDisplayName] = useState('Antam Gold');
+  const [displayName, setDisplayName] = useState('Emas Antam');
   const [qtyText, setQtyText] = useState('1');
   const [avgPriceText, setAvgPriceText] = useState('1400000');
   const [manualOverrideDraft, setManualOverrideDraft] = useState<Record<string, string>>({});
@@ -244,7 +246,9 @@ export default function InvestmentsScreen() {
       <View
         style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.borderSubtle }]}
       >
-        <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>Add Asset Holding</Text>
+        <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
+          {isId ? 'Tambah Aset Investasi' : 'Add Asset Holding'}
+        </Text>
         <View style={styles.chipRow}>
           {ASSET_CLASSES.map((ac) => {
             const active = assetClass === ac.id;
@@ -264,7 +268,7 @@ export default function InvestmentsScreen() {
                 <Text
                   style={[styles.btnText, { color: active ? tokens.onAccent : tokens.textPrimary }]}
                 >
-                  {ac.label}
+                  {isId ? ac.labelId : ac.labelEn}
                 </Text>
               </Pressable>
             );
@@ -273,7 +277,11 @@ export default function InvestmentsScreen() {
         <TextInput
           value={symbol}
           onChangeText={setSymbol}
-          placeholder="Symbol (e.g. GOLD:XAU_IDR_GRAM, BBCA.JK, CRYPTO:BTC_IDR)"
+          placeholder={
+            isId
+              ? 'Simbol (misal GOLD:XAU_IDR_GRAM, BBCA.JK)'
+              : 'Symbol (e.g. GOLD:XAU_IDR_GRAM, BBCA.JK)'
+          }
           placeholderTextColor={tokens.textMuted}
           style={[
             styles.input,
@@ -287,7 +295,7 @@ export default function InvestmentsScreen() {
         <TextInput
           value={displayName}
           onChangeText={setDisplayName}
-          placeholder="Asset Name"
+          placeholder={isId ? 'Nama Aset' : 'Asset Name'}
           placeholderTextColor={tokens.textMuted}
           style={[
             styles.input,
@@ -303,7 +311,7 @@ export default function InvestmentsScreen() {
             value={qtyText}
             onChangeText={setQtyText}
             keyboardType="decimal-pad"
-            placeholder="Qty"
+            placeholder={isId ? 'Jumlah' : 'Qty'}
             placeholderTextColor={tokens.textMuted}
             style={[
               styles.input,
@@ -319,7 +327,7 @@ export default function InvestmentsScreen() {
             value={avgPriceText}
             onChangeText={setAvgPriceText}
             keyboardType="number-pad"
-            placeholder="Avg Buy Price"
+            placeholder={isId ? 'Harga Beli Rata-rata' : 'Avg Buy Price'}
             placeholderTextColor={tokens.textMuted}
             style={[
               styles.input,
@@ -337,14 +345,20 @@ export default function InvestmentsScreen() {
           onPress={() => void handleAddHolding()}
           style={[styles.primaryBtn, { backgroundColor: tokens.accent }]}
         >
-          <Text style={[styles.btnText, { color: tokens.onAccent }]}>Add Holding</Text>
+          <Text style={[styles.btnText, { color: tokens.onAccent }]}>
+            {isId ? 'Simpan Aset' : 'Add Holding'}
+          </Text>
         </Pressable>
       </View>
 
       {summary.holdings.length === 0 ? (
         <EmptyStateCard
-          title="No investment holdings yet"
-          cause="Add Gold, Stocks, Mutual Funds, Crypto, or Forex holdings above to track P&L."
+          title={isId ? 'Belum ada aset investasi' : 'No investment holdings yet'}
+          cause={
+            isId
+              ? 'Tambahkan kepemilikan Emas, Saham, Reksa Dana, Kripto, atau Valas di atas untuk melacak nilainya.'
+              : 'Add Gold, Stocks, Mutual Funds, Crypto, or Forex holdings above to track P&L.'
+          }
         />
       ) : (
         summary.holdings.map((item) => (

@@ -22,13 +22,17 @@ import { mobileRepository } from '../src/db/repository';
 import { useAppTheme } from '../src/hooks/useAppTheme';
 import { useBootstrapLocalWorkspace } from '../src/hooks/useLedgerData';
 import { completeAuthFromUrl } from '../src/services/authSession';
-import { drainAndProcessAndroidNotifications } from '../src/services/notificationCapture';
+import {
+  drainAndProcessAndroidNotifications,
+  syncNotificationSettingsToNative,
+} from '../src/services/notificationCapture';
 import { resolveInitialRoute } from '../src/services/onboardingGate';
 import { getBiometricPreference, hasStoredPin } from '../src/services/pinSecurity';
 import { getMobileSupabase } from '../src/services/supabase';
 import {
   subscribeToWorkspaceRealtime,
   syncActiveWorkspaceMobile,
+  syncAllWorkspacesOnAuthChange,
 } from '../src/services/syncEngine';
 import { checkForAppUpdate, type UpdateReleaseInfo } from '../src/services/updateService';
 import {
@@ -115,6 +119,7 @@ function AppShell({ fontsLoaded }: { readonly fontsLoaded: boolean }) {
       try {
         const completed = await completeAuthFromUrl(url);
         if (completed && active) {
+          await syncAllWorkspacesOnAuthChange();
           void queryClient.invalidateQueries();
           router.replace(hasCompletedOnboarding ? '/(tabs)' : '/onboarding/security');
         }
@@ -183,7 +188,20 @@ function AppShell({ fontsLoaded }: { readonly fontsLoaded: boolean }) {
   }, [evaluateResumeLock, hideBalance, markBackgrounded]);
 
   useEffect(() => {
-    if (!activeWorkspaceId) return;
+    if (!userId || userId === 'offline-local-user') return;
+    let active = true;
+    void syncAllWorkspacesOnAuthChange().then(() => {
+      if (active) {
+        void queryClient.invalidateQueries();
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
+  useEffect(() => {
+    if (!activeWorkspaceId || !userId || userId === 'offline-local-user') return;
     let active = true;
     const triggerSync = () => {
       if (!active) return;
@@ -199,10 +217,15 @@ function AppShell({ fontsLoaded }: { readonly fontsLoaded: boolean }) {
       active = false;
       unsubscribe();
     };
-  }, [activeWorkspaceId]);
+  }, [activeWorkspaceId, userId]);
 
   useEffect(() => {
     if (!activeWorkspaceId || !captureEnabled) return;
+    void syncNotificationSettingsToNative({
+      workspaceId: activeWorkspaceId,
+      enabled: captureEnabled,
+      mode: captureMode,
+    });
     const drainQueue = () => {
       void drainAndProcessAndroidNotifications({
         workspaceId: activeWorkspaceId,

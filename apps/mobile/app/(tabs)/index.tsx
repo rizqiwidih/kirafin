@@ -5,36 +5,48 @@ import {
   formatMoney,
   getPaydayCycleBounds,
   getUiCopy,
+  getWalletCardHex,
   matchInternalTransfers,
   type TxType,
 } from '@kirafin/core';
-import { radii, spacing, TOUCH_TARGET_GAP_MIN_PX, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
+import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useRouter } from 'expo-router';
 import {
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
-  BarChart3,
+  Bell,
+  ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
-  MessageSquare,
-  Mic,
+  Flame,
   Plus,
-  ScanLine,
-  Target,
+  Wallet,
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NestedCurrencyText } from '../../src/components/NestedCurrencyText';
 import { ReminderOptInModal } from '../../src/components/ReminderOptInModal';
-import { EmptyStateCard, ErrorStateCard, LoadingStateCard } from '../../src/components/StateViews';
+import { ErrorStateCard, LoadingStateCard } from '../../src/components/StateViews';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import {
   useBillsQuery,
   useBudgetsQuery,
   useCategoriesQuery,
+  useGoalsQuery,
   useInvalidateWorkspace,
   useMarketRatesQuery,
   useMergeTransferMutation,
@@ -48,6 +60,7 @@ import {
   syncScheduledReminders,
 } from '../../src/services/reminderScheduler';
 import {
+  getNicknameInitials,
   useCaptureStore,
   usePreferencesStore,
   usePrivacyStore,
@@ -58,12 +71,17 @@ import { pushWidgetSnapshotUpdate } from '../../src/widget/widgetTaskHandler';
 
 export default function HomeScreen() {
   const { tokens } = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const { width: screenWidth } = useWindowDimensions();
   const router = useRouter();
+
   const workspaces = useSessionStore((s) => s.workspaces);
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const activeRole = useSessionStore((s) => s.activeRole);
+  const user = useSessionStore((s) => s.user);
   const isBalanceVisible = usePrivacyStore((s) => s.isBalanceVisible);
   const toggleBalanceVisibility = usePrivacyStore((s) => s.toggleBalanceVisibility);
+  const nickname = usePreferencesStore((s) => s.nickname);
   const fxTickerEnabled = usePreferencesStore((s) => s.fxTickerEnabled);
   const reminderPromptDismissed = usePreferencesStore((s) => s.reminderPromptDismissed);
   const setReminderPromptDismissed = usePreferencesStore((s) => s.setReminderPromptDismissed);
@@ -73,14 +91,18 @@ export default function HomeScreen() {
   const remindBudget80Pct = usePreferencesStore((s) => s.remindBudget80Pct);
   const remindCreditDueH3 = usePreferencesStore((s) => s.remindCreditDueH3);
   const showAmountInReminderNotif = usePreferencesStore((s) => s.showAmountInReminderNotif);
+
   const [showReminderOptIn, setShowReminderOptIn] = useState(false);
+  const [summarySlideIdx, setSummarySlideIdx] = useState(0);
   const lastAutoSaved = useCaptureStore((s) => s.lastAutoSaved);
   const setLastAutoSaved = useCaptureStore((s) => s.setLastAutoSaved);
   const invalidate = useInvalidateWorkspace();
 
+  const isId = resolvedLocale === 'id';
   const copy = getUiCopy(resolvedLocale);
   const activeWs = workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0];
   const currencyCode = activeWs?.baseCurrency ?? 'IDR';
+  const initials = getNicknameInitials(nickname, user.displayName);
   const cycleBounds = getPaydayCycleBounds({
     referenceIsoUtc: new Date().toISOString(),
     paydayDay: activeWs?.paydayDay ?? 1,
@@ -91,6 +113,7 @@ export default function HomeScreen() {
   const categoriesQuery = useCategoriesQuery(activeWorkspaceId);
   const budgetsQuery = useBudgetsQuery(activeWorkspaceId, cycleBounds.cycleKey);
   const billsQuery = useBillsQuery(activeWorkspaceId);
+  const goalsQuery = useGoalsQuery(activeWorkspaceId);
   const pendingDraftsQuery = usePendingDraftsQuery(activeWorkspaceId);
   const ratesQuery = useMarketRatesQuery();
   const mergeTransfer = useMergeTransferMutation(activeWorkspaceId);
@@ -103,12 +126,20 @@ export default function HomeScreen() {
   const categories = categoriesQuery.data ?? [];
   const budgets = budgetsQuery.data ?? [];
   const bills = billsQuery.data ?? [];
+  const goals = goalsQuery.data ?? [];
   const pendingDrafts = pendingDraftsQuery.data ?? [];
   const fxTickerPairs = Object.entries(ratesQuery.data ?? {})
     .filter(([sym]) => sym.startsWith('FX:'))
     .slice(0, 6);
 
+  const stats = activeWorkspaceId
+    ? mobileRepository.getOrInitGamificationStats(activeWorkspaceId, user.id)
+    : null;
+  const streakDays = stats?.currentStreakDays ?? 0;
+
   const totalLiquidMinor = computeRecordedTotalBalanceMinor(wallets);
+  const primaryWallet = wallets[0] ?? null;
+  const peekColor = primaryWallet ? getWalletCardHex(primaryWallet.colorToken) : '#0056A6';
 
   const cycleSpentMinor = transactions
     .filter(
@@ -226,7 +257,7 @@ export default function HomeScreen() {
       budgets: budgets.map((b) => ({
         id: b.id,
         categoryId: b.categoryId,
-        categoryName: b.categoryId ? (catMap.get(b.categoryId) ?? 'Category') : 'All Expenses',
+        categoryName: b.categoryId ? (catMap.get(b.categoryId) ?? 'Kategori') : 'Semua Pengeluaran',
         limitMinor: b.limitMinor,
         alertThresholdPct: b.alertThresholdPct,
       })),
@@ -240,475 +271,723 @@ export default function HomeScreen() {
     });
   }
 
-  const quickActions = [
-    {
-      key: 'log',
-      label: copy.home.quickLog,
-      icon: Plus,
-      primary: true,
-      onPress: () => router.push('/quick-add/keypad'),
-    },
-    {
-      key: 'voice',
-      label: copy.home.quickVoice,
-      icon: Mic,
-      primary: false,
-      onPress: () => router.push('/quick-add/voice'),
-    },
-    {
-      key: 'scan',
-      label: copy.home.quickScan,
-      icon: ScanLine,
-      primary: false,
-      onPress: () => router.push('/quick-add/scan'),
-    },
-    {
-      key: 'kira',
-      label: copy.home.quickKira,
-      icon: MessageSquare,
-      primary: false,
-      onPress: () => router.push('/ai/chat'),
-    },
-  ] as const;
+  const cardWidth = Math.max(260, screenWidth - spacing.md * 2);
+
+  function handleCarouselEnd(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    const idx = Math.round(event.nativeEvent.contentOffset.x / Math.max(cardWidth + spacing.sm, 1));
+    setSummarySlideIdx(Math.max(0, Math.min(3, idx)));
+  }
+
+  const activeBillsCount = bills.filter((b) => Boolean(b.isActive)).length;
 
   return (
-    <ScrollView
-      style={[styles.scroll, { backgroundColor: tokens.bg }]}
-      contentContainerStyle={[styles.content, { padding: spacing.md }]}
-    >
-      {fxTickerEnabled && fxTickerPairs.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View style={styles.tickerStrip}>
-            {fxTickerPairs.map(([sym, rate]) => (
-              <View
-                key={sym}
+    <SafeAreaView edges={['top']} style={[styles.root, { backgroundColor: tokens.bg }]}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(106, insets.bottom + 94) },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.topAtmosphere}>
+          <View style={[styles.topBar, { paddingHorizontal: spacing.md }]}>
+            <View style={styles.headerLeftGroup}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={copy.common.settings}
+                onPress={() => {
+                  void triggerHaptic('light');
+                  router.push('/settings');
+                }}
                 style={[
-                  styles.tickerChip,
-                  { backgroundColor: tokens.surface, borderRadius: radii.full },
+                  styles.avatarButton,
+                  {
+                    backgroundColor: tokens.avatarBg,
+                    borderColor: tokens.accent,
+                    borderRadius: radii.full,
+                  },
                 ]}
               >
-                <Text style={[styles.tickerItem, { color: tokens.textSecondary }]}>
-                  {sym.replace('FX:', '').replace('_', '/')} {formatMoney(Math.round(rate), 'IDR')}
+                <Text style={[styles.avatarInitials, { color: tokens.avatarText }]}>
+                  {initials}
                 </Text>
-              </View>
-            ))}
-          </View>
-        </ScrollView>
-      ) : null}
+              </Pressable>
 
-      <View
-        style={[
-          styles.heroCard,
-          {
-            backgroundColor: tokens.surface,
-            borderColor: tokens.borderSubtle,
-            borderRadius: radii.card,
-            padding: spacing.lg,
-          },
-        ]}
-      >
-        <View style={styles.heroTopRow}>
-          <View style={styles.balanceCol}>
-            <Text style={[styles.heroLabel, { color: tokens.textSecondary }]}>
-              {copy.home.recordedBalance}
-            </Text>
-            <NestedCurrencyText
-              amountMinor={totalLiquidMinor}
-              currencyCode={currencyCode}
-              visible={isBalanceVisible}
-              primarySize={34}
-              prefixSize={18}
-              tailSize={20}
-            />
-            {activeRole !== 'child' ? (
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
                   void triggerHaptic('light');
+                  router.push('/workspace/switcher');
+                }}
+                style={[
+                  styles.workspacePill,
+                  {
+                    backgroundColor: tokens.surface,
+                    borderColor: tokens.borderSubtle,
+                    borderRadius: radii.full,
+                  },
+                ]}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={[styles.workspacePillText, { color: tokens.textPrimary }]}
+                >
+                  {activeWs ? activeWs.name : 'Workspace'}
+                </Text>
+                <ChevronDown size={14} color={tokens.textSecondary} strokeWidth={2} />
+              </Pressable>
+            </View>
+
+            <View style={styles.headerRightGroup}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  void triggerHaptic('light');
+                  router.push('/reports');
+                }}
+                style={[
+                  styles.streakPill,
+                  {
+                    backgroundColor: tokens.surface,
+                    borderColor: tokens.borderSubtle,
+                    borderRadius: radii.full,
+                  },
+                ]}
+              >
+                <Flame size={14} color={tokens.accentText} strokeWidth={2.2} />
+                <Text style={[styles.streakText, { color: tokens.textPrimary }]}>
+                  {streakDays}h
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={isId ? 'Antrean Notifikasi' : 'Notification Queue'}
+                onPress={() => {
+                  void triggerHaptic('light');
+                  router.push('/notifications/queue');
+                }}
+                style={[
+                  styles.roundIconBtn,
+                  {
+                    backgroundColor: tokens.surface,
+                    borderColor: tokens.borderSubtle,
+                    borderRadius: radii.full,
+                  },
+                ]}
+              >
+                <Bell size={17} color={tokens.textPrimary} strokeWidth={1.9} />
+                {pendingDrafts.length > 0 ? (
+                  <View style={[styles.bellDot, { backgroundColor: tokens.accent }]} />
+                ) : null}
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={isBalanceVisible ? 'Sembunyikan saldo' : 'Tampilkan saldo'}
+                onPress={() => {
+                  void triggerHaptic('light');
+                  toggleBalanceVisibility();
+                }}
+                style={[
+                  styles.roundIconBtn,
+                  {
+                    backgroundColor: tokens.surface,
+                    borderColor: tokens.borderSubtle,
+                    borderRadius: radii.full,
+                  },
+                ]}
+              >
+                {isBalanceVisible ? (
+                  <EyeOff size={17} color={tokens.textPrimary} strokeWidth={1.9} />
+                ) : (
+                  <Eye size={17} color={tokens.textPrimary} strokeWidth={1.9} />
+                )}
+              </Pressable>
+            </View>
+          </View>
+
+          {fxTickerEnabled && fxTickerPairs.length > 0 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingHorizontal: spacing.md }}
+            >
+              <View style={styles.tickerStrip}>
+                {fxTickerPairs.map(([sym, rate]) => (
+                  <View
+                    key={sym}
+                    style={[
+                      styles.tickerChip,
+                      { backgroundColor: tokens.surface, borderRadius: radii.full },
+                    ]}
+                  >
+                    <Text style={[styles.tickerItem, { color: tokens.textSecondary }]}>
+                      {sym.replace('FX:', '').replace('_', '/')}{' '}
+                      {formatMoney(Math.round(rate), 'IDR')}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </ScrollView>
+          ) : null}
+
+          <View style={styles.heroBand}>
+            <View style={styles.heroLeft}>
+              <Text style={[styles.heroLabel, { color: tokens.textSecondary }]}>
+                {copy.home.recordedBalance}
+              </Text>
+              <NestedCurrencyText
+                amountMinor={totalLiquidMinor}
+                currencyCode={currencyCode}
+                visible={isBalanceVisible}
+                primarySize={34}
+                prefixSize={17}
+                tailSize={19}
+              />
+
+              {activeRole !== 'viewer' ? (
+                <View style={styles.heroCtaRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      void triggerHaptic('medium');
+                      router.push('/quick-add/keypad');
+                    }}
+                    style={({ pressed }) => [
+                      styles.heroPrimaryPill,
+                      {
+                        backgroundColor: tokens.accent,
+                        borderRadius: radii.full,
+                        opacity: pressed ? 0.9 : 1,
+                      },
+                    ]}
+                  >
+                    <Plus size={15} color={tokens.onAccent} strokeWidth={2.5} />
+                    <Text style={[styles.heroPrimaryText, { color: tokens.onAccent }]}>
+                      {copy.home.quickLog}
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      void triggerHaptic('light');
+                      router.push({ pathname: '/quick-add/keypad', params: { mode: 'transfer' } });
+                    }}
+                    style={({ pressed }) => [
+                      styles.heroSecondaryPill,
+                      {
+                        backgroundColor: tokens.surface,
+                        borderColor: tokens.borderSubtle,
+                        borderRadius: radii.full,
+                        opacity: pressed ? 0.85 : 1,
+                      },
+                    ]}
+                  >
+                    <ArrowLeftRight size={14} color={tokens.textPrimary} strokeWidth={2} />
+                    <Text style={[styles.heroSecondaryText, { color: tokens.textPrimary }]}>
+                      {copy.home.transferLabel}
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
+
+            {wallets.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={isId ? 'Buka menu Dompet' : 'Open Wallets'}
+                onPress={() => {
+                  void triggerHaptic('light');
                   router.push('/(tabs)/wallets');
                 }}
-                style={styles.breakdownRow}
+                style={({ pressed }) => [
+                  styles.walletPeekTab,
+                  {
+                    backgroundColor: peekColor,
+                    opacity: pressed ? 0.88 : 1,
+                  },
+                ]}
               >
-                <Text style={[styles.breakdownLink, { color: tokens.accentText }]}>
-                  {copy.home.balanceBreakdown}
-                </Text>
-                <ChevronRight size={14} color={tokens.accentText} strokeWidth={2.2} />
+                <Wallet size={17} color="#FFFFFF" strokeWidth={2.1} />
+                <Text style={styles.walletPeekCount}>{wallets.length}</Text>
+                <ChevronLeft size={14} color="#FFFFFF" strokeWidth={2.3} />
               </Pressable>
             ) : null}
           </View>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ checked: isBalanceVisible }}
-            accessibilityLabel={isBalanceVisible ? 'Sembunyikan saldo' : 'Tampilkan saldo'}
-            onPress={() => {
-              void triggerHaptic('light');
-              toggleBalanceVisibility();
-            }}
-            style={({ pressed }) => [
-              styles.eyeButton,
-              {
-                backgroundColor: tokens.surfaceElevated,
-                borderColor: tokens.borderSubtle,
-                borderRadius: radii.full,
-                opacity: pressed ? 0.8 : 1,
-              },
-            ]}
-          >
-            {isBalanceVisible ? (
-              <EyeOff size={18} color={tokens.textPrimary} strokeWidth={1.85} />
-            ) : (
-              <Eye size={18} color={tokens.textPrimary} strokeWidth={1.85} />
-            )}
-          </Pressable>
         </View>
 
-        <View style={[styles.safeBox, { borderTopColor: tokens.borderSubtle }]}>
-          <View style={styles.safeHeaderRow}>
-            <Text style={[styles.heroLabel, { color: tokens.textSecondary }]}>
-              {copy.home.dailySafeToSpend}
-            </Text>
-            <Text style={[styles.daysCaption, { color: tokens.textMuted }]}>
-              {cycleBounds.daysRemaining} {copy.home.daysLeft}
-            </Text>
-          </View>
-          <NestedCurrencyText
-            amountMinor={safeToSpend.dailySafeMinor}
-            currencyCode={currencyCode}
-            visible={isBalanceVisible}
-            primarySize={22}
-            prefixSize={14}
-            tailSize={15}
-            primaryColor={tokens.accentText}
-          />
-          <View
-            style={[
-              styles.progressTrack,
-              { backgroundColor: tokens.surfaceElevated, borderRadius: radii.full },
-            ]}
+        <View style={styles.carouselBlock}>
+          <ScrollView
+            horizontal
+            pagingEnabled
+            decelerationRate="fast"
+            snapToInterval={cardWidth + spacing.sm}
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={handleCarouselEnd}
+            contentContainerStyle={styles.carouselScrollContent}
           >
-            <View
-              style={[
-                styles.progressFill,
-                {
-                  width: `${Math.round(spendRatio * 100)}%`,
-                  backgroundColor: spendRatio >= 0.8 ? tokens.warning : tokens.accent,
-                  borderRadius: radii.full,
-                },
-              ]}
-            />
-          </View>
-        </View>
-
-        {activeRole !== 'viewer' ? (
-          <View style={styles.quickActionsRow}>
-            {quickActions.map((act) => {
-              const Icon = act.icon;
-              return (
-                <Pressable
-                  key={act.key}
-                  accessibilityRole="button"
-                  onPress={() => {
-                    void triggerHaptic('light');
-                    act.onPress();
-                  }}
-                  style={({ pressed }) => [
-                    styles.quickActionPill,
-                    {
-                      backgroundColor: act.primary ? tokens.accent : tokens.surfaceElevated,
-                      borderRadius: radii.full,
-                      opacity: pressed ? 0.85 : 1,
-                    },
-                  ]}
-                >
-                  <Icon
-                    size={16}
-                    color={act.primary ? tokens.onAccent : tokens.textPrimary}
-                    strokeWidth={2}
-                  />
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.quickActionText,
-                      { color: act.primary ? tokens.onAccent : tokens.textPrimary },
-                    ]}
-                  >
-                    {act.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : null}
-      </View>
-
-      <View style={styles.shortcutRow}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            void triggerHaptic('light');
-            router.push('/reports');
-          }}
-          style={({ pressed }) => [
-            styles.shortcutCard,
-            {
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderSubtle,
-              borderRadius: radii.md,
-              opacity: pressed ? 0.85 : 1,
-            },
-          ]}
-        >
-          <BarChart3 size={18} color={tokens.accentText} strokeWidth={2} />
-          <Text style={[styles.shortcutText, { color: tokens.textPrimary }]}>
-            {copy.home.reportsShortcut}
-          </Text>
-          <ChevronRight size={15} color={tokens.textMuted} strokeWidth={2} />
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            void triggerHaptic('light');
-            router.push('/planning');
-          }}
-          style={({ pressed }) => [
-            styles.shortcutCard,
-            {
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderSubtle,
-              borderRadius: radii.md,
-              opacity: pressed ? 0.85 : 1,
-            },
-          ]}
-        >
-          <Target size={18} color={tokens.accentText} strokeWidth={2} />
-          <Text style={[styles.shortcutText, { color: tokens.textPrimary }]}>
-            {copy.home.planningShortcut}
-          </Text>
-          <ChevronRight size={15} color={tokens.textMuted} strokeWidth={2} />
-        </Pressable>
-      </View>
-
-      {lastAutoSaved && activeWorkspaceId ? (
-        <View
-          style={[
-            styles.bannerCard,
-            {
-              backgroundColor: tokens.surface,
-              borderColor: tokens.accent,
-              borderRadius: radii.md,
-            },
-          ]}
-        >
-          <Text style={[styles.bannerTitle, { color: tokens.textPrimary }]}>
-            Tercatat otomatis dari notifikasi
-          </Text>
-          <Text style={[styles.bannerSubtitle, { color: tokens.textSecondary }]}>
-            {lastAutoSaved.summary}
-          </Text>
-          <View style={styles.bannerActions}>
             <Pressable
               accessibilityRole="button"
               onPress={() => {
-                void triggerHaptic('warning');
-                mobileRepository.undoAutoSavedTransaction(
-                  activeWorkspaceId,
-                  lastAutoSaved.transactionId,
-                );
-                setLastAutoSaved(null);
-                void invalidate(activeWorkspaceId);
+                void triggerHaptic('light');
+                router.push('/(tabs)/budget');
               }}
               style={[
-                styles.bannerPillBtn,
-                { backgroundColor: tokens.expense, borderRadius: radii.full },
+                styles.summaryCard,
+                {
+                  width: cardWidth,
+                  backgroundColor: tokens.surface,
+                  borderColor: tokens.borderSubtle,
+                  borderRadius: radii.card,
+                },
               ]}
             >
-              <Text style={[styles.bannerBtnText, { color: '#111111' }]}>Batalkan</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setLastAutoSaved(null)}
-              style={[
-                styles.bannerPillBtn,
-                { backgroundColor: tokens.surfaceElevated, borderRadius: radii.full },
-              ]}
-            >
-              <Text style={[styles.bannerBtnText, { color: tokens.textPrimary }]}>Simpan</Text>
-            </Pressable>
-          </View>
-        </View>
-      ) : null}
-
-      {pendingDrafts.length > 0 ? (
-        <View
-          style={[
-            styles.bannerCard,
-            {
-              backgroundColor: tokens.surface,
-              borderColor: tokens.warning,
-              borderRadius: radii.md,
-            },
-          ]}
-        >
-          <Text style={[styles.bannerTitle, { color: tokens.textPrimary }]}>
-            Draft Notifikasi ({pendingDrafts.length})
-          </Text>
-          <Text style={[styles.bannerSubtitle, { color: tokens.textSecondary }]}>
-            {pendingDrafts[0]?.parsedMerchant ?? 'Transaksi Bank'}:{' '}
-            {formatMoney(pendingDrafts[0]?.parsedAmountMinor ?? 0, 'IDR')}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/notifications/queue')}
-            style={[
-              styles.bannerPillBtn,
-              { backgroundColor: tokens.accent, borderRadius: radii.full },
-            ]}
-          >
-            <Text style={[styles.bannerBtnText, { color: tokens.onAccent }]}>Tinjau Draft</Text>
-          </Pressable>
-        </View>
-      ) : null}
-
-      {topTransferMatch ? (
-        <View
-          style={[
-            styles.bannerCard,
-            {
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderControl,
-              borderRadius: radii.md,
-            },
-          ]}
-        >
-          <Text style={[styles.bannerTitle, { color: tokens.textPrimary }]}>
-            Terdeteksi transfer antar dompet
-          </Text>
-          <Text style={[styles.bannerSubtitle, { color: tokens.textSecondary }]}>
-            Gabungkan {formatMoney(topTransferMatch.transferAmountMinor, currencyCode)} dari{' '}
-            {walletNameById.get(topTransferMatch.sourceWalletId) ?? 'Dompet'} ke{' '}
-            {walletNameById.get(topTransferMatch.targetWalletId) ?? 'Dompet'}?
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              void triggerHaptic('success');
-              mergeTransfer.mutate(topTransferMatch);
-            }}
-            style={[
-              styles.bannerPillBtn,
-              { backgroundColor: tokens.accent, borderRadius: radii.full },
-            ]}
-          >
-            <Text style={[styles.bannerBtnText, { color: tokens.onAccent }]}>Gabung Transfer</Text>
-          </Pressable>
-        </View>
-      ) : null}
-
-      <View style={styles.sectionHeader}>
-        <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-          {copy.home.recentTransactions}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            void triggerHaptic('light');
-            router.push('/(tabs)/transactions');
-          }}
-          style={styles.linkBtn}
-        >
-          <Text style={[styles.linkText, { color: tokens.accentText }]}>{copy.home.viewAll}</Text>
-        </Pressable>
-      </View>
-
-      {isLoading ? (
-        <LoadingStateCard label={copy.common.loadingData} />
-      ) : errorObj ? (
-        <ErrorStateCard
-          title="Gagal memuat data lokal"
-          cause={errorObj instanceof Error ? errorObj.message : 'Kesalahan database lokal'}
-          retryLabel={copy.common.retry}
-          onRetry={() => {
-            void walletsQuery.refetch();
-            void transactionsQuery.refetch();
-          }}
-        />
-      ) : recentFive.length === 0 ? (
-        <EmptyStateCard
-          title="Belum ada transaksi di siklus ini"
-          cause="Ketuk tombol + di bawah untuk mencatat pemasukan atau pengeluaran pertama Anda."
-          actionLabel={activeRole !== 'viewer' ? 'Catat Transaksi' : undefined}
-          onAction={activeRole !== 'viewer' ? () => router.push('/quick-add/keypad') : undefined}
-        />
-      ) : (
-        <View
-          style={[
-            styles.listCard,
-            {
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderSubtle,
-              borderRadius: radii.md,
-            },
-          ]}
-        >
-          {recentFive.map((tx, idx) => {
-            const isIncome =
-              tx.type === 'income' ||
-              (tx.type === 'adjustment' && tx.adjustmentDirection !== 'out');
-            const isTransfer = tx.type === 'transfer';
-            const sign = isTransfer ? '' : isIncome ? '+' : '-';
-            const amountColor = isTransfer
-              ? tokens.textPrimary
-              : isIncome
-                ? tokens.income
-                : tokens.expense;
-            const catLabel = tx.categoryId
-              ? (categoryNameById.get(tx.categoryId) ?? 'Kategori')
-              : tx.isSplitParent
-                ? 'Split Kategori'
-                : tx.type === 'transfer'
-                  ? 'Transfer'
-                  : 'Penyesuaian';
-            const walletLabel = walletNameById.get(tx.walletId) ?? 'Dompet';
-            const TxIcon = isTransfer ? ArrowLeftRight : isIncome ? ArrowDownLeft : ArrowUpRight;
-
-            return (
-              <Pressable
-                key={tx.id}
-                accessibilityRole="button"
-                onPress={() => router.push('/(tabs)/transactions')}
+              <View style={styles.cardTopLine}>
+                <Text style={[styles.cardEyebrow, { color: tokens.textSecondary }]}>
+                  {copy.home.cycleSpending}
+                </Text>
+                <Text style={[styles.cardDateRange, { color: tokens.textMuted }]}>
+                  {cycleBounds.startDate.slice(5)} · {cycleBounds.endDate.slice(5)}
+                </Text>
+              </View>
+              <NestedCurrencyText
+                amountMinor={cycleSpentMinor}
+                currencyCode={currencyCode}
+                visible={isBalanceVisible}
+                primarySize={24}
+                prefixSize={14}
+                tailSize={15}
+              />
+              <View
                 style={[
-                  styles.txRow,
-                  idx > 0 ? { borderTopColor: tokens.borderSubtle, borderTopWidth: 1 } : null,
+                  styles.progressTrack,
+                  { backgroundColor: tokens.surfaceElevated, borderRadius: radii.full },
                 ]}
               >
                 <View
                   style={[
-                    styles.txIconCircle,
-                    { backgroundColor: tokens.surfaceElevated, borderRadius: radii.full },
+                    styles.progressFill,
+                    {
+                      width: `${Math.round(spendRatio * 100)}%`,
+                      backgroundColor: spendRatio >= 0.8 ? tokens.warning : tokens.accent,
+                      borderRadius: radii.full,
+                    },
                   ]}
-                >
-                  <TxIcon size={16} color={amountColor} strokeWidth={2} />
-                </View>
-                <View style={styles.txInfo}>
-                  <Text style={[styles.txTitle, { color: tokens.textPrimary }]} numberOfLines={1}>
-                    {tx.merchantName || tx.note || catLabel}
-                  </Text>
-                  <Text style={[styles.txMeta, { color: tokens.textSecondary }]} numberOfLines={1}>
-                    {catLabel} · {walletLabel}
-                  </Text>
-                </View>
-                <Text style={[styles.txAmount, { color: amountColor }]}>
-                  {isBalanceVisible
-                    ? `${sign}${formatMoney(tx.amountMinor, tx.currencyCode)}`
-                    : DEFAULT_BALANCE_MASK}
+                />
+              </View>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                void triggerHaptic('light');
+                router.push('/(tabs)/budget');
+              }}
+              style={[
+                styles.summaryCard,
+                {
+                  width: cardWidth,
+                  backgroundColor: tokens.surface,
+                  borderColor: tokens.borderSubtle,
+                  borderRadius: radii.card,
+                },
+              ]}
+            >
+              <View style={styles.cardTopLine}>
+                <Text style={[styles.cardEyebrow, { color: tokens.textSecondary }]}>
+                  {copy.home.dailySafeToSpend}
+                </Text>
+                <Text style={[styles.cardDateRange, { color: tokens.textMuted }]}>
+                  {cycleBounds.daysRemaining} {copy.home.daysLeft}
+                </Text>
+              </View>
+              <NestedCurrencyText
+                amountMinor={safeToSpend.dailySafeMinor}
+                currencyCode={currencyCode}
+                visible={isBalanceVisible}
+                primarySize={24}
+                prefixSize={14}
+                tailSize={15}
+                primaryColor={tokens.accentText}
+              />
+              <Text style={[styles.cardCaption, { color: tokens.textMuted }]}>
+                {isId ? 'Ketuk untuk atur batas kategori' : 'Tap to manage category budgets'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                void triggerHaptic('light');
+                router.push('/reports');
+              }}
+              style={[
+                styles.summaryCard,
+                {
+                  width: cardWidth,
+                  backgroundColor: tokens.surface,
+                  borderColor: tokens.borderSubtle,
+                  borderRadius: radii.card,
+                },
+              ]}
+            >
+              <View style={styles.cardTopLine}>
+                <Text style={[styles.cardEyebrow, { color: tokens.textSecondary }]}>
+                  {copy.home.netWorthAndAssets}
+                </Text>
+                <Text style={[styles.cardDateRange, { color: tokens.textMuted }]}>
+                  {wallets.length} {copy.home.walletsTab}
+                </Text>
+              </View>
+              <NestedCurrencyText
+                amountMinor={totalLiquidMinor}
+                currencyCode={currencyCode}
+                visible={isBalanceVisible}
+                primarySize={24}
+                prefixSize={14}
+                tailSize={15}
+              />
+              <Text style={[styles.cardCaption, { color: tokens.accentText }]}>
+                {copy.home.reportsShortcut} ›
+              </Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                void triggerHaptic('light');
+                router.push('/planning');
+              }}
+              style={[
+                styles.summaryCard,
+                {
+                  width: cardWidth,
+                  backgroundColor: tokens.surface,
+                  borderColor: tokens.borderSubtle,
+                  borderRadius: radii.card,
+                },
+              ]}
+            >
+              <View style={styles.cardTopLine}>
+                <Text style={[styles.cardEyebrow, { color: tokens.textSecondary }]}>
+                  {copy.home.billsAndGoals}
+                </Text>
+                <Text style={[styles.cardDateRange, { color: tokens.textMuted }]}>
+                  {goals.length} {isId ? 'Target' : 'Goals'}
+                </Text>
+              </View>
+              <Text style={[styles.bigCountText, { color: tokens.textPrimary }]}>
+                {activeBillsCount} {isId ? 'Tagihan Aktif' : 'Active Bills'}
+              </Text>
+              <Text style={[styles.cardCaption, { color: tokens.accentText }]}>
+                {copy.home.planningShortcut} ›
+              </Text>
+            </Pressable>
+          </ScrollView>
+
+          <View style={styles.dotsRow}>
+            {[0, 1, 2, 3].map((dotIdx) => {
+              const active = summarySlideIdx === dotIdx;
+              return (
+                <View
+                  key={dotIdx}
+                  style={[
+                    styles.dot,
+                    {
+                      width: active ? 20 : 6,
+                      backgroundColor: active ? tokens.accent : tokens.borderSubtle,
+                    },
+                  ]}
+                />
+              );
+            })}
+          </View>
+        </View>
+
+        {lastAutoSaved && activeWorkspaceId ? (
+          <View
+            style={[
+              styles.bannerCard,
+              {
+                backgroundColor: tokens.surface,
+                borderColor: tokens.accent,
+                borderRadius: radii.md,
+              },
+            ]}
+          >
+            <Text style={[styles.bannerTitle, { color: tokens.textPrimary }]}>
+              {isId ? 'Tercatat otomatis dari notifikasi' : 'Auto-logged from notification'}
+            </Text>
+            <Text style={[styles.bannerSubtitle, { color: tokens.textSecondary }]}>
+              {lastAutoSaved.summary}
+            </Text>
+            <View style={styles.bannerActions}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  void triggerHaptic('warning');
+                  mobileRepository.undoAutoSavedTransaction(
+                    activeWorkspaceId,
+                    lastAutoSaved.transactionId,
+                  );
+                  setLastAutoSaved(null);
+                  void invalidate(activeWorkspaceId);
+                }}
+                style={[
+                  styles.bannerPillBtn,
+                  { backgroundColor: tokens.expense, borderRadius: radii.full },
+                ]}
+              >
+                <Text style={[styles.bannerBtnText, { color: '#111111' }]}>
+                  {isId ? 'Batalkan' : 'Undo'}
                 </Text>
               </Pressable>
-            );
-          })}
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setLastAutoSaved(null)}
+                style={[
+                  styles.bannerPillBtn,
+                  { backgroundColor: tokens.surfaceElevated, borderRadius: radii.full },
+                ]}
+              >
+                <Text style={[styles.bannerBtnText, { color: tokens.textPrimary }]}>
+                  {copy.common.save}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+
+        {pendingDrafts.length > 0 ? (
+          <View
+            style={[
+              styles.bannerCard,
+              {
+                backgroundColor: tokens.surface,
+                borderColor: tokens.warning,
+                borderRadius: radii.md,
+              },
+            ]}
+          >
+            <Text style={[styles.bannerTitle, { color: tokens.textPrimary }]}>
+              {isId ? 'Draft Notifikasi' : 'Notification Drafts'} ({pendingDrafts.length})
+            </Text>
+            <Text style={[styles.bannerSubtitle, { color: tokens.textSecondary }]}>
+              {pendingDrafts[0]?.parsedMerchant ?? (isId ? 'Transaksi Bank' : 'Bank Transaction')}:{' '}
+              {formatMoney(pendingDrafts[0]?.parsedAmountMinor ?? 0, 'IDR')}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/notifications/queue')}
+              style={[
+                styles.bannerPillBtn,
+                { backgroundColor: tokens.accent, borderRadius: radii.full },
+              ]}
+            >
+              <Text style={[styles.bannerBtnText, { color: tokens.onAccent }]}>
+                {isId ? 'Tinjau Draft' : 'Review Drafts'}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {topTransferMatch ? (
+          <View
+            style={[
+              styles.bannerCard,
+              {
+                backgroundColor: tokens.surface,
+                borderColor: tokens.borderControl,
+                borderRadius: radii.md,
+              },
+            ]}
+          >
+            <Text style={[styles.bannerTitle, { color: tokens.textPrimary }]}>
+              {isId ? 'Terdeteksi transfer antar dompet' : 'Internal transfer detected'}
+            </Text>
+            <Text style={[styles.bannerSubtitle, { color: tokens.textSecondary }]}>
+              {isId ? 'Gabungkan' : 'Merge'}{' '}
+              {formatMoney(topTransferMatch.transferAmountMinor, currencyCode)}{' '}
+              {isId ? 'dari' : 'from'}{' '}
+              {walletNameById.get(topTransferMatch.sourceWalletId) ?? 'Dompet'} {isId ? 'ke' : 'to'}{' '}
+              {walletNameById.get(topTransferMatch.targetWalletId) ?? 'Dompet'}?
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                void triggerHaptic('success');
+                mergeTransfer.mutate(topTransferMatch);
+              }}
+              style={[
+                styles.bannerPillBtn,
+                { backgroundColor: tokens.accent, borderRadius: radii.full },
+              ]}
+            >
+              <Text style={[styles.bannerBtnText, { color: tokens.onAccent }]}>
+                {isId ? 'Gabung Transfer' : 'Merge Transfer'}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        <View
+          style={[
+            styles.whiteSheetContainer,
+            {
+              backgroundColor: tokens.sheetBg,
+              borderColor: tokens.sheetBorder,
+            },
+          ]}
+        >
+          <View style={styles.sheetDragHandle} />
+
+          <View style={styles.sheetHeaderRow}>
+            <Text style={[styles.sheetTitle, { color: tokens.sheetTextPrimary }]}>
+              {copy.home.recentTransactions}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                void triggerHaptic('light');
+                router.push('/(tabs)/transactions');
+              }}
+              style={styles.sheetViewAllBtn}
+            >
+              <Text style={[styles.sheetViewAllText, { color: tokens.sheetTextSecondary }]}>
+                {copy.home.viewAll}
+              </Text>
+              <ChevronRight size={15} color={tokens.sheetTextSecondary} strokeWidth={2.2} />
+            </Pressable>
+          </View>
+
+          {isLoading ? (
+            <LoadingStateCard label={copy.common.loadingData} />
+          ) : errorObj ? (
+            <ErrorStateCard
+              title={isId ? 'Gagal memuat data lokal' : 'Failed to load local data'}
+              cause={errorObj instanceof Error ? errorObj.message : 'Database error'}
+              retryLabel={copy.common.retry}
+              onRetry={() => {
+                void walletsQuery.refetch();
+                void transactionsQuery.refetch();
+              }}
+            />
+          ) : recentFive.length === 0 ? (
+            <View
+              style={[
+                styles.sheetEmptyBox,
+                { backgroundColor: tokens.sheetSurface, borderRadius: radii.md },
+              ]}
+            >
+              <Text style={[styles.sheetEmptyTitle, { color: tokens.sheetTextPrimary }]}>
+                {isId ? 'Belum ada transaksi tercatat' : 'No transactions yet'}
+              </Text>
+              <Text style={[styles.sheetEmptyDesc, { color: tokens.sheetTextSecondary }]}>
+                {isId
+                  ? 'Ketuk tombol + Catat di atas untuk mencatat pemasukan atau pengeluaran pertama Anda.'
+                  : 'Tap + Log above to record your first income or expense.'}
+              </Text>
+              {activeRole !== 'viewer' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.push('/quick-add/keypad')}
+                  style={[
+                    styles.sheetEmptyCta,
+                    { backgroundColor: tokens.accent, borderRadius: radii.full },
+                  ]}
+                >
+                  <Text style={[styles.bannerBtnText, { color: tokens.onAccent }]}>
+                    {isId ? 'Catat Transaksi Pertama' : 'Log First Transaction'}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : (
+            <View
+              style={[
+                styles.sheetListCard,
+                {
+                  backgroundColor: tokens.sheetSurface,
+                  borderRadius: radii.md,
+                },
+              ]}
+            >
+              {recentFive.map((tx, idx) => {
+                const isIncome =
+                  tx.type === 'income' ||
+                  (tx.type === 'adjustment' && tx.adjustmentDirection !== 'out');
+                const isTransfer = tx.type === 'transfer';
+                const sign = isTransfer ? '' : isIncome ? '+' : '-';
+                const amountColor = isTransfer
+                  ? tokens.sheetTextPrimary
+                  : isIncome
+                    ? '#16A34A'
+                    : '#E11D48';
+                const catLabel = tx.categoryId
+                  ? (categoryNameById.get(tx.categoryId) ?? (isId ? 'Kategori' : 'Category'))
+                  : tx.isSplitParent
+                    ? isId
+                      ? 'Split Kategori'
+                      : 'Split Category'
+                    : tx.type === 'transfer'
+                      ? 'Transfer'
+                      : isId
+                        ? 'Penyesuaian'
+                        : 'Adjustment';
+                const walletLabel = walletNameById.get(tx.walletId) ?? (isId ? 'Dompet' : 'Wallet');
+                const TxIcon = isTransfer
+                  ? ArrowLeftRight
+                  : isIncome
+                    ? ArrowDownLeft
+                    : ArrowUpRight;
+
+                return (
+                  <Pressable
+                    key={tx.id}
+                    accessibilityRole="button"
+                    onPress={() => router.push('/(tabs)/transactions')}
+                    style={[
+                      styles.txRow,
+                      idx > 0 ? { borderTopColor: tokens.sheetBorder, borderTopWidth: 1 } : null,
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.txIconCircle,
+                        { backgroundColor: tokens.sheetBg, borderRadius: radii.full },
+                      ]}
+                    >
+                      <TxIcon size={16} color={amountColor} strokeWidth={2.1} />
+                    </View>
+                    <View style={styles.txInfo}>
+                      <Text
+                        style={[styles.txTitle, { color: tokens.sheetTextPrimary }]}
+                        numberOfLines={1}
+                      >
+                        {tx.merchantName || tx.note || catLabel}
+                      </Text>
+                      <Text
+                        style={[styles.txMeta, { color: tokens.sheetTextSecondary }]}
+                        numberOfLines={1}
+                      >
+                        {catLabel} · {walletLabel}
+                      </Text>
+                    </View>
+                    <Text style={[styles.txAmount, { color: amountColor }]}>
+                      {isBalanceVisible
+                        ? `${sign}${formatMoney(tx.amountMinor, tx.currencyCode)}`
+                        : DEFAULT_BALANCE_MASK}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
         </View>
-      )}
+      </ScrollView>
 
       <ReminderOptInModal
         visible={showReminderOptIn}
@@ -718,15 +997,90 @@ export default function HomeScreen() {
           setReminderPromptDismissed(true);
         }}
       />
-    </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   scroll: { flex: 1 },
   content: {
     gap: spacing.md,
-    paddingBottom: 96,
+  },
+  topAtmosphere: {
+    paddingTop: spacing.xs,
+    gap: spacing.md,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  headerLeftGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexShrink: 1,
+  },
+  avatarButton: {
+    width: TOUCH_TARGET_MIN_PX,
+    height: TOUCH_TARGET_MIN_PX,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitials: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 15,
+  },
+  workspacePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: TOUCH_TARGET_MIN_PX,
+    maxWidth: 136,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+  },
+  workspacePillText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 13,
+    flexShrink: 1,
+  },
+  headerRightGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  streakPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 38,
+    paddingHorizontal: 10,
+    borderWidth: 1,
+  },
+  streakText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  roundIconBtn: {
+    width: 40,
+    height: 40,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  bellDot: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 7,
+    height: 7,
+    borderRadius: 9999,
   },
   tickerStrip: {
     flexDirection: 'row',
@@ -738,108 +1092,125 @@ const styles = StyleSheet.create({
   },
   tickerItem: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 12,
+    fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
-  heroCard: {
-    borderWidth: 1,
-    gap: spacing.md,
-  },
-  heroTopRow: {
+  heroBand: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 12,
+    alignItems: 'center',
+    paddingLeft: spacing.md,
+    gap: spacing.sm,
   },
-  balanceCol: {
+  heroLeft: {
     flex: 1,
-    gap: 4,
+    gap: 8,
+    paddingVertical: 6,
   },
   heroLabel: {
     fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 13,
-    fontWeight: '500',
   },
-  breakdownRow: {
+  heroCtaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
-    minHeight: 32,
+    gap: 8,
+    marginTop: 6,
   },
-  breakdownLink: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  eyeButton: {
-    width: TOUCH_TARGET_MIN_PX,
-    height: TOUCH_TARGET_MIN_PX,
-    borderWidth: 1,
-    justifyContent: 'center',
+  heroPrimaryPill: {
+    minHeight: 44,
+    paddingHorizontal: 18,
+    flexDirection: 'row',
     alignItems: 'center',
-  },
-  safeBox: {
-    borderTopWidth: 1,
-    paddingTop: spacing.sm,
     gap: 6,
   },
-  safeHeaderRow: {
+  heroPrimaryText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 14,
+  },
+  heroSecondaryPill: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  heroSecondaryText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 13,
+  },
+  walletPeekTab: {
+    width: 58,
+    minHeight: 96,
+    borderTopLeftRadius: 22,
+    borderBottomLeftRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingLeft: 4,
+    elevation: 4,
+  },
+  walletPeekCount: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 14,
+    color: '#FFFFFF',
+    fontVariant: ['tabular-nums'],
+  },
+  carouselBlock: {
+    gap: 10,
+  },
+  carouselScrollContent: {
+    paddingHorizontal: spacing.md,
+    gap: spacing.sm,
+  },
+  summaryCard: {
+    borderWidth: 1,
+    padding: spacing.md,
+    gap: 8,
+    justifyContent: 'center',
+  },
+  cardTopLine: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  daysCaption: {
+  cardEyebrow: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 13,
+  },
+  cardDateRange: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 11,
+  },
+  bigCountText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 22,
+  },
+  cardCaption: {
     fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 12,
-    fontVariant: ['tabular-nums'],
   },
   progressTrack: {
-    height: 6,
+    height: 7,
+    width: '100%',
     overflow: 'hidden',
     marginTop: 2,
   },
   progressFill: {
     height: '100%',
   },
-  quickActionsRow: {
-    flexDirection: 'row',
-    gap: TOUCH_TARGET_GAP_MIN_PX,
-    marginTop: 2,
-  },
-  quickActionPill: {
-    flex: 1,
-    minHeight: TOUCH_TARGET_MIN_PX,
+  dotsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingHorizontal: 8,
+    gap: 6,
   },
-  quickActionText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  shortcutRow: {
-    flexDirection: 'row',
-    gap: TOUCH_TARGET_GAP_MIN_PX,
-  },
-  shortcutCard: {
-    flex: 1,
-    minHeight: TOUCH_TARGET_MIN_PX + 8,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  shortcutText: {
-    flex: 1,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 13,
-    fontWeight: '600',
+  dot: {
+    height: 6,
+    borderRadius: 9999,
   },
   bannerCard: {
+    marginHorizontal: spacing.md,
     borderWidth: 1,
     padding: spacing.md,
     gap: 8,
@@ -847,12 +1218,10 @@ const styles = StyleSheet.create({
   bannerTitle: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 14,
-    fontWeight: '700',
   },
   bannerSubtitle: {
     fontFamily: 'PlusJakartaSans_400Regular',
     fontSize: 13,
-    lineHeight: 18,
   },
   bannerActions: {
     flexDirection: 'row',
@@ -860,51 +1229,90 @@ const styles = StyleSheet.create({
   },
   bannerPillBtn: {
     minHeight: TOUCH_TARGET_MIN_PX,
-    paddingHorizontal: 18,
-    alignSelf: 'flex-start',
+    paddingHorizontal: 16,
     justifyContent: 'center',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
   },
   bannerBtnText: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 13,
-    fontWeight: '700',
   },
-  sectionHeader: {
+  whiteSheetContainer: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    paddingHorizontal: spacing.md,
+    paddingTop: 12,
+    paddingBottom: spacing.lg,
+    gap: spacing.sm,
+    minHeight: 280,
+  },
+  sheetDragHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 9999,
+    backgroundColor: '#D4D4D8',
+    alignSelf: 'center',
+    marginBottom: 4,
+  },
+  sheetHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  sheetTitle: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 17,
+  },
+  sheetViewAllBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 2,
-  },
-  sectionTitle: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  linkBtn: {
     minHeight: TOUCH_TARGET_MIN_PX,
-    justifyContent: 'center',
-    paddingHorizontal: 6,
+    gap: 2,
+    paddingLeft: 8,
   },
-  linkText: {
+  sheetViewAllText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 13,
-    fontWeight: '600',
   },
-  listCard: {
-    borderWidth: 1,
+  sheetListCard: {
     overflow: 'hidden',
+  },
+  sheetEmptyBox: {
+    padding: spacing.lg,
+    alignItems: 'center',
+    gap: 8,
+  },
+  sheetEmptyTitle: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 15,
+    textAlign: 'center',
+  },
+  sheetEmptyDesc: {
+    fontFamily: 'PlusJakartaSans_400Regular',
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: 'center',
+  },
+  sheetEmptyCta: {
+    minHeight: TOUCH_TARGET_MIN_PX,
+    paddingHorizontal: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 6,
   },
   txRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.sm,
     paddingHorizontal: spacing.md,
-    paddingVertical: 14,
-    gap: 12,
-    minHeight: 62,
+    paddingVertical: 13,
   },
   txIconCircle: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -915,7 +1323,6 @@ const styles = StyleSheet.create({
   txTitle: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 14,
-    fontWeight: '600',
   },
   txMeta: {
     fontFamily: 'PlusJakartaSans_400Regular',
@@ -924,7 +1331,6 @@ const styles = StyleSheet.create({
   txAmount: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 14,
-    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
 });

@@ -104,6 +104,22 @@ describe('@kirafin/core Android bank notification parser', () => {
       expectedAmount: 95_000,
     },
     {
+      provider: 'ShopeePay',
+      packageName: 'com.shopee.id.pay',
+      title: 'ShopeePay',
+      body: 'Transfer ke SeaBank Widi sebesar Rp250.000 berhasil',
+      expectedType: 'expense',
+      expectedAmount: 250_000,
+    },
+    {
+      provider: 'SeaBank',
+      packageName: 'id.co.bankbkemobile.digitalbank',
+      title: 'SeaBank',
+      body: 'Transfer masuk Rp250.000 dari ShopeePay ke rekening Anda berhasil',
+      expectedType: 'income',
+      expectedAmount: 250_000,
+    },
+    {
       provider: 'LinkAja',
       packageName: 'com.telkom.mwallet',
       title: 'LinkAja',

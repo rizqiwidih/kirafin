@@ -52,12 +52,15 @@ export async function isBiometricEnrolled(): Promise<boolean> {
   return LocalAuthentication.isEnrolledAsync();
 }
 
-export async function authenticateBiometric(promptMessage: string): Promise<boolean> {
+export async function authenticateBiometric(
+  promptMessage: string,
+  cancelLabel = 'Gunakan PIN',
+): Promise<boolean> {
   const enrolled = await isBiometricEnrolled();
   if (!enrolled) return false;
   const result = await LocalAuthentication.authenticateAsync({
     promptMessage,
-    cancelLabel: 'Use PIN',
+    cancelLabel,
     disableDeviceFallback: true,
   });
   return result.success;

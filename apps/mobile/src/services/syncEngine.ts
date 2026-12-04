@@ -1,25 +1,38 @@
 import {
+  generateUuidV7,
+  type Locale,
+  type LocaleMode,
+  type MemberRole,
   mapRecordToCamelCase,
   type SyncOutboxMutation,
   shouldAcceptIncomingRecord,
+  type ThemeMode,
+  type TonePersona,
+  type WorkspaceType,
 } from '@kirafin/core';
-import type { RealtimeChannel } from '@supabase/supabase-js';
+import type { RealtimeChannel, SupabaseClient, User } from '@supabase/supabase-js';
 import { eq } from 'drizzle-orm';
 import { getMobileDb, getMobileSqlite } from '../db/client';
 import { mobileRepository } from '../db/repository';
 import {
+  allocationPocketsTable,
   autoCategoryRulesTable,
+  billsSubscriptionsTable,
   budgetsTable,
   categoriesTable,
+  debtPaymentsTable,
   debtsReceivablesTable,
+  goalsTable,
+  investmentHoldingsTable,
   syncCursorsTable,
   syncOutboxTable,
+  transactionSplitsTable,
   transactionsTable,
   walletGroupsTable,
   walletsTable,
   workspacesTable,
 } from '../db/schema';
-import { useSyncStore } from '../stores';
+import { usePreferencesStore, useSessionStore, useSyncStore } from '../stores';
 import {
   type PushOutboxResult,
   runOutboxPushWithTransport,
@@ -35,10 +48,51 @@ const SYNC_TABLES = [
   'wallets',
   'categories',
   'transactions',
+  'transaction_splits',
   'budgets',
   'auto_category_rules',
   'debts_receivables',
+  'debt_payments',
+  'investment_holdings',
+  'goals',
+  'bills_subscriptions',
+  'allocation_pockets',
 ] as const;
+
+let activeSyncPromise: Promise<{ restoredCloudCount: number }> | null = null;
+
+function prepareOutgoingPayload(
+  tableName: string,
+  snakePayload: Record<string, unknown>,
+): Record<string, unknown> {
+  const out = { ...snakePayload };
+  if (tableName === 'bills_subscriptions' && 'remind_days_before_json' in out) {
+    const rawJson = String(out.remind_days_before_json ?? '[3,1]');
+    try {
+      out.remind_days_before = JSON.parse(rawJson) as number[];
+    } catch {
+      out.remind_days_before = [3, 1];
+    }
+    delete out.remind_days_before_json;
+  }
+  return out;
+}
+
+function normalizeIncomingCamelRecord(
+  tableName: string,
+  camel: Record<string, unknown>,
+): Record<string, unknown> {
+  if (tableName === 'bills_subscriptions') {
+    const remind = camel.remindDaysBefore;
+    if (Array.isArray(remind)) {
+      camel.remindDaysBeforeJson = JSON.stringify(remind);
+    } else if (typeof camel.remindDaysBeforeJson !== 'string') {
+      camel.remindDaysBeforeJson = '[3,1]';
+    }
+    delete camel.remindDaysBefore;
+  }
+  return camel;
+}
 
 export function createSupabaseRestTransport(): SyncTransport | null {
   const client = getMobileSupabase();
@@ -46,9 +100,10 @@ export function createSupabaseRestTransport(): SyncTransport | null {
 
   return {
     async upsertRow(tableName, snakePayload) {
+      const cleanPayload = prepareOutgoingPayload(tableName, snakePayload);
       const { error, status } = await client
         .from(tableName)
-        .upsert(snakePayload, { onConflict: 'id' });
+        .upsert(cleanPayload, { onConflict: 'id' });
       if (!error) return { ok: true, status: status || 200 };
       return { ok: false, status: status || 500, errorMessage: error.message };
     },
@@ -69,11 +124,204 @@ export function createSupabaseRestTransport(): SyncTransport | null {
   };
 }
 
+async function getAuthenticatedCloudUser(client: SupabaseClient): Promise<User | null> {
+  try {
+    const sessionRes = await client.auth.getSession();
+    const sessionUser = sessionRes.data.session?.user;
+    if (sessionUser) return sessionUser;
+    const userRes = await client.auth.getUser();
+    return userRes.data.user ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function syncUserProfileWithCloud(client: SupabaseClient, user: User): Promise<void> {
+  const prefs = usePreferencesStore.getState();
+  const nowIso = new Date().toISOString();
+
+  const { data: cloudProfile } = await client
+    .from('user_profiles')
+    .select('*')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  if (cloudProfile) {
+    const cloudName = String(cloudProfile.display_name ?? '').trim();
+    if (!prefs.nickname.trim() && cloudName && cloudName !== 'Member') {
+      prefs.setNickname(cloudName);
+    }
+    const cloudTheme = cloudProfile.theme_mode as ThemeMode | undefined;
+    if (cloudTheme && !prefs.hasCompletedOnboarding) {
+      prefs.setThemeMode(cloudTheme);
+    }
+    const cloudTone = cloudProfile.tone_persona as TonePersona | undefined;
+    if (cloudTone && !prefs.hasCompletedOnboarding) {
+      prefs.setTonePersona(cloudTone);
+    }
+    const cloudLocaleMode = cloudProfile.locale_mode as LocaleMode | undefined;
+    if (cloudLocaleMode && !prefs.hasCompletedOnboarding) {
+      const nextLocale: Locale = cloudLocaleMode === 'en' ? 'en' : 'id';
+      prefs.setLocaleMode(cloudLocaleMode, nextLocale);
+    }
+    return;
+  }
+
+  const displayName =
+    prefs.nickname.trim() ||
+    (user.user_metadata?.display_name as string | undefined) ||
+    (user.user_metadata?.full_name as string | undefined) ||
+    user.email?.split('@')[0] ||
+    'Member';
+
+  await client.from('user_profiles').upsert(
+    {
+      id: user.id,
+      display_name: displayName,
+      avatar_url: (user.user_metadata?.avatar_url as string | undefined) ?? null,
+      locale_mode: prefs.localeMode,
+      tone_persona: prefs.tonePersona,
+      theme_mode: prefs.themeMode,
+      gamification_enabled: prefs.gamificationEnabled,
+      updated_at: nowIso,
+    },
+    { onConflict: 'id' },
+  );
+}
+
+export async function pushUserProfileToCloud(): Promise<void> {
+  const client = getMobileSupabase();
+  if (!client) return;
+  const user = await getAuthenticatedCloudUser(client);
+  if (!user) return;
+  const prefs = usePreferencesStore.getState();
+  const displayName =
+    prefs.nickname.trim() ||
+    (user.user_metadata?.display_name as string | undefined) ||
+    user.email?.split('@')[0] ||
+    'Member';
+
+  await client.from('user_profiles').upsert(
+    {
+      id: user.id,
+      display_name: displayName,
+      avatar_url: (user.user_metadata?.avatar_url as string | undefined) ?? null,
+      locale_mode: prefs.localeMode,
+      tone_persona: prefs.tonePersona,
+      theme_mode: prefs.themeMode,
+      gamification_enabled: prefs.gamificationEnabled,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'id' },
+  );
+}
+
+export async function ensureCloudWorkspaceProvisioned(workspaceId: string): Promise<{
+  authenticated: boolean;
+  provisioned: boolean;
+}> {
+  const client = getMobileSupabase();
+  if (!client) return { authenticated: false, provisioned: false };
+
+  const user = await getAuthenticatedCloudUser(client);
+  if (!user) return { authenticated: false, provisioned: false };
+
+  mobileRepository.rebindOfflineUserToAuthenticatedUser(user.id);
+  await syncUserProfileWithCloud(client, user);
+
+  const db = getMobileDb();
+  const localWs = db
+    .select()
+    .from(workspacesTable)
+    .where(eq(workspacesTable.id, workspaceId))
+    .get();
+  if (!localWs) {
+    return { authenticated: true, provisioned: false };
+  }
+
+  const { data: existingMember } = await client
+    .from('workspace_members')
+    .select('id, role')
+    .eq('workspace_id', workspaceId)
+    .eq('user_id', user.id)
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (existingMember) {
+    return { authenticated: true, provisioned: true };
+  }
+
+  const { data: existingWs } = await client
+    .from('workspaces')
+    .select('id, created_by')
+    .eq('id', workspaceId)
+    .maybeSingle();
+
+  if (!existingWs) {
+    const { error: wsErr } = await client.from('workspaces').upsert(
+      {
+        id: localWs.id,
+        name: localWs.name,
+        type: localWs.type,
+        base_currency: localWs.baseCurrency,
+        payday_day: localWs.paydayDay,
+        payday_weekend_shift: localWs.paydayWeekendShift,
+        budget_needs_pct: localWs.budgetNeedsPct,
+        budget_wants_pct: localWs.budgetWantsPct,
+        budget_savings_pct: localWs.budgetSavingsPct,
+        emergency_fund_months: localWs.emergencyFundMonths,
+        created_by: user.id,
+        created_at: localWs.createdAt,
+        updated_at: localWs.updatedAt,
+        deleted_at: localWs.deletedAt,
+        version: localWs.version,
+        updated_by_device_id: localWs.updatedByDeviceId,
+      },
+      { onConflict: 'id' },
+    );
+    if (wsErr) {
+      return { authenticated: true, provisioned: false };
+    }
+  }
+
+  const nowIso = new Date().toISOString();
+  const { error: memberErr } = await client.from('workspace_members').upsert(
+    {
+      id: generateUuidV7(),
+      workspace_id: workspaceId,
+      user_id: user.id,
+      role: 'admin',
+      joined_at: nowIso,
+      updated_at: nowIso,
+      deleted_at: null,
+    },
+    { onConflict: 'workspace_id,user_id' },
+  );
+
+  return { authenticated: true, provisioned: !memberErr };
+}
+
 export async function syncActiveWorkspaceMobile(workspaceId: string): Promise<void> {
   const transport = createSupabaseRestTransport();
   if (!transport) {
     useSyncStore.getState().setSyncStatus('offline', null);
     return;
+  }
+
+  const client = getMobileSupabase();
+  if (client) {
+    const user = await getAuthenticatedCloudUser(client);
+    if (!user) {
+      useSyncStore.getState().setSyncStatus('offline', null);
+      return;
+    }
+    const prov = await ensureCloudWorkspaceProvisioned(workspaceId);
+    if (!prov.provisioned) {
+      useSyncStore
+        .getState()
+        .setSyncStatus('error', 'Menunggu penyelarasan keanggotaan workspace di cloud.');
+      return;
+    }
   }
 
   const db = getMobileDb();
@@ -125,7 +373,7 @@ export async function syncActiveWorkspaceMobile(workspaceId: string): Promise<vo
 
       sqlite.withTransactionSync(() => {
         for (const rawSnake of rows) {
-          const camel = mapRecordToCamelCase(rawSnake);
+          const camel = normalizeIncomingCamelRecord(tableName, mapRecordToCamelCase(rawSnake));
           const id = String(camel.id ?? '');
           const incomingMeta = {
             updatedAt: String(camel.updatedAt ?? ''),
@@ -191,6 +439,21 @@ export async function syncActiveWorkspaceMobile(workspaceId: string): Promise<vo
                 db.update(transactionsTable).set(record).where(eq(transactionsTable.id, id)).run();
               else db.insert(transactionsTable).values(record).run();
             }
+          } else if (tableName === 'transaction_splits') {
+            const existing = db
+              .select()
+              .from(transactionSplitsTable)
+              .where(eq(transactionSplitsTable.id, id))
+              .get();
+            if (shouldAcceptIncomingRecord(existing, incomingMeta)) {
+              const record = camel as unknown as typeof transactionSplitsTable.$inferInsert;
+              if (existing)
+                db.update(transactionSplitsTable)
+                  .set(record)
+                  .where(eq(transactionSplitsTable.id, id))
+                  .run();
+              else db.insert(transactionSplitsTable).values(record).run();
+            }
           } else if (tableName === 'budgets') {
             const existing = db.select().from(budgetsTable).where(eq(budgetsTable.id, id)).get();
             if (shouldAcceptIncomingRecord(existing, incomingMeta)) {
@@ -229,6 +492,70 @@ export async function syncActiveWorkspaceMobile(workspaceId: string): Promise<vo
                   .run();
               else db.insert(debtsReceivablesTable).values(record).run();
             }
+          } else if (tableName === 'debt_payments') {
+            const existing = db
+              .select()
+              .from(debtPaymentsTable)
+              .where(eq(debtPaymentsTable.id, id))
+              .get();
+            if (shouldAcceptIncomingRecord(existing, incomingMeta)) {
+              const record = camel as unknown as typeof debtPaymentsTable.$inferInsert;
+              if (existing)
+                db.update(debtPaymentsTable).set(record).where(eq(debtPaymentsTable.id, id)).run();
+              else db.insert(debtPaymentsTable).values(record).run();
+            }
+          } else if (tableName === 'investment_holdings') {
+            const existing = db
+              .select()
+              .from(investmentHoldingsTable)
+              .where(eq(investmentHoldingsTable.id, id))
+              .get();
+            if (shouldAcceptIncomingRecord(existing, incomingMeta)) {
+              const record = camel as unknown as typeof investmentHoldingsTable.$inferInsert;
+              if (existing)
+                db.update(investmentHoldingsTable)
+                  .set(record)
+                  .where(eq(investmentHoldingsTable.id, id))
+                  .run();
+              else db.insert(investmentHoldingsTable).values(record).run();
+            }
+          } else if (tableName === 'goals') {
+            const existing = db.select().from(goalsTable).where(eq(goalsTable.id, id)).get();
+            if (shouldAcceptIncomingRecord(existing, incomingMeta)) {
+              const record = camel as unknown as typeof goalsTable.$inferInsert;
+              if (existing) db.update(goalsTable).set(record).where(eq(goalsTable.id, id)).run();
+              else db.insert(goalsTable).values(record).run();
+            }
+          } else if (tableName === 'bills_subscriptions') {
+            const existing = db
+              .select()
+              .from(billsSubscriptionsTable)
+              .where(eq(billsSubscriptionsTable.id, id))
+              .get();
+            if (shouldAcceptIncomingRecord(existing, incomingMeta)) {
+              const record = camel as unknown as typeof billsSubscriptionsTable.$inferInsert;
+              if (existing)
+                db.update(billsSubscriptionsTable)
+                  .set(record)
+                  .where(eq(billsSubscriptionsTable.id, id))
+                  .run();
+              else db.insert(billsSubscriptionsTable).values(record).run();
+            }
+          } else if (tableName === 'allocation_pockets') {
+            const existing = db
+              .select()
+              .from(allocationPocketsTable)
+              .where(eq(allocationPocketsTable.id, id))
+              .get();
+            if (shouldAcceptIncomingRecord(existing, incomingMeta)) {
+              const record = camel as unknown as typeof allocationPocketsTable.$inferInsert;
+              if (existing)
+                db.update(allocationPocketsTable)
+                  .set(record)
+                  .where(eq(allocationPocketsTable.id, id))
+                  .run();
+              else db.insert(allocationPocketsTable).values(record).run();
+            }
           }
         }
       });
@@ -245,25 +572,128 @@ export async function syncActiveWorkspaceMobile(workspaceId: string): Promise<vo
       db.insert(syncCursorsTable).values({ workspaceId, lastPulledAt: maxUpdatedAt }).run();
     }
 
-    const remaining = db
-      .select()
-      .from(syncOutboxTable)
-      .where(eq(syncOutboxTable.workspaceId, workspaceId))
-      .all().length;
+    const remaining = mobileRepository.countPendingOutbox();
     useSyncStore.getState().setPendingOutboxCount(remaining);
 
     if (pushResult.conflictCount > 0) {
       useSyncStore
         .getState()
-        .setSyncStatus('error', `${pushResult.conflictCount} sync conflict needs review.`);
+        .setSyncStatus(
+          'error',
+          `${pushResult.conflictCount} perubahan menunggu izin sinkronisasi.`,
+        );
+    } else if (pushResult.failedCount > 0) {
+      useSyncStore
+        .getState()
+        .setSyncStatus('error', `${pushResult.failedCount} perubahan tertunda jaringan.`);
     } else {
       useSyncStore.getState().markWorkspaceSynced(workspaceId, new Date().toISOString());
     }
   } catch (err) {
     useSyncStore
       .getState()
-      .setSyncStatus('error', err instanceof Error ? err.message : 'Sync failed.');
+      .setSyncStatus('error', err instanceof Error ? err.message : 'Sinkronisasi gagal.');
   }
+}
+
+export async function syncAllWorkspacesOnAuthChange(): Promise<{ restoredCloudCount: number }> {
+  if (activeSyncPromise) {
+    return activeSyncPromise;
+  }
+
+  activeSyncPromise = (async () => {
+    const client = getMobileSupabase();
+    if (!client) {
+      useSyncStore.getState().setSyncStatus('offline', null);
+      return { restoredCloudCount: 0 };
+    }
+
+    const user = await getAuthenticatedCloudUser(client);
+    if (!user) {
+      useSyncStore.getState().setSyncStatus('offline', null);
+      return { restoredCloudCount: 0 };
+    }
+
+    useSyncStore.getState().setSyncStatus('syncing', null);
+    mobileRepository.rebindOfflineUserToAuthenticatedUser(user.id);
+    await syncUserProfileWithCloud(client, user);
+
+    const { data: memberRows } = await client
+      .from('workspace_members')
+      .select('workspace_id, role')
+      .eq('user_id', user.id)
+      .is('deleted_at', null);
+
+    const cloudMemberships = (memberRows ?? []) as Array<{
+      workspace_id: string;
+      role: MemberRole;
+    }>;
+    let restoredCloudCount = 0;
+
+    if (cloudMemberships.length > 0) {
+      const wsIds = cloudMemberships.map((m) => m.workspace_id);
+      const { data: cloudWorkspaces } = await client
+        .from('workspaces')
+        .select('*')
+        .in('id', wsIds)
+        .is('deleted_at', null);
+
+      const cloudList = (cloudWorkspaces ?? []) as Record<string, unknown>[];
+      const cloudIdSet = new Set(cloudList.map((w) => String(w.id)));
+
+      if (cloudList.length > 0) {
+        const localWorkspaces = mobileRepository.listWorkspaces();
+        for (const localWs of localWorkspaces) {
+          if (
+            !cloudIdSet.has(localWs.id) &&
+            mobileRepository.isWorkspaceEffectivelyEmpty(localWs.id)
+          ) {
+            mobileRepository.deleteLocalEmptyBootstrapWorkspace(localWs.id);
+          }
+        }
+
+        const roleByWsId = new Map(cloudMemberships.map((m) => [m.workspace_id, m.role]));
+        for (const rawWs of cloudList) {
+          const camelWs = mapRecordToCamelCase(
+            rawWs,
+          ) as unknown as typeof workspacesTable.$inferInsert;
+          const role = roleByWsId.get(camelWs.id) ?? 'admin';
+          mobileRepository.upsertLocalWorkspaceFromCloud(camelWs, role, user.id);
+          restoredCloudCount += 1;
+        }
+      }
+    }
+
+    const finalLocalWorkspaces = mobileRepository.listWorkspaces();
+    const roleMap = new Map(cloudMemberships.map((m) => [m.workspace_id, m.role]));
+    const mappedSummaries = finalLocalWorkspaces.map((ws) => ({
+      id: ws.id,
+      name: ws.name,
+      type: ws.type as WorkspaceType,
+      role: roleMap.get(ws.id) ?? 'admin',
+      baseCurrency: ws.baseCurrency,
+      paydayDay: ws.paydayDay,
+    }));
+
+    const currentActiveId = useSessionStore.getState().activeWorkspaceId;
+    const preferredId =
+      currentActiveId && mappedSummaries.some((w) => w.id === currentActiveId)
+        ? currentActiveId
+        : mappedSummaries[0]?.id;
+
+    useSessionStore.getState().setWorkspaces(mappedSummaries, preferredId);
+
+    for (const ws of mappedSummaries) {
+      await syncActiveWorkspaceMobile(ws.id);
+    }
+
+    useSyncStore.getState().setPendingOutboxCount(mobileRepository.countPendingOutbox());
+    return { restoredCloudCount };
+  })().finally(() => {
+    activeSyncPromise = null;
+  });
+
+  return activeSyncPromise;
 }
 
 export function subscribeToWorkspaceRealtime(

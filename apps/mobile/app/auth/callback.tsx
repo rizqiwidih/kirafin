@@ -1,5 +1,6 @@
 import { getUiCopy } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
+import { useQueryClient } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -7,11 +8,13 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { completeAuthFromUrl } from '../../src/services/authSession';
+import { syncAllWorkspacesOnAuthChange } from '../../src/services/syncEngine';
 import { usePreferencesStore } from '../../src/stores';
 
 export default function AuthCallbackScreen() {
   const { tokens } = useAppTheme();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const incomingUrl = Linking.useURL();
   const params = useLocalSearchParams<{
     code?: string;
@@ -55,6 +58,8 @@ export default function AuthCallbackScreen() {
 
       try {
         await completeAuthFromUrl(targetUrl);
+        await syncAllWorkspacesOnAuthChange();
+        await queryClient.invalidateQueries();
         if (!active) return;
         setStatus('success');
         const nextRoute = hasCompletedOnboarding ? '/(tabs)' : '/onboarding/security';
@@ -83,6 +88,7 @@ export default function AuthCallbackScreen() {
     params.error_description,
     params.token_hash,
     params.type,
+    queryClient,
     router,
   ]);
 

@@ -4,6 +4,7 @@ export type EmoneyNfcErrorCode =
   | 'ERR_NFC_DISABLED'
   | 'ERR_NFC_UNSUPPORTED'
   | 'ERR_TAG_LOST'
+  | 'ERR_FLAZZ_GEN1_ENCRYPTED'
   | 'ERR_UNSUPPORTED_CARD'
   | 'ERR_NFC_READ';
 
@@ -75,6 +76,9 @@ export function classifyNfcError(err: unknown): EmoneyNfcErrorCode {
     upper.includes('TERLEPAS')
   ) {
     return 'ERR_TAG_LOST';
+  }
+  if (upper.includes('ERR_FLAZZ_GEN1_ENCRYPTED') || upper.includes('FLAZZ_GEN1_ENCRYPTED')) {
+    return 'ERR_FLAZZ_GEN1_ENCRYPTED';
   }
   if (
     upper.includes('ERR_UNSUPPORTED_CARD') ||

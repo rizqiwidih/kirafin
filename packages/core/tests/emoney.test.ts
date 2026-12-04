@@ -139,6 +139,9 @@ describe('Indonesian NFC e-money APDU & FeliCa decoders', () => {
     ).toBe(0);
 
     expect(classifyNfcError(new Error('ERR_TAG_LOST: Tag was lost'))).toBe('ERR_TAG_LOST');
+    expect(
+      classifyNfcError(new Error('ERR_FLAZZ_GEN1_ENCRYPTED: Legacy BCA Flazz Gen 1 detected')),
+    ).toBe('ERR_FLAZZ_GEN1_ENCRYPTED');
     expect(classifyNfcError(new Error('ERR_UNSUPPORTED_CARD: Unsupported card'))).toBe(
       'ERR_UNSUPPORTED_CARD',
     );

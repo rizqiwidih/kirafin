@@ -161,6 +161,21 @@ export default function OnboardingCarouselScreen() {
             {isLastSlide ? copy.onboarding.startNow : copy.common.next}
           </Text>
         </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            void triggerHaptic('light');
+            router.push('/(auth)/login');
+          }}
+          style={styles.existingCloudBtn}
+        >
+          <Text style={[styles.existingCloudText, { color: darkTheme.textSecondary }]}>
+            {locale === 'id'
+              ? 'Sudah punya akun cloud? Masuk & pulihkan data'
+              : 'Already have a cloud account? Sign in & restore'}
+          </Text>
+        </Pressable>
       </View>
     </SafeAreaView>
   );
@@ -247,5 +262,16 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 16,
     lineHeight: 22,
+  },
+  existingCloudBtn: {
+    minHeight: TOUCH_TARGET_MIN_PX,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+  },
+  existingCloudText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 13,
+    textAlign: 'center',
   },
 });

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyStateCard, ErrorStateCard, LoadingStateCard } from '../../src/components/StateViews';
 import { WhiteBottomSheet } from '../../src/components/WhiteBottomSheet';
 import { mobileRepository } from '../../src/db/repository';
@@ -36,6 +37,7 @@ const FILTER_LABELS: Record<FilterKind, { readonly id: string; readonly en: stri
 
 export default function TransactionsScreen() {
   const { tokens } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const activeRole = useSessionStore((s) => s.activeRole);
@@ -111,13 +113,24 @@ export default function TransactionsScreen() {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: tokens.bg }]}>
+    <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: tokens.bg }]}>
       <View
         style={[
           styles.controlsBox,
           { padding: spacing.md, borderBottomColor: tokens.borderSubtle },
         ]}
       >
+        <Text
+          style={{
+            fontFamily: 'PlusJakartaSans_700Bold',
+            fontSize: 22,
+            letterSpacing: -0.4,
+            color: tokens.textPrimary,
+            marginBottom: 4,
+          }}
+        >
+          {copy.home.recentTransactions}
+        </Text>
         <View
           style={[
             styles.searchWrap,
@@ -175,7 +188,12 @@ export default function TransactionsScreen() {
         </ScrollView>
       </View>
 
-      <ScrollView contentContainerStyle={[styles.listContent, { padding: spacing.md }]}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.listContent,
+          { padding: spacing.md, paddingBottom: Math.max(108, insets.bottom + 94) },
+        ]}
+      >
         {transactionsQuery.isLoading ? (
           <LoadingStateCard label={copy.common.loadingData} />
         ) : transactionsQuery.error ? (
@@ -356,7 +374,7 @@ export default function TransactionsScreen() {
           </View>
         ) : null}
       </WhiteBottomSheet>
-    </View>
+    </SafeAreaView>
   );
 }
 

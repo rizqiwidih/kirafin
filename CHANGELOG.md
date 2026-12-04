@@ -14,6 +14,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Mobile `v1.0.2` Releases & Cloud Sync / NFC / UI Redesign:
+  - Fixed BCA Flazz Gen 2 AID/APDU (`A0000000180F0000018001`, `00B081008E`, `8032`/`805C`) plus TapCash/Mandiri/BRIZZI/JakCard/MegaCash chip readers and added explicit legacy Flazz Gen 1 encrypted chip detection (`ERR_FLAZZ_GEN1_ENCRYPTED`) with inline manual balance save in `scan-emoney.tsx`.
+  - Eliminated 8-15s PIN creation freeze on Android via native Kotlin `KirafinCrypto` (`PBKDF2WithHmacSHA256`, `100_000` iterations in `<15ms`) with `pbkdf2Async` fallback.
+  - Repaired ShopeePay -> SeaBank Android notification capture (`com.shopee.id.pay`, `id.co.seabank.android`, expanded transfer keywords, builtin alias rehydration, auto-matching & auto-creation of provider wallets, 15-minute internal transfer merge, and simplified grouped Indonesian provider UI in `notifications/rules.tsx`).
+  - Repaired Cloud Workspace Sync, Clear-Data Restore & Kira AI Admin Provisioning (`syncEngine.ts`, `repository.ts`, `(auth)/login.tsx`, `ai/settings.tsx`): rebound `offline-local-user` records to `auth.uid()`, provisioned `user_profiles` + `workspaces` + `workspace_members`, synced all 14 ledger tables, added cloud workspace discovery & empty placeholder pruning on re-login, and added Sync Status + manual Sync Now controls plus onboarding Cloud Login shortcut.
+  - Redesigned Home, Wallets & Floating Capsule Navigation (`(tabs)/_layout.tsx`, `index.tsx`, `wallets.tsx`, `menu.tsx`, `WalletCardPreview.tsx`): added 5-slot floating pill dock (`Beranda`, `Dompet`, `+`, `Anggaran`, `Menu`), removed the confusing `pendingOutboxCount` badge, added Hero right-edge colored Wallet Peek Tab + swipeable summary carousel + docked white Transaction & Activity sheets with 4 circular quick buttons, and aligned Indonesian copy across tabs and sub-screens.
+
 - Mobile Onboarding PIN, Auth Deep Links, Bottom Sheet Portal & Clipped Copy (`1.0.1`):
   - Rebuilt `WhiteBottomSheet.tsx` with React Native `<Modal transparent statusBarTranslucent>` + `<GestureHandlerRootView>` + inline `@gorhom/bottom-sheet` `<BottomSheet>` (`enableDynamicSizing={false}`) so `ReminderOptInModal` (`Lanjut` on onboarding) and all `transparentModal` sheets present reliably on Android.
   - Switched mobile PIN hashing/verification to non-blocking `pbkdf2Async` (`100_000` iterations, `asyncTick: 10`), added loading feedback, Back navigation, `mode=manage` PIN/Biometrics settings, prevented background auto-lock during active onboarding, and repaired workspace bootstrap on PIN reset.

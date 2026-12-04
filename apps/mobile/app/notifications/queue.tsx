@@ -12,11 +12,13 @@ import {
   usePendingDraftsQuery,
   useWalletsQuery,
 } from '../../src/hooks/useLedgerData';
-import { useSessionStore } from '../../src/stores';
+import { usePreferencesStore, useSessionStore } from '../../src/stores';
 
 export default function NotificationDraftQueueScreen() {
   const { tokens } = useAppTheme();
   const router = useRouter();
+  const locale = usePreferencesStore((s) => s.resolvedLocale);
+  const isId = locale === 'id';
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const userId = useSessionStore((s) => s.user.id);
   const invalidate = useInvalidateWorkspace();
@@ -54,7 +56,9 @@ export default function NotificationDraftQueueScreen() {
   if (draftsQuery.isLoading) {
     return (
       <View style={[styles.container, { backgroundColor: tokens.bg }]}>
-        <LoadingStateCard label="Loading notification drafts..." />
+        <LoadingStateCard
+          label={isId ? 'Memuat antrean draf notifikasi...' : 'Loading notification drafts...'}
+        />
       </View>
     );
   }
@@ -63,12 +67,13 @@ export default function NotificationDraftQueueScreen() {
     return (
       <View style={[styles.container, { backgroundColor: tokens.bg }]}>
         <ErrorStateCard
-          title="Unable to load draft queue"
+          title={isId ? 'Gagal memuat antrean draf' : 'Unable to load draft queue'}
           cause={
             draftsQuery.error instanceof Error
               ? draftsQuery.error.message
               : 'Local database query failed.'
           }
+          retryLabel={isId ? 'Coba Lagi' : 'Retry'}
           onRetry={() => void draftsQuery.refetch()}
         />
       </View>
@@ -82,9 +87,13 @@ export default function NotificationDraftQueueScreen() {
     >
       {drafts.length === 0 ? (
         <EmptyStateCard
-          title="No pending notification drafts"
-          cause="Incoming bank or e-wallet notifications queued for confirmation appear here."
-          actionLabel="Notification Rules"
+          title={isId ? 'Belum ada draf notifikasi tertunda' : 'No pending notification drafts'}
+          cause={
+            isId
+              ? 'Notifikasi bank atau e-wallet yang menunggu konfirmasi akan muncul di sini.'
+              : 'Incoming bank or e-wallet notifications queued for confirmation appear here.'
+          }
+          actionLabel={isId ? 'Aturan Notifikasi' : 'Notification Rules'}
           onAction={() => router.push('/notifications/rules')}
         />
       ) : (
@@ -109,8 +118,15 @@ export default function NotificationDraftQueueScreen() {
                 </Text>
               </View>
               <Text style={[styles.meta, { color: tokens.textSecondary }]}>
-                {draft.parsedType} | {draft.packageName}
-                {cat ? ` | Suggested: ${cat.name}` : ''}
+                {draft.parsedType === 'income'
+                  ? isId
+                    ? 'Masuk'
+                    : 'Income'
+                  : isId
+                    ? 'Keluar'
+                    : 'Expense'}{' '}
+                | {draft.packageName}
+                {cat ? ` | ${isId ? 'Saran' : 'Suggested'}: ${cat.name}` : ''}
               </Text>
               <Text numberOfLines={2} style={[styles.rawBody, { color: tokens.textMuted }]}>
                 {draft.rawBody}
@@ -158,7 +174,9 @@ export default function NotificationDraftQueueScreen() {
                     { backgroundColor: tokens.surfaceElevated, borderColor: tokens.borderControl },
                   ]}
                 >
-                  <Text style={[styles.actionBtnText, { color: tokens.textPrimary }]}>Dismiss</Text>
+                  <Text style={[styles.actionBtnText, { color: tokens.textPrimary }]}>
+                    {isId ? 'Abaikan' : 'Dismiss'}
+                  </Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
@@ -169,7 +187,7 @@ export default function NotificationDraftQueueScreen() {
                   ]}
                 >
                   <Text style={[styles.actionBtnText, { color: tokens.onAccent }]}>
-                    Confirm & Save
+                    {isId ? 'Konfirmasi & Simpan' : 'Confirm & Save'}
                   </Text>
                 </Pressable>
               </View>

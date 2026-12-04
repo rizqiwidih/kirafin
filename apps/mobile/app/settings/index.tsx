@@ -17,6 +17,7 @@ import { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { UpdateAvailableSheet } from '../../src/components/UpdateAvailableSheet';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
+import { pushUserProfileToCloud } from '../../src/services/syncEngine';
 import {
   checkForAppUpdate,
   getInstalledAppVersion,
@@ -204,6 +205,7 @@ export default function SettingsHubScreen() {
               onPress={() => {
                 void triggerHaptic('success');
                 setNickname(nicknameDraft.trim());
+                void pushUserProfileToCloud();
               }}
               style={[
                 styles.saveNameBtn,
@@ -242,6 +244,7 @@ export default function SettingsHubScreen() {
                 onPress={() => {
                   void triggerHaptic('light');
                   setThemeMode(opt.key);
+                  void pushUserProfileToCloud();
                 }}
                 style={[
                   styles.segmentItem,

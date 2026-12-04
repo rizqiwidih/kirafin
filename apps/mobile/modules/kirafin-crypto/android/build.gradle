@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.kirafin.crypto'
+version = '0.1.0'
+
+android {
+  namespace 'app.kirafin.crypto'
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+}

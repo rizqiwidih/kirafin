@@ -229,6 +229,215 @@ export const mobileRepository = {
     return db.select().from(workspacesTable).where(isNull(workspacesTable.deletedAt)).all();
   },
 
+  rebindOfflineUserToAuthenticatedUser(authUserId: string) {
+    if (!authUserId || authUserId === 'offline-local-user') return;
+    const sqlite = getMobileSqlite();
+    const db = getMobileDb();
+    const nowIso = new Date().toISOString();
+
+    sqlite.withTransactionSync(() => {
+      db.update(workspacesTable)
+        .set({ createdBy: authUserId })
+        .where(eq(workspacesTable.createdBy, 'offline-local-user'))
+        .run();
+
+      db.update(transactionsTable)
+        .set({ createdBy: authUserId })
+        .where(eq(transactionsTable.createdBy, 'offline-local-user'))
+        .run();
+
+      db.update(workspaceInvitesTable)
+        .set({ createdBy: authUserId })
+        .where(eq(workspaceInvitesTable.createdBy, 'offline-local-user'))
+        .run();
+
+      const outboxRows = db.select().from(syncOutboxTable).all();
+      for (const row of outboxRows) {
+        if (row.payloadJson.includes('offline-local-user') || row.lastError) {
+          const parsed = JSON.parse(row.payloadJson) as Record<string, unknown>;
+          if (parsed.createdBy === 'offline-local-user') {
+            parsed.createdBy = authUserId;
+          }
+          db.update(syncOutboxTable)
+            .set({
+              payloadJson: JSON.stringify(parsed),
+              retryCount: 0,
+              lastError: null,
+            })
+            .where(eq(syncOutboxTable.mutationId, row.mutationId))
+            .run();
+        }
+      }
+
+      const localWorkspaces = db
+        .select()
+        .from(workspacesTable)
+        .where(isNull(workspacesTable.deletedAt))
+        .all();
+      for (const ws of localWorkspaces) {
+        const existingMember = db
+          .select()
+          .from(workspaceMembersTable)
+          .where(
+            and(
+              eq(workspaceMembersTable.workspaceId, ws.id),
+              eq(workspaceMembersTable.userId, authUserId),
+            ),
+          )
+          .get();
+        if (!existingMember) {
+          db.insert(workspaceMembersTable)
+            .values({
+              id: generateUuidV7(),
+              workspaceId: ws.id,
+              userId: authUserId,
+              role: 'admin',
+              joinedAt: nowIso,
+              updatedAt: nowIso,
+              deletedAt: null,
+            })
+            .run();
+        }
+      }
+    });
+  },
+
+  isWorkspaceEffectivelyEmpty(workspaceId: string): boolean {
+    const db = getMobileDb();
+    const txCount = db
+      .select()
+      .from(transactionsTable)
+      .where(
+        and(eq(transactionsTable.workspaceId, workspaceId), isNull(transactionsTable.deletedAt)),
+      )
+      .all().length;
+    if (txCount > 0) return false;
+
+    const goalsCount = db
+      .select()
+      .from(goalsTable)
+      .where(and(eq(goalsTable.workspaceId, workspaceId), isNull(goalsTable.deletedAt)))
+      .all().length;
+    const billsCount = db
+      .select()
+      .from(billsSubscriptionsTable)
+      .where(
+        and(
+          eq(billsSubscriptionsTable.workspaceId, workspaceId),
+          isNull(billsSubscriptionsTable.deletedAt),
+        ),
+      )
+      .all().length;
+    const holdingsCount = db
+      .select()
+      .from(investmentHoldingsTable)
+      .where(
+        and(
+          eq(investmentHoldingsTable.workspaceId, workspaceId),
+          isNull(investmentHoldingsTable.deletedAt),
+        ),
+      )
+      .all().length;
+    const budgetsCount = db
+      .select()
+      .from(budgetsTable)
+      .where(and(eq(budgetsTable.workspaceId, workspaceId), isNull(budgetsTable.deletedAt)))
+      .all().length;
+    if (goalsCount > 0 || billsCount > 0 || holdingsCount > 0 || budgetsCount > 0) {
+      return false;
+    }
+
+    const wallets = db
+      .select()
+      .from(walletsTable)
+      .where(and(eq(walletsTable.workspaceId, workspaceId), isNull(walletsTable.deletedAt)))
+      .all();
+    if (wallets.length > 1) return false;
+    const onlyWallet = wallets[0];
+    if (!onlyWallet) return true;
+
+    const isDefaultName = onlyWallet.name === 'Dompet Utama' || onlyWallet.name === 'Main Cash';
+    return (
+      isDefaultName &&
+      onlyWallet.openingBalanceMinor === 0 &&
+      onlyWallet.cachedBalanceMinor === 0 &&
+      onlyWallet.institutionCode === null
+    );
+  },
+
+  deleteLocalEmptyBootstrapWorkspace(workspaceId: string) {
+    const sqlite = getMobileSqlite();
+    const db = getMobileDb();
+    sqlite.withTransactionSync(() => {
+      db.delete(syncOutboxTable).where(eq(syncOutboxTable.workspaceId, workspaceId)).run();
+      db.delete(syncCursorsTable).where(eq(syncCursorsTable.workspaceId, workspaceId)).run();
+      db.delete(notificationRulesTable)
+        .where(eq(notificationRulesTable.workspaceId, workspaceId))
+        .run();
+      db.delete(notificationDraftsTable)
+        .where(eq(notificationDraftsTable.workspaceId, workspaceId))
+        .run();
+      db.delete(workspaceMembersTable)
+        .where(eq(workspaceMembersTable.workspaceId, workspaceId))
+        .run();
+      db.delete(categoriesTable).where(eq(categoriesTable.workspaceId, workspaceId)).run();
+      db.delete(walletsTable).where(eq(walletsTable.workspaceId, workspaceId)).run();
+      db.delete(walletGroupsTable).where(eq(walletGroupsTable.workspaceId, workspaceId)).run();
+      db.delete(workspacesTable).where(eq(workspacesTable.id, workspaceId)).run();
+    });
+  },
+
+  upsertLocalWorkspaceFromCloud(
+    workspace: typeof workspacesTable.$inferInsert,
+    memberRole: MemberRole,
+    userId: string,
+  ) {
+    const sqlite = getMobileSqlite();
+    const db = getMobileDb();
+    const nowIso = new Date().toISOString();
+    sqlite.withTransactionSync(() => {
+      const existing = db
+        .select()
+        .from(workspacesTable)
+        .where(eq(workspacesTable.id, workspace.id))
+        .get();
+      if (existing) {
+        db.update(workspacesTable).set(workspace).where(eq(workspacesTable.id, workspace.id)).run();
+      } else {
+        db.insert(workspacesTable).values(workspace).run();
+      }
+
+      const existingMember = db
+        .select()
+        .from(workspaceMembersTable)
+        .where(
+          and(
+            eq(workspaceMembersTable.workspaceId, workspace.id),
+            eq(workspaceMembersTable.userId, userId),
+          ),
+        )
+        .get();
+      if (existingMember) {
+        db.update(workspaceMembersTable)
+          .set({ role: memberRole, updatedAt: nowIso, deletedAt: null })
+          .where(eq(workspaceMembersTable.id, existingMember.id))
+          .run();
+      } else {
+        db.insert(workspaceMembersTable)
+          .values({
+            id: generateUuidV7(),
+            workspaceId: workspace.id,
+            userId,
+            role: memberRole,
+            joinedAt: nowIso,
+            updatedAt: nowIso,
+            deletedAt: null,
+          })
+          .run();
+      }
+    });
+  },
+
   listWallets(params: { workspaceId: string; role: MemberRole; userId: string }) {
     const db = getMobileDb();
     if (params.role === 'child') {
@@ -1385,20 +1594,69 @@ export const mobileRepository = {
         ),
       )
       .all();
-    return rows.map((row) => ({
-      id: row.id,
-      packageName: row.packageName,
-      providerName: row.providerName,
-      defaultWalletId: row.defaultWalletId,
-      txType: row.txType as TxType,
-      amountRegex: row.amountRegex,
-      merchantRegex: row.merchantRegex,
-      includeKeywords: JSON.parse(row.includeKeywordsJson) as string[],
-      excludeKeywords: JSON.parse(row.excludeKeywordsJson) as string[],
-      isBuiltin: row.isBuiltin,
-      isEnabled: row.isEnabled,
-      deletedAt: row.deletedAt,
-    }));
+    const builtinById = new Map(
+      BUILTIN_INDONESIAN_NOTIFICATION_RULES.map((preset) => [
+        `${workspaceId}:${preset.id}`,
+        preset,
+      ]),
+    );
+    return rows.map((row) => {
+      const preset = row.isBuiltin ? builtinById.get(row.id) : undefined;
+      const storedIncludes = JSON.parse(row.includeKeywordsJson) as string[];
+      const storedExcludes = JSON.parse(row.excludeKeywordsJson) as string[];
+      return {
+        id: row.id,
+        packageName: row.packageName,
+        ...(preset?.packageAliases ? { packageAliases: preset.packageAliases } : {}),
+        providerName: row.providerName,
+        defaultWalletId: row.defaultWalletId,
+        txType: row.txType as TxType,
+        amountRegex: row.amountRegex,
+        merchantRegex: row.merchantRegex,
+        includeKeywords: preset
+          ? Array.from(new Set([...storedIncludes, ...preset.includeKeywords]))
+          : storedIncludes,
+        excludeKeywords: preset
+          ? Array.from(new Set([...storedExcludes, ...preset.excludeKeywords]))
+          : storedExcludes,
+        isBuiltin: row.isBuiltin,
+        isEnabled: row.isEnabled,
+        deletedAt: row.deletedAt,
+      };
+    });
+  },
+
+  setProviderNotificationPreferences(params: {
+    workspaceId: string;
+    providerName: string;
+    defaultWalletId?: string | null;
+    isEnabled?: boolean;
+  }) {
+    const db = getMobileDb();
+    const nowIso = new Date().toISOString();
+    const matching = db
+      .select()
+      .from(notificationRulesTable)
+      .where(
+        and(
+          eq(notificationRulesTable.workspaceId, params.workspaceId),
+          eq(notificationRulesTable.providerName, params.providerName),
+          isNull(notificationRulesTable.deletedAt),
+        ),
+      )
+      .all();
+    for (const row of matching) {
+      db.update(notificationRulesTable)
+        .set({
+          defaultWalletId:
+            params.defaultWalletId !== undefined ? params.defaultWalletId : row.defaultWalletId,
+          isEnabled: params.isEnabled !== undefined ? params.isEnabled : row.isEnabled,
+          updatedAt: nowIso,
+          version: row.version + 1,
+        })
+        .where(eq(notificationRulesTable.id, row.id))
+        .run();
+    }
   },
 
   upsertNotificationRule(params: {

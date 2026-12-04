@@ -9,7 +9,7 @@ import {
   validateTransactionSplits,
 } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_GAP_MIN_PX, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { CalculatorKeypad } from '../../src/components/CalculatorKeypad';
@@ -31,6 +31,10 @@ type EntryMode = 'expense' | 'income' | 'transfer' | 'split_bill';
 export default function QuickAddScreen() {
   const { tokens } = useAppTheme();
   const router = useRouter();
+  const { mode: paramMode, walletId: paramWalletId } = useLocalSearchParams<{
+    mode?: string;
+    walletId?: string;
+  }>();
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const userId = useSessionStore((s) => s.user.id);
   const locale = usePreferencesStore((s) => s.resolvedLocale);
@@ -47,9 +51,13 @@ export default function QuickAddScreen() {
   const recentTransactions = transactionsQuery.data ?? [];
   const rules = rulesQuery.data ?? [];
 
-  const [mode, setMode] = useState<EntryMode>('expense');
+  const initialMode: EntryMode =
+    paramMode === 'income' || paramMode === 'transfer' || paramMode === 'split_bill'
+      ? paramMode
+      : 'expense';
+  const [mode, setMode] = useState<EntryMode>(initialMode);
   const [expression, setExpression] = useState('');
-  const [selectedWalletId, setSelectedWalletId] = useState<string>('');
+  const [selectedWalletId, setSelectedWalletId] = useState<string>(paramWalletId ?? '');
   const [targetWalletId, setTargetWalletId] = useState<string>('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
   const [merchantName, setMerchantName] = useState('');

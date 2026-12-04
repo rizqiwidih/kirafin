@@ -1,39 +1,29 @@
 import { getUiCopy } from '@kirafin/core';
-import { breakpoints, radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
+import { radii, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { Tabs, useRouter } from 'expo-router';
-import {
-  ArrowLeftRight,
-  ChevronDown,
-  Home,
-  PieChart,
-  Plus,
-  Settings,
-  Wallet,
-} from 'lucide-react-native';
+import { Home, LayoutGrid, PieChart, Plus, Wallet } from 'lucide-react-native';
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
-import {
-  getNicknameInitials,
-  usePreferencesStore,
-  useSessionStore,
-  useSyncStore,
-} from '../../src/stores';
+import { usePreferencesStore, useSessionStore } from '../../src/stores';
 import { triggerHaptic } from '../../src/utils/haptics';
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
+
+const LEFT_TAB_NAMES = new Set(['index', 'wallets']);
+const RIGHT_TAB_NAMES = new Set(['budget', 'menu']);
 
 function renderTabIcon(routeName: string, color: string) {
   switch (routeName) {
     case 'index':
       return <Home size={20} color={color} strokeWidth={2} />;
-    case 'transactions':
-      return <ArrowLeftRight size={20} color={color} strokeWidth={2} />;
+    case 'wallets':
+      return <Wallet size={20} color={color} strokeWidth={2} />;
     case 'budget':
       return <PieChart size={20} color={color} strokeWidth={2} />;
     default:
-      return <Wallet size={20} color={color} strokeWidth={2} />;
+      return <LayoutGrid size={20} color={color} strokeWidth={2} />;
   }
 }
 
@@ -42,12 +32,13 @@ function KirafinBottomBar({ state, descriptors, navigation }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const activeRole = useSessionStore((s) => s.activeRole);
+  const locale = usePreferencesStore((s) => s.resolvedLocale);
 
-  const routes = state.routes;
-  const leftRoutes = routes.slice(0, 2);
-  const rightRoutes = routes.slice(2, 4);
+  const leftRoutes = state.routes.filter((r) => LEFT_TAB_NAMES.has(r.name));
+  const rightRoutes = state.routes.filter((r) => RIGHT_TAB_NAMES.has(r.name));
 
-  const renderTabButton = (route: (typeof routes)[number], index: number) => {
+  const renderTabButton = (route: (typeof state.routes)[number]) => {
+    const index = state.routes.findIndex((r) => r.key === route.key);
     const { options } = descriptors[route.key] ?? {};
     const label = typeof options?.title === 'string' ? options.title : route.name;
     const isFocused = state.index === index;
@@ -91,277 +82,122 @@ function KirafinBottomBar({ state, descriptors, navigation }: TabBarProps) {
 
   return (
     <View
+      pointerEvents="box-none"
       style={[
-        styles.barContainer,
+        styles.dockWrapper,
         {
-          backgroundColor: tokens.surface,
-          borderTopColor: tokens.borderSubtle,
-          paddingBottom: Math.max(insets.bottom, 8),
-          minHeight: breakpoints.mobileBottomNavHeight + insets.bottom,
+          bottom: Math.max(insets.bottom + 8, 12),
         },
       ]}
     >
-      {leftRoutes.map((route, idx) => renderTabButton(route, idx))}
-
-      {activeRole !== 'viewer' ? (
-        <View style={styles.fabSlot}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Catat Transaksi"
-            onPress={() => {
-              void triggerHaptic('medium');
-              router.push('/quick-add/keypad');
-            }}
-            style={({ pressed }) => [
-              styles.fabButton,
-              {
-                backgroundColor: tokens.accent,
-                borderRadius: radii.full,
-                opacity: pressed ? 0.9 : 1,
-              },
-            ]}
-          >
-            <Plus size={26} color={tokens.onAccent} strokeWidth={2.6} />
-          </Pressable>
-        </View>
-      ) : null}
-
-      {rightRoutes.map((route, idx) => renderTabButton(route, idx + 2))}
-    </View>
-  );
-}
-
-export default function TabLayout() {
-  const { tokens } = useAppTheme();
-  const router = useRouter();
-  const workspaces = useSessionStore((s) => s.workspaces);
-  const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
-  const activeRole = useSessionStore((s) => s.activeRole);
-  const user = useSessionStore((s) => s.user);
-  const nickname = usePreferencesStore((s) => s.nickname);
-  const locale = usePreferencesStore((s) => s.resolvedLocale);
-  const pendingOutboxCount = useSyncStore((s) => s.pendingOutboxCount);
-
-  const copy = getUiCopy(locale);
-  const activeWs = workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0];
-  const initials = getNicknameInitials(nickname, user.displayName);
-
-  const headerLeft = () => (
-    <View style={styles.headerLeftGroup}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={copy.common.settings}
-        onPress={() => {
-          void triggerHaptic('light');
-          router.push('/settings');
-        }}
+      <View
         style={[
-          styles.avatarButton,
-          { backgroundColor: tokens.avatarBg, borderRadius: radii.full },
-        ]}
-      >
-        <Text style={[styles.avatarInitials, { color: tokens.avatarText }]}>{initials}</Text>
-      </Pressable>
-
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Ganti Workspace"
-        onPress={() => {
-          void triggerHaptic('light');
-          router.push('/workspace/switcher');
-        }}
-        style={[
-          styles.workspacePill,
+          styles.floatingCapsule,
           {
-            backgroundColor: tokens.surfaceElevated,
+            backgroundColor: tokens.surface,
             borderColor: tokens.borderSubtle,
             borderRadius: radii.full,
           },
         ]}
       >
-        <Text numberOfLines={1} style={[styles.workspacePillText, { color: tokens.textPrimary }]}>
-          {activeWs ? activeWs.name : 'Workspace'}
-        </Text>
-        <ChevronDown size={14} color={tokens.textSecondary} strokeWidth={2} />
-      </Pressable>
+        {leftRoutes.map(renderTabButton)}
+
+        {activeRole !== 'viewer' ? (
+          <View style={styles.fabSlot}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={locale === 'id' ? 'Catat Transaksi' : 'Add Transaction'}
+              onPress={() => {
+                void triggerHaptic('medium');
+                router.push('/quick-add/keypad');
+              }}
+              style={({ pressed }) => [
+                styles.fabButton,
+                {
+                  backgroundColor: tokens.accent,
+                  borderRadius: radii.full,
+                  opacity: pressed ? 0.88 : 1,
+                },
+              ]}
+            >
+              <Plus size={24} color={tokens.onAccent} strokeWidth={2.75} />
+            </Pressable>
+          </View>
+        ) : null}
+
+        {rightRoutes.map(renderTabButton)}
+      </View>
     </View>
   );
+}
 
-  const headerRight = () => (
-    <View style={styles.headerRight}>
-      {pendingOutboxCount > 0 ? (
-        <View
-          style={[
-            styles.outboxBadge,
-            { backgroundColor: tokens.surfaceElevated, borderRadius: radii.full },
-          ]}
-        >
-          <Text style={[styles.outboxText, { color: tokens.textSecondary }]}>
-            {pendingOutboxCount}
-          </Text>
-        </View>
-      ) : null}
-
-      {activeRole !== 'viewer' ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={copy.common.addAction}
-          onPress={() => {
-            void triggerHaptic('light');
-            router.push('/quick-add/keypad');
-          }}
-          style={({ pressed }) => [
-            styles.addPill,
-            {
-              backgroundColor: tokens.accent,
-              borderRadius: radii.full,
-              opacity: pressed ? 0.88 : 1,
-            },
-          ]}
-        >
-          <Text style={[styles.addPillText, { color: tokens.onAccent }]}>
-            {copy.common.addAction}
-          </Text>
-        </Pressable>
-      ) : null}
-
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={copy.common.settings}
-        onPress={() => {
-          void triggerHaptic('light');
-          router.push('/settings');
-        }}
-        style={({ pressed }) => [
-          styles.iconBtn,
-          {
-            backgroundColor: tokens.surfaceElevated,
-            borderRadius: radii.full,
-            opacity: pressed ? 0.8 : 1,
-          },
-        ]}
-      >
-        <Settings size={18} color={tokens.textPrimary} strokeWidth={1.85} />
-      </Pressable>
-    </View>
-  );
+export default function TabLayout() {
+  const locale = usePreferencesStore((s) => s.resolvedLocale);
+  const copy = getUiCopy(locale);
 
   return (
     <Tabs
       tabBar={(props) => <KirafinBottomBar {...props} />}
       screenOptions={{
-        headerStyle: { backgroundColor: tokens.bg },
-        headerShadowVisible: false,
-        headerTintColor: tokens.textPrimary,
-        headerTitle: '',
-        headerLeft,
-        headerRight,
+        headerShown: false,
       }}
     >
-      <Tabs.Screen name="index" options={{ title: locale === 'id' ? 'Beranda' : 'Home' }} />
+      <Tabs.Screen name="index" options={{ title: copy.home.homeTab }} />
+      <Tabs.Screen name="wallets" options={{ title: copy.home.walletsTab }} />
+      <Tabs.Screen name="budget" options={{ title: copy.home.budgetTab }} />
+      <Tabs.Screen name="menu" options={{ title: copy.home.menuTab }} />
       <Tabs.Screen
         name="transactions"
-        options={{ title: locale === 'id' ? 'Transaksi' : 'Ledger' }}
+        options={{
+          title: locale === 'id' ? 'Transaksi' : 'Transactions',
+        }}
       />
-      <Tabs.Screen name="budget" options={{ title: locale === 'id' ? 'Anggaran' : 'Budget' }} />
-      <Tabs.Screen name="wallets" options={{ title: locale === 'id' ? 'Dompet' : 'Wallets' }} />
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
-  barContainer: {
+  dockWrapper: {
+    position: 'absolute',
+    left: 14,
+    right: 14,
+    alignItems: 'center',
+  },
+  floatingCapsule: {
+    width: '100%',
+    maxWidth: 460,
     flexDirection: 'row',
     alignItems: 'center',
-    borderTopWidth: 1,
-    paddingHorizontal: spacing.xs,
-    paddingTop: 6,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    elevation: 10,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
   },
   tabItem: {
     flex: 1,
     minHeight: TOUCH_TARGET_MIN_PX,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 3,
   },
   tabLabel: {
-    fontSize: 11,
+    fontSize: 10,
+    includeFontPadding: false,
   },
   fabSlot: {
-    width: 68,
+    width: 60,
     alignItems: 'center',
     justifyContent: 'center',
   },
   fabButton: {
-    width: 54,
-    height: 54,
-    marginTop: -22,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 4,
-  },
-  headerLeftGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginLeft: spacing.md,
-  },
-  avatarButton: {
-    width: TOUCH_TARGET_MIN_PX,
-    height: TOUCH_TARGET_MIN_PX,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitials: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 15,
-  },
-  workspacePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    minHeight: TOUCH_TARGET_MIN_PX,
-    maxWidth: 140,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-  },
-  workspacePillText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 13,
-    flexShrink: 1,
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginRight: spacing.md,
-  },
-  outboxBadge: {
-    minWidth: 28,
-    height: 28,
-    paddingHorizontal: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  outboxText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 11,
-    fontVariant: ['tabular-nums'],
-  },
-  addPill: {
-    minHeight: TOUCH_TARGET_MIN_PX,
-    paddingHorizontal: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  addPillText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 13,
-  },
-  iconBtn: {
-    width: TOUCH_TARGET_MIN_PX,
-    height: TOUCH_TARGET_MIN_PX,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

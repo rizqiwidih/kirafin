@@ -11,6 +11,7 @@ import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyStateCard, LoadingStateCard } from '../../src/components/StateViews';
 import { mobileRepository } from '../../src/db/repository';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
@@ -37,12 +38,14 @@ interface ChatTurn {
 
 export default function KiraChatScreen() {
   const { tokens } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const workspaces = useSessionStore((s) => s.workspaces);
   const activeRole = useSessionStore((s) => s.activeRole);
   const userId = useSessionStore((s) => s.user.id);
   const locale = usePreferencesStore((s) => s.resolvedLocale);
+  const isId = locale === 'id';
   const tone = usePreferencesStore((s) => s.tonePersona);
   const invalidate = useInvalidateWorkspace();
 
@@ -146,7 +149,9 @@ export default function KiraChatScreen() {
         {
           id: `a_${Date.now()}`,
           role: 'assistant',
-          content: replyText || 'No response body returned by model.',
+          content:
+            replyText ||
+            (isId ? 'Model tidak mengembalikan jawaban.' : 'No response returned by model.'),
           draft,
         },
       ]);
@@ -180,13 +185,15 @@ export default function KiraChatScreen() {
       type: draft.type,
       amountMinor: draft.amount_minor,
       feeMinor: draft.fee_minor,
-      merchantName: draft.merchant_name ?? 'Kira Draft',
-      note: draft.note ?? 'Confirmed from Kira Chat',
+      merchantName: draft.merchant_name ?? (isId ? 'Draft Kira' : 'Kira Draft'),
+      note: draft.note ?? (isId ? 'Dikonfirmasi dari Kira Chat' : 'Confirmed from Kira Chat'),
       source: 'voice_ai',
       createdBy: userId,
     });
     setSavedNotice(
-      `Saved ${formatMoney(draft.amount_minor, draft.currency_code)} to ${matchedWallet.name}.`,
+      isId
+        ? `Tersimpan ${formatMoney(draft.amount_minor, draft.currency_code)} ke ${matchedWallet.name}.`
+        : `Saved ${formatMoney(draft.amount_minor, draft.currency_code)} to ${matchedWallet.name}.`,
     );
     await invalidate(activeWorkspaceId);
   }
@@ -194,7 +201,9 @@ export default function KiraChatScreen() {
   if (checkingConfig) {
     return (
       <View style={[styles.container, { backgroundColor: tokens.bg }]}>
-        <LoadingStateCard label="Checking workspace AI status..." />
+        <LoadingStateCard
+          label={isId ? 'Memeriksa status AI workspace...' : 'Checking workspace AI status...'}
+        />
       </View>
     );
   }
@@ -202,7 +211,10 @@ export default function KiraChatScreen() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: tokens.bg }}
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[
+        styles.container,
+        { paddingBottom: Math.max(spacing.xxl, insets.bottom + 28) },
+      ]}
     >
       <View
         style={[
@@ -214,22 +226,36 @@ export default function KiraChatScreen() {
           {locale.toUpperCase()} | {tone}
         </Text>
         <Text style={[styles.badgeText, { color: tokens.accentText }]}>
-          {(config?.privacy_mode ?? true) ? 'Privacy Mode ON' : 'Privacy Mode OFF'}
+          {(config?.privacy_mode ?? true)
+            ? isId
+              ? 'Mode Privasi AKTIF'
+              : 'Privacy Mode ON'
+            : isId
+              ? 'Mode Privasi NONAKTIF'
+              : 'Privacy Mode OFF'}
         </Text>
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push('/settings/language-tone')}
           style={[styles.smallBtn, { borderColor: tokens.borderControl }]}
         >
-          <Text style={[styles.badgeText, { color: tokens.textSecondary }]}>Tone</Text>
+          <Text style={[styles.badgeText, { color: tokens.textSecondary }]}>
+            {isId ? 'Gaya' : 'Tone'}
+          </Text>
         </Pressable>
       </View>
 
       {!config?.is_enabled ? (
         <EmptyStateCard
-          title="Kira AI is not configured"
-          cause="Workspace Admin must connect an OpenAI-compatible Base URL, encrypted API key, and primary model."
-          actionLabel={activeRole === 'admin' ? 'Configure Provider' : undefined}
+          title={isId ? 'Kira AI belum dikonfigurasi' : 'Kira AI is not configured'}
+          cause={
+            isId
+              ? 'Admin Workspace perlu menghubungkan Base URL, API key terenkripsi, dan model AI terlebih dahulu.'
+              : 'Workspace Admin must connect an OpenAI-compatible Base URL, encrypted API key, and primary model.'
+          }
+          actionLabel={
+            activeRole === 'admin' ? (isId ? 'Atur Penyedia AI' : 'Configure Provider') : undefined
+          }
           onAction={activeRole === 'admin' ? () => router.push('/ai/settings') : undefined}
         />
       ) : (
@@ -317,7 +343,7 @@ export default function KiraChatScreen() {
                     style={[styles.confirmBtn, { backgroundColor: tokens.accent }]}
                   >
                     <Text style={[styles.badgeText, { color: tokens.onAccent }]}>
-                      Confirm & Save
+                      {isId ? 'Konfirmasi & Simpan' : 'Confirm & Save'}
                     </Text>
                   </Pressable>
                 </View>
@@ -347,7 +373,7 @@ export default function KiraChatScreen() {
               style={[styles.sendBtn, { backgroundColor: tokens.accent }]}
             >
               <Text style={[styles.badgeText, { color: tokens.onAccent }]}>
-                {sending ? '...' : 'Send'}
+                {sending ? '...' : isId ? 'Kirim' : 'Send'}
               </Text>
             </Pressable>
           </View>
@@ -362,7 +388,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     padding: spacing.md,
     gap: spacing.md,
-    paddingBottom: spacing.xxl,
   },
   badgeRow: {
     flexDirection: 'row',

@@ -332,6 +332,19 @@ export interface UiCopyCatalog {
     readonly viewAll: string;
     readonly reportsShortcut: string;
     readonly planningShortcut: string;
+    readonly transferLabel: string;
+    readonly homeTab: string;
+    readonly walletsTab: string;
+    readonly budgetTab: string;
+    readonly menuTab: string;
+    readonly cycleSpending: string;
+    readonly netWorthAndAssets: string;
+    readonly billsAndGoals: string;
+    readonly monthlyInflow: string;
+    readonly monthlyOutflow: string;
+    readonly walletActivity: string;
+    readonly recurringShortcut: string;
+    readonly analyticsShortcut: string;
   };
   readonly nfc: {
     readonly sheetTitle: string;
@@ -346,6 +359,7 @@ export interface UiCopyCatalog {
     readonly nfcUnsupportedTitle: string;
     readonly nfcUnsupportedDesc: string;
     readonly tagLostError: string;
+    readonly flazzGen1EncryptedError: string;
     readonly unsupportedCardError: string;
     readonly genericReadError: string;
     readonly saveAndSync: string;
@@ -502,10 +516,23 @@ export const UI_COPY_DICTIONARY: Record<Locale, UiCopyCatalog> = {
       quickVoice: 'Suara',
       quickScan: 'Scan',
       quickKira: 'Tanya Kira',
-      recentTransactions: 'Transaksi Terbaru',
-      viewAll: 'Lihat Semua',
+      recentTransactions: 'Transaksi',
+      viewAll: 'Lihat semua',
       reportsShortcut: 'Laporan & Skor',
       planningShortcut: 'Target & Aset',
+      transferLabel: 'Transfer',
+      homeTab: 'Beranda',
+      walletsTab: 'Dompet',
+      budgetTab: 'Anggaran',
+      menuTab: 'Menu',
+      cycleSpending: 'Pengeluaran Siklus',
+      netWorthAndAssets: 'Kekayaan & Aset',
+      billsAndGoals: 'Tagihan & Target',
+      monthlyInflow: 'Masuk bulan ini',
+      monthlyOutflow: 'Keluar bulan ini',
+      walletActivity: 'Aktivitas',
+      recurringShortcut: 'Rutin',
+      analyticsShortcut: 'Analitik',
     },
     nfc: {
       sheetTitle: 'Pindai e-money',
@@ -522,8 +549,10 @@ export const UI_COPY_DICTIONARY: Record<Locale, UiCopyCatalog> = {
       nfcUnsupportedTitle: 'Perangkat tidak mendukung NFC',
       nfcUnsupportedDesc: 'Anda tetap dapat memperbarui saldo kartu e-money secara manual.',
       tagLostError: 'Kartu terlepas terlalu cepat, tempel dan tahan kembali',
+      flazzGen1EncryptedError:
+        'Terdeteksi kartu BCA Flazz Gen 1 (chip MIFARE terenkripsi BCA). Gunakan input saldo manual di bawah untuk kartu Flazz Gen 1.',
       unsupportedCardError:
-        'Kartu belum didukung. Gunakan Mandiri e-money, Flazz, TapCash, Brizzi, JakCard, atau KMT',
+        'Kartu belum didukung. Gunakan Mandiri e-money, Flazz Gen 2, TapCash, Brizzi, JakCard, atau KMT',
       genericReadError:
         'Gagal membaca chip kartu. Tempelkan kartu lebih stabil di belakang HP lalu coba lagi',
       saveAndSync: 'Simpan & Sinkronkan',
@@ -680,10 +709,23 @@ export const UI_COPY_DICTIONARY: Record<Locale, UiCopyCatalog> = {
       quickVoice: 'Voice',
       quickScan: 'Scan',
       quickKira: 'Ask Kira',
-      recentTransactions: 'Recent Transactions',
-      viewAll: 'View All',
+      recentTransactions: 'Transactions',
+      viewAll: 'View all',
       reportsShortcut: 'Reports & Score',
       planningShortcut: 'Goals & Assets',
+      transferLabel: 'Transfer',
+      homeTab: 'Home',
+      walletsTab: 'Wallets',
+      budgetTab: 'Budget',
+      menuTab: 'Menu',
+      cycleSpending: 'Cycle Spending',
+      netWorthAndAssets: 'Net Worth & Assets',
+      billsAndGoals: 'Bills & Goals',
+      monthlyInflow: 'Monthly inflow',
+      monthlyOutflow: 'Monthly outflow',
+      walletActivity: 'Activity',
+      recurringShortcut: 'Recurring',
+      analyticsShortcut: 'Analytics',
     },
     nfc: {
       sheetTitle: 'Scan e-money',
@@ -700,8 +742,10 @@ export const UI_COPY_DICTIONARY: Record<Locale, UiCopyCatalog> = {
       nfcUnsupportedTitle: 'NFC hardware unavailable',
       nfcUnsupportedDesc: 'You can still update your e-money card balance manually.',
       tagLostError: 'Card moved away too quickly. Hold it flat and steady again',
+      flazzGen1EncryptedError:
+        'Detected legacy BCA Flazz Gen 1 (encrypted MIFARE chip). Use the manual balance entry below for Flazz Gen 1 cards.',
       unsupportedCardError:
-        'Card not supported yet. Use Mandiri e-money, Flazz, TapCash, Brizzi, JakCard, or KMT',
+        'Card not supported yet. Use Mandiri e-money, Flazz Gen 2, TapCash, Brizzi, JakCard, or KMT',
       genericReadError:
         'Could not read card chip. Hold the card steady behind your phone and try again',
       saveAndSync: 'Save & Sync',

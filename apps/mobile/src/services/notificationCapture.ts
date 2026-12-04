@@ -1,8 +1,11 @@
 import {
   formatMoney,
+  INDONESIAN_WALLET_PRESETS,
   type IncomingAndroidNotification,
   matchAutoCategoryRule,
+  matchInternalTransfers,
   parseAndroidNotification,
+  type TxType,
 } from '@kirafin/core';
 import * as Notifications from 'expo-notifications';
 import {
@@ -19,22 +22,98 @@ export async function syncNotificationSettingsToNative(params: {
   mode: NotificationCaptureMode;
 }): Promise<void> {
   const rules = mobileRepository.listNotificationRules(params.workspaceId);
-  const packages = Array.from(
-    new Set(rules.filter((r) => r.isEnabled && !r.deletedAt).map((r) => r.packageName)),
-  );
+  const pkgSet = new Set<string>();
+  for (const rule of rules) {
+    if (!rule.isEnabled || rule.deletedAt) continue;
+    pkgSet.add(rule.packageName);
+    for (const alias of rule.packageAliases ?? []) {
+      pkgSet.add(alias);
+    }
+  }
   await syncNativeListenerConfig({
     enabled: params.enabled,
     mode: params.mode,
-    allowedPackages: packages,
+    allowedPackages: Array.from(pkgSet),
   });
+}
+
+function normalizeKey(value: string | null | undefined): string {
+  return (value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function resolveOrAutoCreateWalletId(params: {
+  workspaceId: string;
+  userId: string;
+  providerName: string;
+  explicitWalletId: string | null;
+}): string | null {
+  const wallets = mobileRepository.listWallets({
+    workspaceId: params.workspaceId,
+    role: 'admin',
+    userId: params.userId,
+  });
+
+  if (params.explicitWalletId && wallets.some((w) => w.id === params.explicitWalletId)) {
+    return params.explicitWalletId;
+  }
+
+  const providerNorm = normalizeKey(params.providerName);
+  const preset = INDONESIAN_WALLET_PRESETS.find(
+    (p) =>
+      normalizeKey(p.institutionCode) === providerNorm ||
+      normalizeKey(p.label).includes(providerNorm) ||
+      providerNorm.includes(normalizeKey(p.institutionCode)),
+  );
+
+  const matched = wallets.find((w) => {
+    const wInst = normalizeKey(w.institutionCode);
+    const wName = normalizeKey(w.name);
+    if (
+      wInst &&
+      (wInst === providerNorm || (preset && wInst === normalizeKey(preset.institutionCode)))
+    ) {
+      return true;
+    }
+    return Boolean(providerNorm && (wName === providerNorm || wName.includes(providerNorm)));
+  });
+
+  if (matched) {
+    mobileRepository.setProviderNotificationPreferences({
+      workspaceId: params.workspaceId,
+      providerName: params.providerName,
+      defaultWalletId: matched.id,
+    });
+    return matched.id;
+  }
+
+  if (preset) {
+    const created = mobileRepository.createWallet({
+      workspaceId: params.workspaceId,
+      name: params.providerName,
+      type: preset.walletType,
+      openingBalanceMinor: 0,
+      currencyCode: 'IDR',
+      institutionCode: preset.institutionCode,
+      colorToken: preset.colorToken,
+      iconKey: preset.iconKey,
+    });
+    mobileRepository.setProviderNotificationPreferences({
+      workspaceId: params.workspaceId,
+      providerName: params.providerName,
+      defaultWalletId: created.id,
+    });
+    return created.id;
+  }
+
+  return wallets[0]?.id ?? null;
 }
 
 async function postUndoNotification(txId: string, summary: string): Promise<void> {
   try {
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: 'Kirafin auto-logged transaction',
-        body: `${summary}. Tap to review or undo in Kirafin.`,
+        title: 'Transaksi dicatat otomatis',
+        body: `${summary}. Ketuk untuk tinjau di Kirafin.`,
         data: { undoTransactionId: txId },
       },
       trigger: null,
@@ -52,12 +131,6 @@ export async function processNotificationEvents(params: {
 }): Promise<{ autoSavedCount: number; draftQueuedCount: number; ignoredCount: number }> {
   const rules = mobileRepository.listNotificationRules(params.workspaceId);
   const categoryRules = mobileRepository.listAutoCategoryRules(params.workspaceId);
-  const wallets = mobileRepository.listWallets({
-    workspaceId: params.workspaceId,
-    role: 'admin',
-    userId: params.userId,
-  });
-  const fallbackWalletId = wallets[0]?.id ?? null;
 
   let autoSavedCount = 0;
   let draftQueuedCount = 0;
@@ -74,7 +147,12 @@ export async function processNotificationEvents(params: {
       `${parsed.merchantName ?? ''} ${parsed.rawBody}`,
       categoryRules,
     );
-    const targetWalletId = parsed.matchedWalletId ?? fallbackWalletId;
+    const targetWalletId = resolveOrAutoCreateWalletId({
+      workspaceId: params.workspaceId,
+      userId: params.userId,
+      providerName: parsed.providerName,
+      explicitWalletId: parsed.matchedWalletId,
+    });
 
     if (params.mode === 'auto_save' && targetWalletId) {
       const duplicate = mobileRepository.findTransactionByDedupeHash(
@@ -94,7 +172,7 @@ export async function processNotificationEvents(params: {
         amountMinor: parsed.amountMinor,
         occurredAt: parsed.receivedAtIso,
         merchantName: parsed.merchantName ?? parsed.providerName,
-        note: `Captured from ${parsed.providerName}`,
+        note: `Otomatis dari notifikasi ${parsed.providerName}`,
         source: 'notification_auto',
         dedupeHash: parsed.dedupeHash,
         createdBy: params.userId,
@@ -129,6 +207,38 @@ export async function processNotificationEvents(params: {
       draftQueuedCount += 1;
     } else {
       ignoredCount += 1;
+    }
+  }
+
+  if (autoSavedCount > 0) {
+    const recent = mobileRepository.listTransactions({
+      workspaceId: params.workspaceId,
+      role: 'admin',
+      userId: params.userId,
+      limit: 60,
+    });
+    const matches = matchInternalTransfers(
+      recent.map((t) => ({
+        id: t.id,
+        workspaceId: t.workspaceId,
+        walletId: t.walletId,
+        type: t.type as TxType,
+        baseAmountMinor: t.baseAmountMinor,
+        occurredAt: t.occurredAt,
+        transferGroupId: t.transferGroupId,
+        deletedAt: t.deletedAt,
+      })),
+    );
+    for (const pair of matches) {
+      mobileRepository.mergeTransferPairWithOutbox({
+        workspaceId: params.workspaceId,
+        outflowTxId: pair.outflowTxId,
+        inflowTxId: pair.inflowTxId,
+        sourceWalletId: pair.sourceWalletId,
+        targetWalletId: pair.targetWalletId,
+        transferAmountMinor: pair.transferAmountMinor,
+        impliedFeeMinor: pair.impliedFeeMinor,
+      });
     }
   }
 

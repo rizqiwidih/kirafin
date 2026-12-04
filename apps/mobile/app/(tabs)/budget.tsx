@@ -13,6 +13,7 @@ import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyStateCard, ErrorStateCard, LoadingStateCard } from '../../src/components/StateViews';
 import { WhiteBottomSheet } from '../../src/components/WhiteBottomSheet';
 import { mobileRepository } from '../../src/db/repository';
@@ -29,6 +30,7 @@ import { triggerHaptic } from '../../src/utils/haptics';
 
 export default function BudgetScreen() {
   const { tokens } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const workspaces = useSessionStore((s) => s.workspaces);
   const activeWorkspaceId = useSessionStore((s) => s.activeWorkspaceId);
   const activeRole = useSessionStore((s) => s.activeRole);
@@ -125,367 +127,386 @@ export default function BudgetScreen() {
   }
 
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: tokens.bg }]}
-      contentContainerStyle={[styles.content, { padding: spacing.md }]}
-    >
-      <View
-        style={[
-          styles.cycleCard,
-          {
-            backgroundColor: tokens.surface,
-            borderColor: tokens.borderSubtle,
-            borderRadius: radii.md,
-            padding: spacing.md,
-          },
+    <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: tokens.bg }]}>
+      <ScrollView
+        style={[styles.container, { backgroundColor: tokens.bg }]}
+        contentContainerStyle={[
+          styles.content,
+          { padding: spacing.md, paddingBottom: Math.max(108, insets.bottom + 94) },
         ]}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Siklus sebelumnya"
-          onPress={() => {
-            void triggerHaptic('light');
-            setCycleOffsetMonths((c) => c - 1);
+        <Text
+          style={{
+            fontFamily: 'PlusJakartaSans_700Bold',
+            fontSize: 22,
+            letterSpacing: -0.4,
+            color: tokens.textPrimary,
           }}
+        >
+          {copy.home.budgetTab}
+        </Text>
+        <View
           style={[
-            styles.cycleBtn,
+            styles.cycleCard,
             {
-              backgroundColor: tokens.surfaceElevated,
+              backgroundColor: tokens.surface,
               borderColor: tokens.borderSubtle,
-              borderRadius: radii.full,
+              borderRadius: radii.md,
+              padding: spacing.md,
             },
           ]}
         >
-          <ChevronLeft size={18} color={tokens.textPrimary} strokeWidth={2} />
-        </Pressable>
-        <View style={styles.cycleCenter}>
-          <Text style={[styles.cycleTitle, { color: tokens.textPrimary }]}>
-            {cycleBounds.startDate} s/d {cycleBounds.endDate}
-          </Text>
-          <Text style={[styles.cycleSub, { color: tokens.textSecondary }]}>
-            Siklus {cycleBounds.cycleKey}
-          </Text>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Siklus berikutnya"
-          onPress={() => {
-            void triggerHaptic('light');
-            setCycleOffsetMonths((c) => c + 1);
-          }}
-          style={[
-            styles.cycleBtn,
-            {
-              backgroundColor: tokens.surfaceElevated,
-              borderColor: tokens.borderSubtle,
-              borderRadius: radii.full,
-            },
-          ]}
-        >
-          <ChevronRight size={18} color={tokens.textPrimary} strokeWidth={2} />
-        </Pressable>
-      </View>
-
-      {budgetsQuery.isLoading || categoriesQuery.isLoading ? (
-        <LoadingStateCard label={copy.common.loadingData} />
-      ) : budgetsQuery.error ? (
-        <ErrorStateCard
-          title="Gagal memuat anggaran"
-          cause={
-            budgetsQuery.error instanceof Error
-              ? budgetsQuery.error.message
-              : 'Kesalahan database lokal'
-          }
-          retryLabel={copy.common.retry}
-          onRetry={() => void budgetsQuery.refetch()}
-        />
-      ) : (
-        <>
-          <View
-            style={[
-              styles.card,
-              {
-                backgroundColor: tokens.surface,
-                borderColor: tokens.borderSubtle,
-                borderRadius: radii.card,
-                padding: spacing.md,
-              },
-            ]}
-          >
-            <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-              Alokasi 50 / 30 / 20
-            </Text>
-            {allocationSummary.buckets.map((row) => (
-              <View key={row.bucket} style={styles.bucketRow}>
-                <View style={styles.bucketHeader}>
-                  <Text style={[styles.bucketLabel, { color: tokens.textPrimary }]}>
-                    {row.bucket.toUpperCase()} ({row.actualPct}% / {row.targetPct}%)
-                  </Text>
-                  <Text style={[styles.bucketAmount, { color: tokens.textSecondary }]}>
-                    {isBalanceVisible
-                      ? formatMoney(row.actualMinor, currencyCode)
-                      : DEFAULT_BALANCE_MASK}
-                  </Text>
-                </View>
-                <View style={[styles.barTrack, { backgroundColor: tokens.surfaceElevated }]}>
-                  <View
-                    style={[
-                      styles.barFill,
-                      {
-                        width: `${Math.min(100, row.actualPct)}%`,
-                        backgroundColor:
-                          row.actualPct > row.targetPct ? tokens.warning : tokens.accent,
-                      },
-                    ]}
-                  />
-                </View>
-              </View>
-            ))}
-          </View>
-
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-              Anggaran Kategori
-            </Text>
-          </View>
-
-          {expenseCategories.map((cat) => {
-            const budget = budgetByCategory.get(cat.id);
-            const spentMinor = spentByCategory.get(cat.id) ?? 0;
-            const limitMinor = budget?.limitMinor ?? 0;
-            const evalResult = evaluateCategoryBudget({
-              categoryId: cat.id,
-              limitMinor,
-              spentMinor,
-              alertThresholdPct: budget?.alertThresholdPct ?? 80,
-            });
-            const statusColor =
-              evalResult.status === 'exceeded'
-                ? tokens.expense
-                : evalResult.status === 'warning'
-                  ? tokens.warning
-                  : tokens.income;
-            const statusLabel =
-              limitMinor === 0
-                ? 'Belum diatur'
-                : evalResult.status === 'exceeded'
-                  ? `Lewat ${formatMoney(evalResult.overMinor, currencyCode)}`
-                  : evalResult.status === 'warning'
-                    ? `${evalResult.usedPct}% Hampir penuh`
-                    : `${evalResult.usedPct}% Aman`;
-
-            return (
-              <View
-                key={cat.id}
-                style={[
-                  styles.catCard,
-                  {
-                    backgroundColor: tokens.surface,
-                    borderColor: tokens.borderSubtle,
-                    borderRadius: radii.md,
-                    padding: spacing.md,
-                  },
-                ]}
-              >
-                <View style={styles.bucketHeader}>
-                  <Text style={[styles.bucketLabel, { color: tokens.textPrimary }]}>
-                    {cat.name}
-                  </Text>
-                  <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
-                </View>
-                <View style={styles.bucketHeader}>
-                  <Text style={[styles.cycleSub, { color: tokens.textSecondary }]}>
-                    Terpakai:{' '}
-                    {isBalanceVisible
-                      ? formatMoney(spentMinor, currencyCode)
-                      : DEFAULT_BALANCE_MASK}{' '}
-                    / Batas:{' '}
-                    {isBalanceVisible
-                      ? formatMoney(limitMinor, currencyCode)
-                      : DEFAULT_BALANCE_MASK}
-                  </Text>
-                  {canEdit ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => {
-                        void triggerHaptic('light');
-                        setEditingCategoryId(cat.id);
-                        setLimitInput(String(limitMinor));
-                      }}
-                      style={[
-                        styles.smallBtn,
-                        {
-                          backgroundColor: tokens.surfaceElevated,
-                          borderColor: tokens.borderSubtle,
-                          borderRadius: radii.full,
-                        },
-                      ]}
-                    >
-                      <Text style={[styles.btnText, { color: tokens.textPrimary }]}>
-                        Atur Batas
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-              </View>
-            );
-          })}
-
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
-              Aturan Kategori Otomatis
-            </Text>
-            {canEdit ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  void triggerHaptic('light');
-                  setRuleCategoryId(expenseCategories[0]?.id ?? '');
-                  setShowRuleModal(true);
-                }}
-                style={[
-                  styles.smallBtn,
-                  {
-                    backgroundColor: tokens.accent,
-                    borderColor: tokens.accent,
-                    borderRadius: radii.full,
-                  },
-                ]}
-              >
-                <Plus size={14} color={tokens.onAccent} strokeWidth={2.4} />
-                <Text style={[styles.btnText, { color: tokens.onAccent }]}>Tambah Aturan</Text>
-              </Pressable>
-            ) : null}
-          </View>
-
-          {rules.length === 0 ? (
-            <EmptyStateCard
-              title="Belum ada aturan otomatis"
-              cause="Tambahkan kata kunci (misal: GRAB atau PLN) untuk mengelompokkan merchant secara otomatis."
-            />
-          ) : (
-            rules.map((rule) => (
-              <View
-                key={rule.id}
-                style={[
-                  styles.ruleRow,
-                  {
-                    backgroundColor: tokens.surface,
-                    borderColor: tokens.borderSubtle,
-                    borderRadius: radii.md,
-                    padding: spacing.md,
-                  },
-                ]}
-              >
-                <Text style={[styles.bucketLabel, { color: tokens.textPrimary }]}>
-                  "{rule.pattern}" ({rule.matchType})
-                </Text>
-                <Text style={[styles.cycleSub, { color: tokens.accentText }]}>
-                  {categories.find((c) => c.id === rule.categoryId)?.name ?? 'Kategori'}
-                </Text>
-              </View>
-            ))
-          )}
-        </>
-      )}
-
-      <WhiteBottomSheet
-        visible={Boolean(editingCategoryId)}
-        onClose={() => setEditingCategoryId(null)}
-        title={`Atur Batas Anggaran (${currencyCode})`}
-        subtitle="Masukkan batas pengeluaran maksimal untuk siklus ini."
-        snapPoints={['44%', '62%']}
-        scrollable={false}
-      >
-        <View style={{ gap: spacing.md }}>
-          <BottomSheetTextInput
-            value={limitInput}
-            onChangeText={setLimitInput}
-            keyboardType="numeric"
-            placeholder="0"
-            placeholderTextColor="#787E78"
-            style={[
-              styles.sheetInput,
-              {
-                backgroundColor: tokens.sheetSurface,
-                borderColor: tokens.sheetBorder,
-                color: tokens.sheetTextPrimary,
-                borderRadius: radii.sm,
-              },
-            ]}
-          />
           <Pressable
             accessibilityRole="button"
-            onPress={() => void handleSaveBudgetLimit()}
-            style={[styles.saveBtn, { backgroundColor: tokens.accent, borderRadius: radii.full }]}
-          >
-            <Text style={[styles.saveBtnText, { color: tokens.onAccent }]}>{copy.common.save}</Text>
-          </Pressable>
-        </View>
-      </WhiteBottomSheet>
-
-      <WhiteBottomSheet
-        visible={showRuleModal}
-        onClose={() => setShowRuleModal(false)}
-        title="Tambah Aturan Kata Kunci"
-        subtitle="Cocokkan nama merchant atau catatan transaksi secara otomatis."
-        snapPoints={['58%', '80%']}
-      >
-        <View style={{ gap: spacing.md }}>
-          <BottomSheetTextInput
-            value={rulePattern}
-            onChangeText={setRulePattern}
-            placeholder="Kata kunci (contoh: GRAB, PLN)"
-            placeholderTextColor="#787E78"
+            accessibilityLabel="Siklus sebelumnya"
+            onPress={() => {
+              void triggerHaptic('light');
+              setCycleOffsetMonths((c) => c - 1);
+            }}
             style={[
-              styles.sheetInput,
+              styles.cycleBtn,
               {
-                backgroundColor: tokens.sheetSurface,
-                borderColor: tokens.sheetBorder,
-                color: tokens.sheetTextPrimary,
-                borderRadius: radii.sm,
+                backgroundColor: tokens.surfaceElevated,
+                borderColor: tokens.borderSubtle,
+                borderRadius: radii.full,
               },
             ]}
+          >
+            <ChevronLeft size={18} color={tokens.textPrimary} strokeWidth={2} />
+          </Pressable>
+          <View style={styles.cycleCenter}>
+            <Text style={[styles.cycleTitle, { color: tokens.textPrimary }]}>
+              {cycleBounds.startDate} s/d {cycleBounds.endDate}
+            </Text>
+            <Text style={[styles.cycleSub, { color: tokens.textSecondary }]}>
+              Siklus {cycleBounds.cycleKey}
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Siklus berikutnya"
+            onPress={() => {
+              void triggerHaptic('light');
+              setCycleOffsetMonths((c) => c + 1);
+            }}
+            style={[
+              styles.cycleBtn,
+              {
+                backgroundColor: tokens.surfaceElevated,
+                borderColor: tokens.borderSubtle,
+                borderRadius: radii.full,
+              },
+            ]}
+          >
+            <ChevronRight size={18} color={tokens.textPrimary} strokeWidth={2} />
+          </Pressable>
+        </View>
+
+        {budgetsQuery.isLoading || categoriesQuery.isLoading ? (
+          <LoadingStateCard label={copy.common.loadingData} />
+        ) : budgetsQuery.error ? (
+          <ErrorStateCard
+            title="Gagal memuat anggaran"
+            cause={
+              budgetsQuery.error instanceof Error
+                ? budgetsQuery.error.message
+                : 'Kesalahan database lokal'
+            }
+            retryLabel={copy.common.retry}
+            onRetry={() => void budgetsQuery.refetch()}
           />
-          <View style={styles.catChipsWrap}>
+        ) : (
+          <>
+            <View
+              style={[
+                styles.card,
+                {
+                  backgroundColor: tokens.surface,
+                  borderColor: tokens.borderSubtle,
+                  borderRadius: radii.card,
+                  padding: spacing.md,
+                },
+              ]}
+            >
+              <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
+                Alokasi 50 / 30 / 20
+              </Text>
+              {allocationSummary.buckets.map((row) => (
+                <View key={row.bucket} style={styles.bucketRow}>
+                  <View style={styles.bucketHeader}>
+                    <Text style={[styles.bucketLabel, { color: tokens.textPrimary }]}>
+                      {row.bucket.toUpperCase()} ({row.actualPct}% / {row.targetPct}%)
+                    </Text>
+                    <Text style={[styles.bucketAmount, { color: tokens.textSecondary }]}>
+                      {isBalanceVisible
+                        ? formatMoney(row.actualMinor, currencyCode)
+                        : DEFAULT_BALANCE_MASK}
+                    </Text>
+                  </View>
+                  <View style={[styles.barTrack, { backgroundColor: tokens.surfaceElevated }]}>
+                    <View
+                      style={[
+                        styles.barFill,
+                        {
+                          width: `${Math.min(100, row.actualPct)}%`,
+                          backgroundColor:
+                            row.actualPct > row.targetPct ? tokens.warning : tokens.accent,
+                        },
+                      ]}
+                    />
+                  </View>
+                </View>
+              ))}
+            </View>
+
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
+                Anggaran Kategori
+              </Text>
+            </View>
+
             {expenseCategories.map((cat) => {
-              const selected = (ruleCategoryId || expenseCategories[0]?.id) === cat.id;
+              const budget = budgetByCategory.get(cat.id);
+              const spentMinor = spentByCategory.get(cat.id) ?? 0;
+              const limitMinor = budget?.limitMinor ?? 0;
+              const evalResult = evaluateCategoryBudget({
+                categoryId: cat.id,
+                limitMinor,
+                spentMinor,
+                alertThresholdPct: budget?.alertThresholdPct ?? 80,
+              });
+              const statusColor =
+                evalResult.status === 'exceeded'
+                  ? tokens.expense
+                  : evalResult.status === 'warning'
+                    ? tokens.warning
+                    : tokens.income;
+              const statusLabel =
+                limitMinor === 0
+                  ? 'Belum diatur'
+                  : evalResult.status === 'exceeded'
+                    ? `Lewat ${formatMoney(evalResult.overMinor, currencyCode)}`
+                    : evalResult.status === 'warning'
+                      ? `${evalResult.usedPct}% Hampir penuh`
+                      : `${evalResult.usedPct}% Aman`;
+
               return (
-                <Pressable
+                <View
                   key={cat.id}
-                  accessibilityRole="button"
-                  onPress={() => setRuleCategoryId(cat.id)}
                   style={[
-                    styles.catChip,
+                    styles.catCard,
                     {
-                      backgroundColor: selected ? tokens.accent : tokens.sheetSurface,
+                      backgroundColor: tokens.surface,
+                      borderColor: tokens.borderSubtle,
+                      borderRadius: radii.md,
+                      padding: spacing.md,
+                    },
+                  ]}
+                >
+                  <View style={styles.bucketHeader}>
+                    <Text style={[styles.bucketLabel, { color: tokens.textPrimary }]}>
+                      {cat.name}
+                    </Text>
+                    <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
+                  </View>
+                  <View style={styles.bucketHeader}>
+                    <Text style={[styles.cycleSub, { color: tokens.textSecondary }]}>
+                      Terpakai:{' '}
+                      {isBalanceVisible
+                        ? formatMoney(spentMinor, currencyCode)
+                        : DEFAULT_BALANCE_MASK}{' '}
+                      / Batas:{' '}
+                      {isBalanceVisible
+                        ? formatMoney(limitMinor, currencyCode)
+                        : DEFAULT_BALANCE_MASK}
+                    </Text>
+                    {canEdit ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => {
+                          void triggerHaptic('light');
+                          setEditingCategoryId(cat.id);
+                          setLimitInput(String(limitMinor));
+                        }}
+                        style={[
+                          styles.smallBtn,
+                          {
+                            backgroundColor: tokens.surfaceElevated,
+                            borderColor: tokens.borderSubtle,
+                            borderRadius: radii.full,
+                          },
+                        ]}
+                      >
+                        <Text style={[styles.btnText, { color: tokens.textPrimary }]}>
+                          Atur Batas
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </View>
+              );
+            })}
+
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
+                Aturan Kategori Otomatis
+              </Text>
+              {canEdit ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    void triggerHaptic('light');
+                    setRuleCategoryId(expenseCategories[0]?.id ?? '');
+                    setShowRuleModal(true);
+                  }}
+                  style={[
+                    styles.smallBtn,
+                    {
+                      backgroundColor: tokens.accent,
+                      borderColor: tokens.accent,
                       borderRadius: radii.full,
                     },
                   ]}
                 >
-                  <Text
-                    style={{
-                      color: selected ? tokens.onAccent : tokens.sheetTextPrimary,
-                      fontFamily: 'PlusJakartaSans_600SemiBold',
-                      fontSize: 12,
-                    }}
-                  >
-                    {cat.name}
-                  </Text>
+                  <Plus size={14} color={tokens.onAccent} strokeWidth={2.4} />
+                  <Text style={[styles.btnText, { color: tokens.onAccent }]}>Tambah Aturan</Text>
                 </Pressable>
-              );
-            })}
+              ) : null}
+            </View>
+
+            {rules.length === 0 ? (
+              <EmptyStateCard
+                title="Belum ada aturan otomatis"
+                cause="Tambahkan kata kunci (misal: GRAB atau PLN) untuk mengelompokkan merchant secara otomatis."
+              />
+            ) : (
+              rules.map((rule) => (
+                <View
+                  key={rule.id}
+                  style={[
+                    styles.ruleRow,
+                    {
+                      backgroundColor: tokens.surface,
+                      borderColor: tokens.borderSubtle,
+                      borderRadius: radii.md,
+                      padding: spacing.md,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.bucketLabel, { color: tokens.textPrimary }]}>
+                    "{rule.pattern}" ({rule.matchType})
+                  </Text>
+                  <Text style={[styles.cycleSub, { color: tokens.accentText }]}>
+                    {categories.find((c) => c.id === rule.categoryId)?.name ?? 'Kategori'}
+                  </Text>
+                </View>
+              ))
+            )}
+          </>
+        )}
+
+        <WhiteBottomSheet
+          visible={Boolean(editingCategoryId)}
+          onClose={() => setEditingCategoryId(null)}
+          title={`Atur Batas Anggaran (${currencyCode})`}
+          subtitle="Masukkan batas pengeluaran maksimal untuk siklus ini."
+          snapPoints={['44%', '62%']}
+          scrollable={false}
+        >
+          <View style={{ gap: spacing.md }}>
+            <BottomSheetTextInput
+              value={limitInput}
+              onChangeText={setLimitInput}
+              keyboardType="numeric"
+              placeholder="0"
+              placeholderTextColor="#787E78"
+              style={[
+                styles.sheetInput,
+                {
+                  backgroundColor: tokens.sheetSurface,
+                  borderColor: tokens.sheetBorder,
+                  color: tokens.sheetTextPrimary,
+                  borderRadius: radii.sm,
+                },
+              ]}
+            />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void handleSaveBudgetLimit()}
+              style={[styles.saveBtn, { backgroundColor: tokens.accent, borderRadius: radii.full }]}
+            >
+              <Text style={[styles.saveBtnText, { color: tokens.onAccent }]}>
+                {copy.common.save}
+              </Text>
+            </Pressable>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void handleSaveRule()}
-            style={[styles.saveBtn, { backgroundColor: tokens.accent, borderRadius: radii.full }]}
-          >
-            <Text style={[styles.saveBtnText, { color: tokens.onAccent }]}>{copy.common.save}</Text>
-          </Pressable>
-        </View>
-      </WhiteBottomSheet>
-    </ScrollView>
+        </WhiteBottomSheet>
+
+        <WhiteBottomSheet
+          visible={showRuleModal}
+          onClose={() => setShowRuleModal(false)}
+          title="Tambah Aturan Kata Kunci"
+          subtitle="Cocokkan nama merchant atau catatan transaksi secara otomatis."
+          snapPoints={['58%', '80%']}
+        >
+          <View style={{ gap: spacing.md }}>
+            <BottomSheetTextInput
+              value={rulePattern}
+              onChangeText={setRulePattern}
+              placeholder="Kata kunci (contoh: GRAB, PLN)"
+              placeholderTextColor="#787E78"
+              style={[
+                styles.sheetInput,
+                {
+                  backgroundColor: tokens.sheetSurface,
+                  borderColor: tokens.sheetBorder,
+                  color: tokens.sheetTextPrimary,
+                  borderRadius: radii.sm,
+                },
+              ]}
+            />
+            <View style={styles.catChipsWrap}>
+              {expenseCategories.map((cat) => {
+                const selected = (ruleCategoryId || expenseCategories[0]?.id) === cat.id;
+                return (
+                  <Pressable
+                    key={cat.id}
+                    accessibilityRole="button"
+                    onPress={() => setRuleCategoryId(cat.id)}
+                    style={[
+                      styles.catChip,
+                      {
+                        backgroundColor: selected ? tokens.accent : tokens.sheetSurface,
+                        borderRadius: radii.full,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: selected ? tokens.onAccent : tokens.sheetTextPrimary,
+                        fontFamily: 'PlusJakartaSans_600SemiBold',
+                        fontSize: 12,
+                      }}
+                    >
+                      {cat.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void handleSaveRule()}
+              style={[styles.saveBtn, { backgroundColor: tokens.accent, borderRadius: radii.full }]}
+            >
+              <Text style={[styles.saveBtnText, { color: tokens.onAccent }]}>
+                {copy.common.save}
+              </Text>
+            </Pressable>
+          </View>
+        </WhiteBottomSheet>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 

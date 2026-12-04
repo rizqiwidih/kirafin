@@ -1,5 +1,6 @@
 import { pbkdf2, pbkdf2Async } from '@noble/hashes/pbkdf2.js';
 import { sha256 } from '@noble/hashes/sha2.js';
+import { nativeDerivePbkdf2Sha256Hex } from '../../modules/kirafin-crypto/src';
 
 export const PIN_LENGTH = 6;
 export const PIN_PBKDF2_ITERATIONS = 100_000;
@@ -79,6 +80,16 @@ export async function hashPinWithSaltAsync(
     throw new Error('PIN must be exactly 6 numeric digits');
   }
   const salt = saltBytes ?? globalThis.crypto.getRandomValues(new Uint8Array(PIN_SALT_BYTES));
+  const saltHex = bytesToHex(salt);
+  const nativeHex = await nativeDerivePbkdf2Sha256Hex(pin, saltHex, iterations, 32);
+  if (nativeHex) {
+    return {
+      version: 1,
+      iterations,
+      saltHex,
+      hashHex: nativeHex,
+    };
+  }
   const pinBytes = new TextEncoder().encode(pin);
   const derived = await pbkdf2Async(sha256, pinBytes, salt, {
     c: iterations,
@@ -88,7 +99,7 @@ export async function hashPinWithSaltAsync(
   return {
     version: 1,
     iterations,
-    saltHex: bytesToHex(salt),
+    saltHex,
     hashHex: bytesToHex(derived),
   };
 }
@@ -100,8 +111,17 @@ export async function verifyPinAgainstPayloadAsync(
   if (!isValidPinFormat(pin)) {
     return false;
   }
-  const salt = hexToBytes(payload.saltHex);
   const expected = hexToBytes(payload.hashHex);
+  const nativeHex = await nativeDerivePbkdf2Sha256Hex(
+    pin,
+    payload.saltHex,
+    payload.iterations,
+    expected.length,
+  );
+  if (nativeHex) {
+    return constantTimeEqual(hexToBytes(nativeHex), expected);
+  }
+  const salt = hexToBytes(payload.saltHex);
   const pinBytes = new TextEncoder().encode(pin);
   const actual = await pbkdf2Async(sha256, pinBytes, salt, {
     c: payload.iterations,

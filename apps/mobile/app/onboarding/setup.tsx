@@ -27,6 +27,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { mobileRepository } from '../../src/db/repository';
 import { useInvalidateWorkspace } from '../../src/hooks/useLedgerData';
+import { pushUserProfileToCloud } from '../../src/services/syncEngine';
 import { getNicknameInitials, usePreferencesStore, useSessionStore } from '../../src/stores';
 import { triggerHaptic } from '../../src/utils/haptics';
 
@@ -52,6 +53,7 @@ export default function OnboardingSetupScreen() {
   async function handleContinue(skipWallet: boolean) {
     void triggerHaptic('medium');
     setNickname(nameInput.trim());
+    void pushUserProfileToCloud();
 
     if (!skipWallet && selectedPreset && activeWorkspaceId) {
       const existingWallets = mobileRepository.listWallets({

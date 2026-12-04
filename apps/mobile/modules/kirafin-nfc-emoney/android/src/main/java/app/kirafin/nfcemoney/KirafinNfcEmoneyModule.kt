@@ -16,6 +16,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 private class NfcUnsupportedCardException(message: String) : IllegalStateException(message)
 
+private class NfcFlazzGen1EncryptedException(message: String) : IllegalStateException(message)
+
 class KirafinNfcEmoneyModule : Module() {
   private val activeScanFlag = AtomicBoolean(false)
 
@@ -92,6 +94,12 @@ class KirafinNfcEmoneyModule : Module() {
             "ERR_TAG_LOST: Card moved away too quickly.",
             err
           )
+        } catch (err: NfcFlazzGen1EncryptedException) {
+          promise.reject(
+            "ERR_FLAZZ_GEN1_ENCRYPTED",
+            "ERR_FLAZZ_GEN1_ENCRYPTED: ${err.message ?: "Legacy BCA Flazz Gen 1 card is encrypted."}",
+            err
+          )
         } catch (err: NfcUnsupportedCardException) {
           promise.reject(
             "ERR_UNSUPPORTED_CARD",
@@ -153,11 +161,21 @@ class KirafinNfcEmoneyModule : Module() {
 
     isoDep.use { dep ->
       probeMandiriEmoney(dep, uidHex)?.let { return it }
-      probeBcaFlazz(dep, uidHex)?.let { return it }
+
+      var flazzGen1Error: NfcFlazzGen1EncryptedException? = null
+      try {
+        probeBcaFlazz(dep, uidHex)?.let { return it }
+      } catch (err: NfcFlazzGen1EncryptedException) {
+        flazzGen1Error = err
+      }
+
       probeBniTapCash(dep, uidHex)?.let { return it }
       probeBriBrizzi(dep, uidHex)?.let { return it }
       probeJakCardAndMegaCash(dep, uidHex)?.let { return it }
 
+      if (flazzGen1Error != null) {
+        throw flazzGen1Error
+      }
       throw NfcUnsupportedCardException("Card AID did not match supported Indonesian e-money issuers.")
     }
   }
@@ -203,13 +221,38 @@ class KirafinNfcEmoneyModule : Module() {
     }
   }
 
+  private fun extractPanDigits(bytes: ByteArray): String? {
+    if (bytes.isEmpty()) return null
+    val ascii = buildString(bytes.size) {
+      for (b in bytes) {
+        val v = b.toInt() and 0xFF
+        append(if (v in 0x20..0x7E) v.toChar() else ' ')
+      }
+    }
+    val track2Match = Regex(";(\\d{12,19})=").find(ascii)
+    if (track2Match != null) {
+      return track2Match.groupValues[1]
+    }
+    val digitsMatch = Regex("(\\d{16,19})").find(ascii)
+    if (digitsMatch != null) {
+      return digitsMatch.groupValues[1]
+    }
+    return bytesToHex(bytes)
+  }
+
   private fun probeMandiriEmoney(dep: IsoDep, uidHex: String): Map<String, Any?>? {
-    val selects = listOf("00A40400080000000000000001", "00A4040008000000000000000100")
+    val selects = listOf(
+      "00A40400080000000000000001",
+      "00A4040008000000000000000100",
+      "00A4040008A000000018300001",
+      "00A4040008A00000001830000100",
+    )
     for (selectCmd in selects) {
       val selResp = transceiveWithGetResponse(dep, hexToBytes(selectCmd))
       if (!isSuccessSw(selResp)) continue
 
       val panResp = safeTransceive(dep, hexToBytes("00B300003F"))
+      val panExtracted = extractPanDigits(panResp)
       val balCmds = listOf("00B500000A", "00B5000000")
       for (balCmd in balCmds) {
         val balResp = safeTransceive(dep, hexToBytes(balCmd))
@@ -218,66 +261,136 @@ class KirafinNfcEmoneyModule : Module() {
             "uidHex" to uidHex,
             "tech" to "isodep",
             "issuerHint" to "mandiri_emoney",
-            "panHex" to bytesToHex(panResp),
+            "panHex" to panExtracted,
             "balanceResponseHex" to bytesToHex(balResp),
             "historyResponsesHex" to emptyList<String>(),
           )
         }
+      }
+
+      // Mandiri alternate file record 00B2010400 stores 4-byte BE balance at [12..15].
+      val recResp = safeTransceive(dep, hexToBytes("00B2010400"))
+      if (isSuccessSw(recResp) && recResp.size >= 18) {
+        val normalizedLe = "%02X%02X%02X%02X9000".format(
+          recResp[15],
+          recResp[14],
+          recResp[13],
+          recResp[12],
+        )
+        return mapOf(
+          "uidHex" to uidHex,
+          "tech" to "isodep",
+          "issuerHint" to "mandiri_emoney",
+          "panHex" to panExtracted,
+          "balanceResponseHex" to normalizedLe,
+          "historyResponsesHex" to emptyList<String>(),
+        )
       }
     }
     return null
   }
 
   private fun probeBcaFlazz(dep: IsoDep, uidHex: String): Map<String, Any?>? {
-    val flazzSelects = listOf(
+    // Verified BCA Flazz Gen 2 AIDs (A0000000180F0000018001 + EF 0200 + 8032/805C).
+    val flazzGen2Selects = listOf(
+      "00A404000BA0000000180F0000018001",
+      "00A404000BA0000000180F000001800100",
+      "00A404000BA0000000180F0000018000",
       "00A404000B666C617A7A636172643130",
-      "00A404000B666C617A7A63617264313000",
       "00A4040007A00000000101",
-      "00A4040005B000000001",
     )
-    for (selectCmd in flazzSelects) {
+    for (selectCmd in flazzGen2Selects) {
       val selResp = transceiveWithGetResponse(dep, hexToBytes(selectCmd))
       if (!isSuccessSw(selResp)) continue
 
-      for (balCmd in listOf("805C000004", "805C000204", "906C0000010000")) {
+      // Select EF 0200 and read Track 2 PAN info if exposed by the applet.
+      safeTransceive(dep, hexToBytes("00A40100020200"))
+      val infoResp = safeTransceive(dep, hexToBytes("00B081008E"))
+      val panExtracted = extractPanDigits(infoResp)
+
+      val bal8032 = safeTransceive(dep, hexToBytes("803200030400000000"))
+      if (isSuccessSw(bal8032) && bal8032.size >= 6) {
+        val normalizedBe = "00%02X%02X%02X9000".format(bal8032[1], bal8032[2], bal8032[3])
+        return mapOf(
+          "uidHex" to uidHex,
+          "tech" to "isodep",
+          "issuerHint" to "bca_flazz",
+          "panHex" to panExtracted,
+          "balanceResponseHex" to normalizedBe,
+          "historyResponsesHex" to emptyList<String>(),
+        )
+      }
+
+      for (balCmd in listOf("805C000204", "805C000004")) {
         val balResp = safeTransceive(dep, hexToBytes(balCmd))
         if (isSuccessSw(balResp) && balResp.size >= 5) {
+          val normalized =
+            if (balResp.size == 5) {
+              "00%02X%02X%02X9000".format(balResp[0], balResp[1], balResp[2])
+            } else {
+              bytesToHex(balResp)
+            }
+          return mapOf(
+            "uidHex" to uidHex,
+            "tech" to "isodep",
+            "issuerHint" to "bca_flazz",
+            "panHex" to panExtracted,
+            "balanceResponseHex" to normalized,
+            "historyResponsesHex" to emptyList<String>(),
+          )
+        }
+      }
+
+      val desfireBal = safeTransceive(dep, hexToBytes("906C0000010000"))
+      if (isSuccessSw(desfireBal) && desfireBal.size >= 6) {
+        return mapOf(
+          "uidHex" to uidHex,
+          "tech" to "isodep",
+          "issuerHint" to "bca_flazz",
+          "panHex" to panExtracted,
+          "balanceResponseHex" to bytesToHex(desfireBal),
+          "historyResponsesHex" to emptyList<String>(),
+        )
+      }
+    }
+
+    // Legacy BCA Flazz Gen 1 AID responds to SELECT but encrypts purse sectors with BCA private keys.
+    for (gen1Select in listOf("00A4040009A00000000386980701", "00A4040009A0000000038698070100")) {
+      val selResp = transceiveWithGetResponse(dep, hexToBytes(gen1Select))
+      if (!isSuccessSw(selResp)) continue
+
+      for (balCmd in listOf("803200030400000000", "805C000204", "805C000004")) {
+        val balResp = safeTransceive(dep, hexToBytes(balCmd))
+        if (isSuccessSw(balResp) && balResp.size >= 5) {
+          val normalized =
+            if (balResp.size >= 6 && balCmd.startsWith("8032")) {
+              "00%02X%02X%02X9000".format(balResp[1], balResp[2], balResp[3])
+            } else if (balResp.size == 5) {
+              "00%02X%02X%02X9000".format(balResp[0], balResp[1], balResp[2])
+            } else {
+              bytesToHex(balResp)
+            }
           return mapOf(
             "uidHex" to uidHex,
             "tech" to "isodep",
             "issuerHint" to "bca_flazz",
             "panHex" to null,
-            "balanceResponseHex" to bytesToHex(balResp),
+            "balanceResponseHex" to normalized,
             "historyResponsesHex" to emptyList<String>(),
           )
         }
       }
+
+      throw NfcFlazzGen1EncryptedException("Legacy BCA Flazz Gen 1 uses encrypted MIFARE purse.")
     }
 
-    // DESFire EV1/EV2 native select fallback for Flazz Gen 2 cards
-    for (appCmd in listOf("905A00000301000000", "905A00000300000100")) {
-      val selResp = safeTransceive(dep, hexToBytes(appCmd))
-      if (isSuccessSw(selResp)) {
-        for (valCmd in listOf("906C0000010000", "906C0000010100", "805C000004")) {
-          val balResp = safeTransceive(dep, hexToBytes(valCmd))
-          if (isSuccessSw(balResp) && balResp.size >= 6) {
-            return mapOf(
-              "uidHex" to uidHex,
-              "tech" to "isodep",
-              "issuerHint" to "bca_flazz",
-              "panHex" to null,
-              "balanceResponseHex" to bytesToHex(balResp),
-              "historyResponsesHex" to emptyList<String>(),
-            )
-          }
-        }
-      }
-    }
     return null
   }
 
   private fun probeBniTapCash(dep: IsoDep, uidHex: String): Map<String, Any?>? {
     val selects = listOf(
+      "00A4040006112233445566",
+      "00A4040008A000424E49100001",
       "00A4040007A0000000000001",
       "00A4040007A0000003410001",
       "00A4040007A0000000030001",
@@ -286,15 +399,25 @@ class KirafinNfcEmoneyModule : Module() {
       val selResp = transceiveWithGetResponse(dep, hexToBytes(selectCmd))
       if (!isSuccessSw(selResp)) continue
 
-      for (balCmd in listOf("80320003040000000004", "9032030000", "9032030004")) {
+      for (balCmd in listOf("9032030000", "9032030004", "803200030400000000")) {
         val balResp = safeTransceive(dep, hexToBytes(balCmd))
         if (isSuccessSw(balResp) && balResp.size >= 5) {
+          val normalized =
+            if (balResp.size >= 18) {
+              bytesToHex(balResp)
+            } else if (balResp.size >= 6 && balCmd.startsWith("9032")) {
+              "00%02X%02X%02X9000".format(balResp[2], balResp[3], balResp[4])
+            } else if (balResp.size >= 6 && balCmd.startsWith("8032")) {
+              "00%02X%02X%02X9000".format(balResp[1], balResp[2], balResp[3])
+            } else {
+              bytesToHex(balResp)
+            }
           return mapOf(
             "uidHex" to uidHex,
             "tech" to "isodep",
             "issuerHint" to "bni_tapcash",
             "panHex" to null,
-            "balanceResponseHex" to bytesToHex(balResp),
+            "balanceResponseHex" to normalized,
             "historyResponsesHex" to emptyList<String>(),
           )
         }
@@ -305,8 +428,9 @@ class KirafinNfcEmoneyModule : Module() {
 
   private fun probeBriBrizzi(dep: IsoDep, uidHex: String): Map<String, Any?>? {
     val desfireApps = listOf(
-      "905A00000300000100",
       "905A00000301000000",
+      "905A00000316000000",
+      "905A00000300000100",
       "905A00000300000000",
       "00A4040006F40000000001",
     )
@@ -333,23 +457,37 @@ class KirafinNfcEmoneyModule : Module() {
 
   private fun probeJakCardAndMegaCash(dep: IsoDep, uidHex: String): Map<String, Any?>? {
     val selects = listOf(
+      Pair("00A404000E315449432E4943415348303101", "jakcard"),
       Pair("00A4040005F000000001", "jakcard"),
       Pair("00A4040005F000000003", "jakcard"),
+      Pair("00A4040007A0000000030002", "megacash"),
       Pair("00A4040006F00000000001", "megacash"),
     )
     for ((selectCmd, issuer) in selects) {
       val selResp = transceiveWithGetResponse(dep, hexToBytes(selectCmd))
       if (!isSuccessSw(selResp)) continue
 
-      for (balCmd in listOf("805C000004", "805C000204")) {
+      val balCmds =
+        if (issuer == "jakcard") {
+          listOf("904C000004", "805C000004", "805C000204")
+        } else {
+          listOf("805C000004", "805C000204")
+        }
+      for (balCmd in balCmds) {
         val balResp = safeTransceive(dep, hexToBytes(balCmd))
         if (isSuccessSw(balResp) && balResp.size >= 5) {
+          val normalized =
+            if (balResp.size == 5) {
+              "00%02X%02X%02X9000".format(balResp[0], balResp[1], balResp[2])
+            } else {
+              bytesToHex(balResp)
+            }
           return mapOf(
             "uidHex" to uidHex,
             "tech" to "isodep",
             "issuerHint" to issuer,
             "panHex" to null,
-            "balanceResponseHex" to bytesToHex(balResp),
+            "balanceResponseHex" to normalized,
             "historyResponsesHex" to emptyList<String>(),
           )
         }

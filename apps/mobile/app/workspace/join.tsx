@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { getMobileSupabase } from '../../src/services/supabase';
-import { syncActiveWorkspaceMobile } from '../../src/services/syncEngine';
+import { syncAllWorkspacesOnAuthChange } from '../../src/services/syncEngine';
+import { usePreferencesStore } from '../../src/stores';
 
 interface InvitePreview {
   readonly workspace_name: string;
@@ -16,6 +17,8 @@ interface InvitePreview {
 export default function JoinWorkspaceScreen() {
   const { tokens } = useAppTheme();
   const router = useRouter();
+  const locale = usePreferencesStore((s) => s.resolvedLocale);
+  const isId = locale === 'id';
   const [codeInput, setCodeInput] = useState('');
   const [preview, setPreview] = useState<InvitePreview | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -100,13 +103,18 @@ export default function JoinWorkspaceScreen() {
         error?: { message: string };
       };
       if (!response.ok || !result.workspace_id) {
-        setErrorMsg(result.error?.message ?? 'Unable to join workspace.');
+        setErrorMsg(
+          result.error?.message ??
+            (isId ? 'Gagal bergabung ke workspace.' : 'Unable to join workspace.'),
+        );
         return;
       }
-      await syncActiveWorkspaceMobile(result.workspace_id);
+      await syncAllWorkspacesOnAuthChange();
       router.replace('/(tabs)');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Network error.');
+      setErrorMsg(
+        err instanceof Error ? err.message : isId ? 'Kesalahan jaringan.' : 'Network error.',
+      );
     } finally {
       setLoading(false);
     }
@@ -117,9 +125,13 @@ export default function JoinWorkspaceScreen() {
       style={[styles.container, { backgroundColor: tokens.bg }]}
       contentContainerStyle={[styles.content, { padding: spacing.md }]}
     >
-      <Text style={[styles.title, { color: tokens.textPrimary }]}>Join Shared Workspace</Text>
+      <Text style={[styles.title, { color: tokens.textPrimary }]}>
+        {isId ? 'Gabung Workspace Bersama' : 'Join Shared Workspace'}
+      </Text>
       <Text style={[styles.label, { color: tokens.textSecondary }]}>
-        Enter the invite code (e.g. KRF-8X92P1) or paste a scanned invite link.
+        {isId
+          ? 'Masukkan kode undangan (misal KRF-8X92P1) atau tempel tautan undangan.'
+          : 'Enter the invite code (e.g. KRF-8X92P1) or paste a scanned invite link.'}
       </Text>
 
       <TextInput
@@ -148,12 +160,18 @@ export default function JoinWorkspaceScreen() {
           {
             backgroundColor: tokens.surfaceElevated,
             borderColor: tokens.borderControl,
-            borderRadius: radii.sm,
+            borderRadius: radii.full,
           },
         ]}
       >
         <Text style={[styles.btnText, { color: tokens.textPrimary }]}>
-          {loading ? 'Checking Invite...' : 'Preview Workspace'}
+          {loading
+            ? isId
+              ? 'Memeriksa Kode...'
+              : 'Checking Invite...'
+            : isId
+              ? 'Pratinjau Workspace'
+              : 'Preview Workspace'}
         </Text>
       </Pressable>
 
@@ -177,15 +195,21 @@ export default function JoinWorkspaceScreen() {
             {preview.workspace_name}
           </Text>
           <Text style={[styles.label, { color: tokens.textSecondary }]}>
-            Type: {preview.workspace_type} · Assigned Role: {preview.role}
+            {isId ? 'Tipe' : 'Type'}: {preview.workspace_type} · {isId ? 'Peran' : 'Assigned Role'}:{' '}
+            {preview.role}
           </Text>
           <Pressable
             accessibilityRole="button"
             disabled={loading}
             onPress={() => void handleRedeemInvite()}
-            style={[styles.primaryBtn, { backgroundColor: tokens.accent, borderRadius: radii.sm }]}
+            style={[
+              styles.primaryBtn,
+              { backgroundColor: tokens.accent, borderRadius: radii.full },
+            ]}
           >
-            <Text style={[styles.btnText, { color: tokens.onAccent }]}>Join Workspace</Text>
+            <Text style={[styles.btnText, { color: tokens.onAccent }]}>
+              {isId ? 'Gabung Workspace' : 'Join Workspace'}
+            </Text>
           </Pressable>
         </View>
       ) : null}

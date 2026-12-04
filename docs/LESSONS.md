@@ -136,7 +136,17 @@ This document records verified platform traps, architectural workarounds, and kn
 ### KI-22: Android `BottomSheetModal` Portal Stacking, `fontWeight` Font Clipping & Supabase Deep-Link Redirects
 
 - **Cause:** `@gorhom/bottom-sheet` `BottomSheetModal` portals to root `BottomSheetModalProvider`, rendering underneath native Android `transparentModal` stack windows; pairing `fontWeight` with weight-encoded `PlusJakartaSans_*` `fontFamily` triggers Android synthetic bold/fallback clipping (noticeable on `"Lewati"`); synchronous `100_000`-round JS PBKDF2 stalls Hermes UI threads; and omitting `emailRedirectTo` in mobile `signUp()` defaults Supabase confirmation links to `http://localhost:3000`.
-- **Mitigation:** Wrap inline `@gorhom/bottom-sheet` `<BottomSheet>` inside a native `<Modal transparent statusBarTranslucent>` in `WhiteBottomSheet.tsx`; remove `fontWeight` wherever explicit `PlusJakartaSans_*` weights are specified; use `pbkdf2Async` with loading UI feedback; and pass `emailRedirectTo: kirafin://auth/callback` alongside an `app/auth/callback.tsx` route, `Linking` listener, 6-digit OTP fallback, and `/auth/v1/settings` Google provider pre-check.
+- **Mitigation:** Wrap inline `@gorhom/bottom-sheet` `<BottomSheet>` inside a native `<Modal transparent statusBarTranslucent>` in `WhiteBottomSheet.tsx`; remove `fontWeight` wherever explicit `PlusJakartaSans_*` weights are specified; use native Android `SecretKeyFactory` (`PBKDF2WithHmacSHA256`) via `kirafin-crypto` with `pbkdf2Async` fallback; and pass `emailRedirectTo: kirafin://auth/callback` alongside an `app/auth/callback.tsx` route, `Linking` listener, 6-digit OTP fallback, and `/auth/v1/settings` Google provider pre-check.
+
+### KI-23: Offline Bootstrap `'offline-local-user'` Breaks Supabase RLS & Cross-Device Restore
+
+- **Cause:** Initial offline workspaces used `createdBy: 'offline-local-user'` (rejected by Postgres UUID & `created_by = auth.uid()` RLS) and omitted `workspace_members` & `user_profiles` cloud provisioning, while post-login sync only pulled deltas for the newly generated local workspace ID instead of discovering existing cloud workspaces. Separately, SQLite `notification_rules` omitted in-memory `packageAliases` on hydration and `bills_subscriptions` stored `remind_days_before_json` vs Postgres `remind_days_before` arrays.
+- **Mitigation:** Rebind `'offline-local-user'` records/outbox payloads to `auth.uid()` upon cloud auth, upsert `user_profiles`, `workspaces`, and `workspace_members` (`admin`) via `ensureCloudWorkspaceProvisioned()`, discover existing cloud workspaces via `workspace_members` (pruning empty initial local bootstrap placeholders), translate `bills_subscriptions` reminder arrays in `syncEngine.ts`, and rehydrate builtin `packageAliases` in `listNotificationRules()`.
+
+### KI-24: Expo Modules Imported into Node Vitest Must Avoid Top-Level `expo-modules-core` Imports
+
+- **Cause:** Importing `requireOptionalNativeModule` from `expo-modules-core` directly inside crypto/helper modules pulled by Node Vitest specs pulls `react-native/index.js` Flow `import typeof` syntax and fails Rollup parsing.
+- **Mitigation:** Access JSI-registered Expo SDK 55 modules cleanly via `globalThis.expo?.modules?.KirafinCrypto` inside lightweight wrapper bridges when the module has a pure TypeScript/Node fallback (`pbkdf2Async`), keeping Vitest 100% dependency-free.
 
 ---
 

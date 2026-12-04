@@ -18,6 +18,7 @@ import {
   signUpWithEmailPassword,
   verifyEmailSignupOtp,
 } from '../../src/services/authSession';
+import { syncAllWorkspacesOnAuthChange } from '../../src/services/syncEngine';
 import { usePreferencesStore } from '../../src/stores';
 import { triggerHaptic } from '../../src/utils/haptics';
 
@@ -51,6 +52,7 @@ export default function MobileRegisterScreen() {
       const result = await signUpWithEmailPassword(email, password, displayName);
       void triggerHaptic('success');
       if (!result.needsEmailConfirmation) {
+        await syncAllWorkspacesOnAuthChange();
         router.replace(nextRoute);
         return;
       }
@@ -75,6 +77,7 @@ export default function MobileRegisterScreen() {
     setErrorMsg(null);
     try {
       await verifyEmailSignupOtp(email, otpToken);
+      await syncAllWorkspacesOnAuthChange();
       void triggerHaptic('success');
       router.replace(nextRoute);
     } catch (err) {

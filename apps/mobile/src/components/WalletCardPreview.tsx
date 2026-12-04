@@ -8,6 +8,7 @@ import {
   type WalletType,
 } from '@kirafin/core';
 import { radii, spacing, TOUCH_TARGET_MIN_PX } from '@kirafin/ui';
+import { ArrowUpRight } from 'lucide-react-native';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 export interface WalletCardPreviewProps {
@@ -25,7 +26,9 @@ export interface WalletCardPreviewProps {
   readonly logoImageUri?: string | null | undefined;
   readonly computedLuminance?: number | null | undefined;
   readonly cardLast4?: string | null | undefined;
+  readonly quickLogLabel?: string | undefined;
   readonly onQuickLogPress?: (() => void) | undefined;
+  readonly onEditPress?: (() => void) | undefined;
 }
 
 function getWalletTypeBadgeLabel(type: WalletType): string {
@@ -35,15 +38,15 @@ function getWalletTypeBadgeLabel(type: WalletType): string {
     case 'e_wallet':
       return 'E-Wallet';
     case 'credit_card':
-      return 'Credit';
+      return 'Kredit';
     case 'paylater':
       return 'PayLater';
     case 'e_money':
       return 'E-Money';
     case 'investment':
-      return 'Invest';
+      return 'Investasi';
     default:
-      return 'Cash';
+      return 'Tunai';
   }
 }
 
@@ -62,7 +65,9 @@ export function WalletCardPreview({
   logoImageUri,
   computedLuminance,
   cardLast4,
+  quickLogLabel = '+ Catat',
   onQuickLogPress,
+  onEditPress,
 }: WalletCardPreviewProps) {
   const bgHex = getWalletCardHex(colorToken);
   const contrast = resolveCardTextContrast({
@@ -112,10 +117,25 @@ export function WalletCardPreview({
               </Text>
             ) : null}
           </View>
-          <Text style={[styles.typeBadge, { color: contrast.secondaryTextHex }]}>
-            {getWalletTypeBadgeLabel(type)}
-            {cardLast4 ? ` · ••${cardLast4}` : ''}
-          </Text>
+          <View style={styles.topRightGroup}>
+            <Text style={[styles.typeBadge, { color: contrast.secondaryTextHex }]}>
+              {getWalletTypeBadgeLabel(type)}
+              {cardLast4 ? ` · ••${cardLast4}` : ''}
+            </Text>
+            {onEditPress ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Edit Dompet"
+                onPress={onEditPress}
+                style={[
+                  styles.editCircleBtn,
+                  { backgroundColor: contrast.pillBgHex, borderRadius: radii.full },
+                ]}
+              >
+                <ArrowUpRight size={15} color={contrast.textHex} strokeWidth={2.2} />
+              </Pressable>
+            ) : null}
+          </View>
         </View>
 
         <View style={styles.balanceSection}>
@@ -134,7 +154,9 @@ export function WalletCardPreview({
                 { backgroundColor: contrast.pillBgHex, borderRadius: radii.full },
               ]}
             >
-              <Text style={[styles.quickLogText, { color: contrast.textHex }]}>+ Log</Text>
+              <Text style={[styles.quickLogText, { color: contrast.textHex }]}>
+                {quickLogLabel}
+              </Text>
             </Pressable>
           ) : (
             <View
@@ -143,7 +165,9 @@ export function WalletCardPreview({
                 { backgroundColor: contrast.pillBgHex, borderRadius: radii.full },
               ]}
             >
-              <Text style={[styles.quickLogText, { color: contrast.textHex }]}>+ Log</Text>
+              <Text style={[styles.quickLogText, { color: contrast.textHex }]}>
+                {quickLogLabel}
+              </Text>
             </View>
           )}
           <Text style={[styles.currencyTag, { color: contrast.secondaryTextHex }]}>
@@ -181,6 +205,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
+  topRightGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  editCircleBtn: {
+    width: 30,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   brandGroup: {
     flex: 1,
     flexDirection: 'row',
@@ -199,24 +234,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   logoFallbackText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 10,
-    fontWeight: '700',
   },
   cardName: {
     flexShrink: 1,
+    fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 15,
-    fontWeight: '700',
   },
   typeBadge: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 12,
-    fontWeight: '600',
   },
   balanceSection: {
     justifyContent: 'center',
   },
   balanceAmount: {
+    fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 24,
-    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   footerRow: {
@@ -231,11 +266,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   quickLogText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 13,
-    fontWeight: '600',
   },
   currencyTag: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 12,
-    fontWeight: '600',
   },
 });

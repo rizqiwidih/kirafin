@@ -11,11 +11,11 @@ This file serves as the **persistent session memory** for both human contributor
 | **Project Name**          | Kirafin (AI Assistant: Kira)                                                                        |
 | **License**               | MIT (Open Source)                                                                                   |
 | **Repository Root**       | `/storage/emulated/0/Projects/Kirafin`                                                              |
-| **Current Phase**         | `v1.0.1` Hotfix: Onboarding PIN, Google/Email Auth Redirects, Bottom Sheet Portal & Typography |
-| **Current Version**       | `1.0.1`                                                                                             |
-| **Active Milestone**      | Milestone 6 (`v1.0.1` Release & Supabase Dashboard Auth Config)                                     |
-| **Next Immediate Action** | Enable Google provider & whitelist `kirafin://**` in Supabase Auth URL Configuration                |
-| **Last Updated**          | 2026-12-03                                                                                          |
+| **Current Phase**         | `v1.0.2`: Flazz Gen 2 NFC, Native PIN Crypto, ShopeePay-SeaBank Capture, Cloud Restore, Kira AI & Home/Wallets Redesign |
+| **Current Version**       | `1.0.2`                                                                                             |
+| **Active Milestone**      | Milestone 6 (`v1.0.2` Release)                                                                      |
+| **Next Immediate Action** | Monitor GitHub Actions `Android APK Build` (`v1.0.2`) & confirm `AI_KEY_ENCRYPTION_SECRET` on Supabase Edge Functions |
+| **Last Updated**          | 2026-12-04                                                                                          |
 
 ---
 
@@ -57,6 +57,34 @@ Do not revisit these settled decisions unless the project owner explicitly reque
 ---
 
 ## 4. Session Log (Append Newest Entry at Top)
+
+### Session 014 (2026-12-04, `v1.0.2`: Flazz Gen 2 NFC, Native PIN PBKDF2, Auto-Notification Wallets, Cloud Restore, AI Provisioning & Floating Dock Redesign)
+
+- **Completed:**
+  - **Indonesian NFC E-Money Readers (`KirafinNfcEmoneyModule.kt`, `packages/core/src/parsers/emoney/decoder.ts`, `dictionary.ts`, `scan-emoney.tsx`, `emoney.test.ts`):**
+    - Replaced placeholder Flazz AID with verified **BCA Flazz Gen 2** AIDs (`A0000000180F0000018001` + `00A40100020200` + `00B081008E` Track 2 PAN + `803200030400000000` / `805C000204` balance) plus verified **TapCash** (`112233445566`, `A000424E49100001`), **Mandiri**, **BRIZZI** (`905A00000316000000`), and **JakCard/MegaCash** AIDs/APDUs.
+    - Added explicit legacy **BCA Flazz Gen 1** (`A00000000386980701`) encrypted chip detection (`ERR_FLAZZ_GEN1_ENCRYPTED`), surfacing an inline manual Flazz balance entry/save flow right inside `scan-emoney.tsx`.
+  - **Instant Native PIN Crypto (`apps/mobile/modules/kirafin-crypto/`, `pinCrypto.ts`, `pinSecurity.ts`, `pin-lock.tsx`):**
+    - Added native Android Kotlin module `KirafinCrypto` using `SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")` (`100_000` iterations in `<15ms`) accessed via `globalThis.expo.modules.KirafinCrypto` so Node/Vitest cleanly falls back to `pbkdf2Async` without importing React Native Flow files. Guarded Back navigation during PIN save and localized biometric cancel prompt.
+  - **ShopeePay -> SeaBank Notification Capture & Friendly UX (`builtinRules.ts`, `repository.ts`, `notificationCapture.ts`, `notifications/rules.tsx`, `notifications/queue.tsx`, `notifications.test.ts`):**
+    - Added package aliases (`com.shopee.id.pay`, `com.shopee.id.wallet`, `id.co.seabank.android`), expanded ShopeePay/SeaBank transfer keywords, merged builtin `packageAliases` & keyword updates inside `listNotificationRules()`, and synced notification allowed-packages on cold boot in `_layout.tsx`.
+    - Added automatic provider-wallet matching and missing-wallet auto-creation via `INDONESIAN_WALLET_PRESETS` plus automatic 15-minute `matchInternalTransfers` + `mergeTransferPairWithOutbox` inside `processNotificationEvents()`.
+    - Rebuilt `notifications/rules.tsx` into grouped per-provider Indonesian toggles with a collapsible `"Mode Lanjutan"` accordion hiding developer regex/simulator tools.
+  - **Cloud Data Sync, Clear-Data Restore & Kira AI Provisioning (`repository.ts`, `syncEngine.ts`, `_layout.tsx`, `(auth)/login.tsx`, `(auth)/register.tsx`, `auth/callback.tsx`, `onboarding/index.tsx`, `onboarding/setup.tsx`, `settings/index.tsx`, `ai/settings.tsx`, `ai/chat.tsx`):**
+    - Fixed root cause of empty Supabase sync & missing data after Clear All App Data + re-login: added `rebindOfflineUserToAuthenticatedUser()`, `user_profiles` cloud upsert/restore, `ensureCloudWorkspaceProvisioned()` (upserts `workspaces` + `workspace_members` admin row), expanded `SYNC_TABLES` to all 14 domain tables (translating `bills_subscriptions` `remind_days_before` <-> `remindDaysBeforeJson`), added `syncAllWorkspacesOnAuthChange()` to discover cloud workspaces, prune unused empty local placeholder bootstrap workspaces, pull cloud data on login/OTP/callback/app boot, and added live Cloud Sync Status + `"Sinkronkan Sekarang"` button in `(auth)/login.tsx` plus `"Sudah punya akun cloud? Masuk & pulihkan data"` shortcut on `onboarding/index.tsx`.
+    - Wired `ensureCloudWorkspaceProvisioned()` + `useSafeAreaInsets` + bilingual copy into `ai/settings.tsx` and `ai/chat.tsx` so Kira AI Settings no longer fails with `403 Only workspace admins can query AI models` or clips behind the gesture bar.
+  - **Neobank Home, Wallets, Floating Capsule Nav & Bilingual Copy (`dictionary.ts`, `_layout.tsx`, `menu.tsx`, `index.tsx`, `wallets.tsx`, `budget.tsx`, `transactions.tsx`, `WalletCardPreview.tsx`, `quick-add/keypad.tsx`, `workspace/join.tsx`, `planning/investments.tsx`):**
+    - Replaced bottom tab bar with floating dark capsule 5-slot dock (`Beranda`, `Dompet`, Acid Lime `+`, `Anggaran`, `Menu`) and deleted the unexplained `pendingOutboxCount` badge (`16`/`15`).
+    - Redesigned `index.tsx` with avatar + workspace + streak + bell + eye header, Hero `Saldo tercatat` with `+ Catat` / `⇄ Transfer` + **right-edge colored Wallet Peek Tab**, swipeable 4-card carousel + indicator dots, and docked white `Transaksi` preview sheet.
+    - Redesigned `wallets.tsx` with collapsible total & e-money bars, selectable colored wallet cards with `↗` edit button, monthly inflow/outflow summary cards, and docked white `Aktivitas` sheet with 4 circular quick buttons (`Catat`, `Transfer`, `Rutin`, `Analitik`).
+    - Bumped `apps/mobile/app.config.ts` version to `1.0.2` and synced docs (`docs/PROGRESS.md`, `docs/LESSONS.md`, `CHANGELOG.md`).
+- **Verification Observed:**
+  - `pnpm --filter @kirafin/{core,ui,mobile,web} typecheck` -> PASS (`4/4` packages, 0 errors).
+  - `pnpm --filter @kirafin/{core,ui,mobile,web} lint` -> PASS (`4/4` packages, `209` files checked via Biome: core `55`, ui `12`, mobile `99`, web `43`, 0 errors).
+  - `pnpm --filter @kirafin/{core,ui,mobile,web} test` -> PASS (`@kirafin/core`: 16 files / 79 tests; `@kirafin/ui`: 1 file / 3 tests; `@kirafin/mobile`: 8 files / 20 tests; `@kirafin/web`: 4 files / 11 tests; 29 files / 113 tests total).
+  - `pnpm --filter @kirafin/web build` (`next build --webpack`) -> PASS (`18/18` routes built).
+- **Next Immediate Action:**
+  - Tag & push `v1.0.2` to GitHub Releases and ensure `AI_KEY_ENCRYPTION_SECRET` is configured on Supabase Edge Functions.
 
 ### Session 013 (2026-12-03, Onboarding PIN Unlock, Auth Deep Links, BottomSheet Modal & Android Typography Fix)
 

@@ -97,6 +97,8 @@ export default function ScanEmoneyScreen() {
         return copy.nfc.nfcUnsupportedDesc;
       case 'ERR_TAG_LOST':
         return copy.nfc.tagLostError;
+      case 'ERR_FLAZZ_GEN1_ENCRYPTED':
+        return copy.nfc.flazzGen1EncryptedError;
       case 'ERR_UNSUPPORTED_CARD':
         return copy.nfc.unsupportedCardError;
       default:
@@ -215,19 +217,32 @@ export default function ScanEmoneyScreen() {
   }
 
   async function handleManualFallbackSave() {
-    if (!activeWorkspaceId || !paramWallet || !canManage) return;
+    if (!activeWorkspaceId || !canManage) return;
     const targetMinor = Number.parseInt(manualBalanceText.replace(/[^0-9-]/g, ''), 10);
     if (Number.isNaN(targetMinor) || targetMinor < 0) {
       setStatusMessage('Masukkan nominal saldo Rupiah yang valid.');
       return;
     }
     void triggerHaptic('success');
-    mobileRepository.reconcileWalletBalanceWithOutbox({
-      workspaceId: activeWorkspaceId,
-      walletId: paramWallet.id,
-      actualPhysicalBalanceMinor: targetMinor,
-      createdBy: userId,
-    });
+    if (paramWallet) {
+      mobileRepository.reconcileWalletBalanceWithOutbox({
+        workspaceId: activeWorkspaceId,
+        walletId: paramWallet.id,
+        actualPhysicalBalanceMinor: targetMinor,
+        createdBy: userId,
+      });
+    } else {
+      mobileRepository.createWallet({
+        workspaceId: activeWorkspaceId,
+        name: 'BCA Flazz Gen 1',
+        type: 'e_money',
+        openingBalanceMinor: targetMinor,
+        currencyCode: 'IDR',
+        colorToken: 'cobalt',
+        iconKey: 'card',
+        emoneyIssuer: 'bca_flazz',
+      });
+    }
     await invalidate(activeWorkspaceId);
     closeSheet();
   }
@@ -373,37 +388,84 @@ export default function ScanEmoneyScreen() {
           </View>
         </View>
       ) : !decodedScan ? (
-        <Pressable
-          accessibilityRole="button"
-          disabled={isScanning}
-          onPress={() => void handleStartScan()}
-          style={({ pressed }) => [
-            styles.primaryBtn,
-            {
-              backgroundColor: isScanning ? tokens.sheetSurface : tokens.accent,
-              borderRadius: radii.full,
-              opacity: pressed ? 0.88 : 1,
-            },
-          ]}
-        >
-          <CreditCard
-            size={18}
-            color={isScanning ? tokens.sheetTextPrimary : tokens.onAccent}
-            strokeWidth={2}
-          />
-          <Text
-            style={[
-              styles.primaryBtnText,
-              { color: isScanning ? tokens.sheetTextPrimary : tokens.onAccent },
+        <View style={{ gap: spacing.sm }}>
+          <Pressable
+            accessibilityRole="button"
+            disabled={isScanning}
+            onPress={() => void handleStartScan()}
+            style={({ pressed }) => [
+              styles.primaryBtn,
+              {
+                backgroundColor: isScanning ? tokens.sheetSurface : tokens.accent,
+                borderRadius: radii.full,
+                opacity: pressed ? 0.88 : 1,
+              },
             ]}
           >
-            {isScanning
-              ? copy.nfc.readingCard
-              : errorCode
-                ? copy.nfc.retryScan
-                : copy.nfc.startScan}
-          </Text>
-        </Pressable>
+            <CreditCard
+              size={18}
+              color={isScanning ? tokens.sheetTextPrimary : tokens.onAccent}
+              strokeWidth={2}
+            />
+            <Text
+              style={[
+                styles.primaryBtnText,
+                { color: isScanning ? tokens.sheetTextPrimary : tokens.onAccent },
+              ]}
+            >
+              {isScanning
+                ? copy.nfc.readingCard
+                : errorCode
+                  ? copy.nfc.retryScan
+                  : copy.nfc.startScan}
+            </Text>
+          </Pressable>
+
+          {errorCode === 'ERR_FLAZZ_GEN1_ENCRYPTED' && canManage ? (
+            <View
+              style={[
+                styles.groupCard,
+                {
+                  backgroundColor: tokens.sheetSurface,
+                  borderRadius: radii.md,
+                  padding: spacing.md,
+                },
+              ]}
+            >
+              <Text style={[styles.cardTitle, { color: tokens.sheetTextPrimary }]}>
+                {paramWallet ? 'Perbarui Saldo Flazz Gen 1' : 'Simpan BCA Flazz Gen 1 Manual'}
+              </Text>
+              <BottomSheetTextInput
+                value={manualBalanceText}
+                onChangeText={setManualBalanceText}
+                keyboardType="numeric"
+                placeholder="Masukkan saldo Flazz saat ini (Rp)"
+                placeholderTextColor="#787E78"
+                style={[
+                  styles.sheetInput,
+                  {
+                    backgroundColor: tokens.sheetBg,
+                    borderColor: tokens.sheetBorder,
+                    color: tokens.sheetTextPrimary,
+                    borderRadius: radii.sm,
+                  },
+                ]}
+              />
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void handleManualFallbackSave()}
+                style={[
+                  styles.primaryBtn,
+                  { backgroundColor: tokens.accent, borderRadius: radii.full },
+                ]}
+              >
+                <Text style={[styles.primaryBtnText, { color: tokens.onAccent }]}>
+                  {copy.common.save}
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </View>
       ) : null}
 
       {decodedScan && syncPreview ? (

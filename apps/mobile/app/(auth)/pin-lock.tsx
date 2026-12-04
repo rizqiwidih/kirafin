@@ -80,9 +80,10 @@ export default function PinLockScreen() {
   const isManageView = !isLocked && hasConfiguredPin && !forceCreateMode && mode === 'manage';
   const isSetupMode = !hasConfiguredPin || forceCreateMode;
   const nextRoute = hasCompletedOnboarding ? '/(tabs)' : '/onboarding/security';
-  const canNavigateBack = !isLocked;
+  const canNavigateBack = !isLocked && !isProcessing;
 
   function goBackCleanly() {
+    if (isProcessing) return;
     if (forceCreateMode && hasConfiguredPin && mode === 'manage') {
       setForceCreateMode(false);
       setSetupFirstPin(null);
@@ -109,6 +110,7 @@ export default function PinLockScreen() {
     }
     const passed = await authenticateBiometric(
       locale === 'id' ? 'Buka kunci Kirafin' : 'Verify Kirafin access',
+      locale === 'id' ? 'Gunakan PIN' : 'Use PIN',
     );
     if (passed) {
       void triggerHaptic('success');
